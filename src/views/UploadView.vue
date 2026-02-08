@@ -8,9 +8,9 @@ import IconPlus from '@/components/icons/IconPlus.vue'
 import IconSparkles from '@/components/icons/IconSparkles.vue'
 import IconRefresh from '@/components/icons/IconRefresh.vue'
 import IconList from '@/components/icons/IconList.vue'
-import bg1 from '@/assets/bg1.png'
-import bg2 from '@/assets/bg2.png'
-import bg3 from '@/assets/bg3.png'
+import bg1 from '@/assets/bg1.jpg'
+import bg2 from '@/assets/bg2.jpg'
+import bg3 from '@/assets/bg3.jpg'
 
 const router = useRouter()
 const reportStore = useReportStore()
