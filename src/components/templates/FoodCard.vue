@@ -1,27 +1,64 @@
 <script setup lang="ts">
-defineProps<{
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+
+interface Props {
   h1: string
-  h3: string
-  imageUrl: string
-}>()
+  h2?: string
+  body?: string
+  images?: string[]
+  currentImageIndex?: number
+  // 向后兼容
+  h3?: string
+  imageUrl?: string
+}
+
+const props = defineProps<Props>()
+
+// 计算当前显示的图片
+const currentImage = computed(() => {
+  if (props.images && props.images.length > 0) {
+    const index = props.currentImageIndex ?? 0
+    return props.images[index] || props.images[0]
+  }
+  return props.imageUrl || ''
+})
+
+// 计算副标题（向后兼容）
+const subtitle = computed(() => props.h2 || props.h3 || '')
+
+// 检测横竖屏
+const isLandscape = ref(window.innerWidth / window.innerHeight >= 1)
+
+const handleResize = () => {
+  isLandscape.value = window.innerWidth / window.innerHeight >= 1
+}
+
+onMounted(() => {
+  window.addEventListener('resize', handleResize)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('resize', handleResize)
+})
 </script>
 
 <template>
-  <div class="card food-card">
-    <!-- 图片区域 - 非对称布局，占据左侧 60% -->
+  <div class="card food-card" :class="{ landscape: isLandscape, portrait: !isLandscape }">
+    <!-- 图片区域 - 非对称布局，横屏占据左侧 60%，竖屏占据上方 60% -->
     <div class="image-section">
-      <div class="background-image" :style="{ backgroundImage: `url(${imageUrl})` }"></div>
+      <div class="background-image" :style="{ backgroundImage: `url(${currentImage})` }"></div>
       <div class="image-overlay"></div>
     </div>
 
-    <!-- 文字区域 - 占据右侧 40% -->
+    <!-- 文字区域 - 横屏占据右侧 40%，竖屏占据下方 40% -->
     <div class="text-section">
       <div class="paper-texture"></div>
       <div class="content">
         <div class="icon">🍜</div>
         <h1 class="main-title">{{ h1 }}</h1>
         <div class="divider-line"></div>
-        <p class="subtitle">{{ h3 }}</p>
+        <p class="subtitle-text">{{ subtitle }}</p>
+        <p v-if="body" class="body-text">{{ body }}</p>
         <div class="seal">食</div>
       </div>
     </div>
@@ -36,16 +73,51 @@ defineProps<{
   width: 100%;
   height: 100%;
   position: relative;
-  display: flex;
   overflow: hidden;
   background: #f5f1e8;
 }
 
-/* 图片区域 - 左侧 60% */
-.image-section {
+/* 横屏布局：左右分屏 */
+.landscape {
+  display: flex;
+  flex-direction: row;
+}
+
+.landscape .image-section {
   position: relative;
   width: 60%;
   height: 100%;
+  overflow: hidden;
+}
+
+.landscape .text-section {
+  position: relative;
+  width: 40%;
+  height: 100%;
+}
+
+/* 竖屏布局：上下分屏 */
+.portrait {
+  display: flex;
+  flex-direction: column;
+}
+
+.portrait .image-section {
+  position: relative;
+  width: 100%;
+  height: 60%;
+  overflow: hidden;
+}
+
+.portrait .text-section {
+  position: relative;
+  width: 100%;
+  height: 40%;
+}
+
+/* 图片区域 */
+.image-section {
+  position: relative;
   overflow: hidden;
 }
 
@@ -63,11 +135,8 @@ defineProps<{
   background: linear-gradient(to right, transparent 0%, rgba(245, 241, 232, 0.3) 100%);
 }
 
-/* 文字区域 - 右侧 40% */
+/* 文字区域 */
 .text-section {
-  position: relative;
-  width: 40%;
-  height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -116,7 +185,7 @@ defineProps<{
   margin: 1.5rem auto;
 }
 
-.subtitle {
+.subtitle-text {
   font-family: 'Ma Shan Zheng', serif;
   font-size: 1.1rem;
   color: #a0826d;
@@ -126,8 +195,19 @@ defineProps<{
   padding: 0 1rem;
 }
 
+.body-text {
+  font-family: 'Ma Shan Zheng', serif;
+  font-size: 1rem;
+  color: #b8997f;
+  line-height: 1.8;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  padding: 0 1rem;
+  margin-top: 1rem;
+}
+
 .seal {
-  position: absolute;
+  position: fixed;
   bottom: 2rem;
   right: 2rem;
   width: 50px;
@@ -142,6 +222,7 @@ defineProps<{
   border-radius: 4px;
   box-shadow: 0 4px 12px rgba(193, 57, 57, 0.3);
   animation: fadeIn 1s ease-out 1s backwards;
+  z-index: 10;
 }
 
 @keyframes slowZoom {
@@ -174,26 +255,16 @@ defineProps<{
 }
 
 @media (max-width: 768px) {
-  .card {
-    flex-direction: column;
-  }
-
-  .image-section {
-    width: 100%;
-    height: 50%;
-  }
-
-  .text-section {
-    width: 100%;
-    height: 50%;
-  }
-
   .main-title {
     font-size: 2rem;
   }
 
-  .subtitle {
+  .subtitle-text {
     font-size: 1rem;
+  }
+
+  .body-text {
+    font-size: 0.9rem;
   }
 
   .seal {
@@ -202,6 +273,10 @@ defineProps<{
     font-size: 1.5rem;
     bottom: 1rem;
     right: 1rem;
+  }
+
+  .content {
+    padding: 2rem 1.5rem;
   }
 }
 </style>

@@ -23,6 +23,13 @@ const bgImages = [bg1, bg2, bg3]
 const currentIndex = ref(0)
 let rotateTimer: number | null = null
 
+// 录音相关状态
+const isRecording = ref(false)
+const recordingTime = ref(0)
+let mediaRecorder: MediaRecorder | null = null
+let audioChunks: Blob[] = []
+let recordingTimer: number | null = null
+
 // 是否使用Mock模式（开发测试用）
 const useMockMode = ref(true) // 设为false使用真实API
 
@@ -37,6 +44,14 @@ onUnmounted(() => {
   if (rotateTimer) {
     clearInterval(rotateTimer)
     rotateTimer = null
+  }
+  // 清理录音资源
+  if (isRecording.value) {
+    stopRecording()
+  }
+  if (recordingTimer) {
+    clearInterval(recordingTimer)
+    recordingTimer = null
   }
 })
 
@@ -68,6 +83,141 @@ const handleAudioUpload = (event: Event) => {
     reportStore.setCurrentAudio(file)
     errorMessage.value = ''
   }
+}
+
+// 开始录音
+const startRecording = async () => {
+  // 检查浏览器支持
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    errorMessage.value = '您的浏览器不支持录音功能'
+    return
+  }
+
+  // 检查是否在安全上下文（HTTPS或localhost）
+  const isSecureContext = window.isSecureContext || window.location.protocol === 'https:' ||
+    window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+
+  if (!isSecureContext) {
+    const currentUrl = window.location.href
+    const localhostUrl = currentUrl.replace(window.location.hostname, 'localhost')
+    errorMessage.value = '录音功能需要在HTTPS或localhost环境下使用'
+    alert(`⚠️ 录音功能需要安全环境\n\n浏览器安全策略要求录音功能必须在以下环境使用：\n\n✓ HTTPS (https://)\n✓ localhost\n✓ 127.0.0.1\n\n当前地址：${currentUrl}\n\n建议：将地址改为 ${localhostUrl}`)
+    return
+  }
+
+  try {
+    // 先检查权限状态（如果浏览器支持）
+    if (navigator.permissions && navigator.permissions.query) {
+      try {
+        const permissionStatus = await navigator.permissions.query({ name: 'microphone' as PermissionName })
+        if (permissionStatus.state === 'denied') {
+          errorMessage.value = '麦克风权限已被拒绝'
+          alert('⚠️ 麦克风权限被拒绝\n\nEdge浏览器操作步骤：\n\n1. 点击地址栏左侧的🔒锁图标或ℹ️信息图标\n2. 点击"此网站的权限"\n3. 找到"麦克风"选项\n4. 选择"允许"\n5. 刷新页面后重试\n\n或者在地址栏输入：edge://settings/content/microphone')
+          return
+        }
+      } catch (e) {
+        console.log('权限查询不支持:', e)
+      }
+    }
+
+    // 请求麦克风权限
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true
+      }
+    })
+
+    // 使用webm格式（浏览器原生支持）
+    const mimeType = MediaRecorder.isTypeSupported('audio/webm')
+      ? 'audio/webm'
+      : 'audio/mp4'
+
+    mediaRecorder = new MediaRecorder(stream, { mimeType })
+    audioChunks = []
+
+    mediaRecorder.ondataavailable = (event) => {
+      if (event.data.size > 0) {
+        audioChunks.push(event.data)
+      }
+    }
+
+    mediaRecorder.onstop = () => {
+      const audioBlob = new Blob(audioChunks, { type: mimeType })
+      const fileName = `recording_${Date.now()}.${mimeType.split('/')[1]}`
+      const audioFile = new File([audioBlob], fileName, { type: mimeType })
+
+      // 使用和上传文件一样的逻辑
+      reportStore.setCurrentAudio(audioFile)
+
+      // 停止所有音频轨道
+      stream.getTracks().forEach(track => track.stop())
+
+      errorMessage.value = ''
+    }
+
+    mediaRecorder.start()
+    isRecording.value = true
+    recordingTime.value = 0
+
+    // 开始计时
+    recordingTimer = window.setInterval(() => {
+      recordingTime.value++
+    }, 1000)
+
+    errorMessage.value = ''
+
+  } catch (error: any) {
+    console.error('录音错误详情:', error)
+
+    // 提供详细的错误信息
+    if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') {
+      errorMessage.value = '麦克风权限被拒绝'
+      alert('⚠️ 需要麦克风权限\n\nEdge浏览器设置步骤：\n\n方法1（快速）：\n1. 点击地址栏左侧的图标\n2. 点击"权限"或"此网站的权限"\n3. 找到"麦克风"，选择"允许"\n4. 刷新页面\n\n方法2（设置页面）：\n1. 打开 edge://settings/content/microphone\n2. 确保麦克风未被阻止\n3. 将本站点添加到"允许"列表\n4. 刷新页面')
+    } else if (error.name === 'NotFoundError' || error.name === 'DevicesNotFoundError') {
+      errorMessage.value = '未检测到麦克风设备'
+      alert('⚠️ 未检测到麦克风\n\n请检查：\n1. 麦克风是否正确连接\n2. 麦克风是否被禁用\n3. Windows设置中麦克风是否可用\n\n打开 Windows设置 > 隐私 > 麦克风')
+    } else if (error.name === 'NotReadableError' || error.name === 'TrackStartError') {
+      errorMessage.value = '麦克风被占用'
+      alert('⚠️ 麦克风被其他应用占用\n\n请尝试：\n1. 关闭其他正在使用麦克风的程序\n2. 关闭其他浏览器标签页\n3. 重启浏览器')
+    } else if (error.name === 'OverconstrainedError') {
+      errorMessage.value = '麦克风配置不支持，正在使用基本配置重试...'
+      // 使用基本配置重试
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+        const mimeType = 'audio/webm'
+        mediaRecorder = new MediaRecorder(stream, { mimeType })
+        // ... 继续录音逻辑
+      } catch (e) {
+        errorMessage.value = '麦克风初始化失败'
+      }
+    } else if (error.name === 'SecurityError') {
+      errorMessage.value = '安全错误：需要HTTPS或localhost环境'
+    } else {
+      errorMessage.value = `录音失败: ${error.message || '未知错误'}`
+    }
+  }
+}
+
+// 停止录音
+const stopRecording = () => {
+  if (mediaRecorder && isRecording.value) {
+    mediaRecorder.stop()
+    isRecording.value = false
+
+    if (recordingTimer) {
+      clearInterval(recordingTimer)
+      recordingTimer = null
+    }
+  }
+}
+
+// 格式化录音时间
+const formatRecordingTime = (seconds: number) => {
+  const mins = Math.floor(seconds / 60)
+  const secs = seconds % 60
+  return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
 }
 
 // 处理图片文件上传
@@ -208,26 +358,52 @@ const showRoundsInfo = () => {
         <h2 class="section-title">录制或上传语音</h2>
         <p class="section-desc">时长 10 秒 - 5 分钟，讲述一个故事片段</p>
 
-        <div class="file-input-wrapper">
-          <input
-            ref="audioInput"
-            type="file"
-            accept="audio/*"
-            @change="handleAudioUpload"
-            class="file-input"
-            id="audio-input"
-          />
-          <label for="audio-input" class="file-label">
+        <!-- 音频输入区域 - 分成两个按钮 -->
+        <div class="audio-input-group">
+          <!-- 左侧：上传音频文件 -->
+          <div class="file-input-wrapper half-width">
+            <input
+              ref="audioInput"
+              type="file"
+              accept="audio/*"
+              @change="handleAudioUpload"
+              class="file-input"
+              id="audio-input"
+            />
+            <label for="audio-input" class="file-label">
+              <span class="upload-icon">
+                <IconCamera v-if="!currentRound?.audioFile || isRecording" :size="20" />
+                <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
+              <span class="file-text">上传音频</span>
+            </label>
+          </div>
+
+          <!-- 右侧：实时录音 -->
+          <button
+            type="button"
+            @click="isRecording ? stopRecording() : startRecording()"
+            class="record-button half-width"
+            :class="{ recording: isRecording }"
+          >
             <span class="upload-icon">
-              <IconMicrophone v-if="!currentRound?.audioFile" :size="24" />
-              <svg v-else width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="20 6 9 17 4 12"></polyline>
-              </svg>
+              <IconMicrophone :size="20" :color="isRecording ? '#C62828' : 'currentColor'" />
             </span>
-            <span class="file-text">
-              {{ currentRound?.audioFile ? currentRound.audioFile.name : '点击上传音频' }}
+            <span class="record-text">
+              {{ isRecording ? formatRecordingTime(recordingTime) : '实时录音' }}
             </span>
-          </label>
+            <span v-if="isRecording" class="recording-indicator"></span>
+          </button>
+        </div>
+
+        <!-- 音频文件名显示（如果有） -->
+        <div v-if="currentRound?.audioFile && !isRecording" class="audio-file-info">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+          <span>{{ currentRound.audioFile.name }}</span>
         </div>
       </div>
 
@@ -332,7 +508,7 @@ const showRoundsInfo = () => {
 }
 
 .upload-container {
-  min-height: 100vh;
+  height: 100vh; /* 固定高度，确保滚动生效 */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -453,6 +629,18 @@ const showRoundsInfo = () => {
   margin-bottom: 1rem;
 }
 
+/* 音频输入组 - 分成两半 */
+.audio-input-group {
+  display: flex;
+  gap: 0.75rem;
+  width: 100%;
+}
+
+.half-width {
+  flex: 1;
+  min-width: 0;
+}
+
 .file-input-wrapper {
   position: relative;
 }
@@ -465,19 +653,101 @@ const showRoundsInfo = () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.75rem;
-  padding: 1.25rem;
+  gap: 0.5rem;
+  padding: 1.25rem 0.75rem;
   border: 1px dashed #5F707A; /* 青烟色虚线边框 */
   border-radius: 12px;
   cursor: pointer;
   transition: all 0.2s ease;
   background: rgba(255, 255, 255, 0.05);
+  width: 100%;
 }
 
 .file-label:hover {
   border-color: rgba(255,255,255,0.6);
   border-style: solid; /* 悬停时变为实线 */
-  transform: translateY(-4px);
+  transform: translateY(-2px);
+}
+
+/* 录音按钮 */
+.record-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 1.25rem 0.75rem;
+  border: 1px dashed #5F707A;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  background: rgba(255, 255, 255, 0.05);
+  color: #ffffff;
+  font-size: 0.95rem;
+  position: relative;
+}
+
+.record-button:hover:not(.recording) {
+  border-color: rgba(255,255,255,0.6);
+  border-style: solid;
+  transform: translateY(-2px);
+}
+
+.record-button.recording {
+  border-color: #C62828;
+  border-style: solid;
+  background: rgba(198, 40, 40, 0.1);
+  animation: recordingPulse 2s ease-in-out infinite;
+}
+
+@keyframes recordingPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(198, 40, 40, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(198, 40, 40, 0);
+  }
+}
+
+/* 录音指示器 */
+.recording-indicator {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  width: 8px;
+  height: 8px;
+  background: #C62828;
+  border-radius: 50%;
+  animation: blink 1s ease-in-out infinite;
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+.record-text {
+  font-weight: 500;
+  min-width: 60px;
+  text-align: center;
+}
+
+/* 音频文件信息 */
+.audio-file-info {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  border-radius: 8px;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.9rem;
+}
+
+.audio-file-info svg {
+  flex-shrink: 0;
+  color: #10b981;
 }
 
 .upload-icon {

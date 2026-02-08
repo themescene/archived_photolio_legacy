@@ -1,11 +1,46 @@
 <script setup lang="ts">
-import avatarSvg from '../../assets/user-avatar.svg'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+import avatarSvg from '@/assets/user-avatar.svg?url'
 
-defineProps<{
+interface Props {
   h1: string
-  h3: string
-  imageUrl: string
-}>()
+  h2?: string
+  body?: string
+  images?: string[]
+  currentImageIndex?: number
+  // 向后兼容
+  h3?: string
+  imageUrl?: string
+}
+
+const props = defineProps<Props>()
+
+// 计算当前显示的图片
+const currentImage = computed(() => {
+  if (props.images && props.images.length > 0) {
+    const index = props.currentImageIndex ?? 0
+    return props.images[index] || props.images[0]
+  }
+  return props.imageUrl || ''
+})
+
+// 计算副标题（向后兼容）
+const subtitle = computed(() => props.h2 || props.h3 || '')
+
+// 检测横竖屏
+const isLandscape = ref(window.innerWidth / window.innerHeight >= 1)
+
+const handleResize = () => {
+  isLandscape.value = window.innerWidth / window.innerHeight >= 1
+}
+
+onMounted(() => {
+  window.addEventListener('resize', handleResize)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('resize', handleResize)
+})
 
 const comments = [
   { user: '小明', time: '1小时前', text: '很棒的分享！对我启发很大。' },
@@ -14,7 +49,7 @@ const comments = [
 </script>
 
 <template>
-  <div class="card forum-card">
+  <div class="card forum-card" :class="{ landscape: isLandscape, portrait: !isLandscape }">
     <div class="post">
       <aside class="post-aside">
         <div class="avatar" :style="{ backgroundImage: `url(${avatarSvg})` }"></div>
@@ -30,8 +65,9 @@ const comments = [
         </header>
 
         <div class="post-body">
-          <p class="post-text">{{ h3 }}</p>
-          <div v-if="imageUrl" class="post-image" :style="{ backgroundImage: `url(${imageUrl})` }"></div>
+          <p class="post-text">{{ subtitle }}</p>
+          <p v-if="body" class="post-body-text">{{ body }}</p>
+          <div v-if="currentImage" class="post-image" :style="{ backgroundImage: `url(${currentImage})` }"></div>
         </div>
 
         <footer class="post-footer">
@@ -65,17 +101,19 @@ const comments = [
   width: 100%;
   height: 100%;
   box-sizing: border-box;
-  padding: 2rem;
+  padding: 1.5rem;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
   background: #f3f6fb;
   font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+  overflow: hidden;
 }
 
 .post {
   width: 100%;
-  max-width: 900px;
+  max-width: min(90%, 900px);
+  max-height: min(90%, 800px);
   background: #ffffff;
   border: 1px solid #e6e9ee;
   border-radius: 8px;
@@ -83,6 +121,8 @@ const comments = [
   display: flex;
   gap: 1rem;
   padding: 1rem;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .post-aside {
@@ -121,6 +161,7 @@ const comments = [
 
 .post-body { color: #334155; font-size: 1rem; line-height: 1.6; }
 .post-text { margin: 0 0 0.75rem 0; }
+.post-body-text { margin: 0.5rem 0 0.75rem 0; color: #64748b; font-size: 0.95rem; }
 
 .post-image {
   width: 100%;
@@ -151,13 +192,14 @@ const comments = [
 .c-text { color: #334155; font-size: 0.95rem; }
 
 @media (max-width: 768px) {
-  .post { flex-direction: column; padding: 0.75rem; }
+  .post {
+    flex-direction: column;
+    padding: 0.75rem;
+    max-width: 95%;
+    max-height: 95%;
+  }
   .post-aside { flex-direction: row; width: 100%; gap: 0.75rem; align-items: center; }
   .avatar { width: 52px; height: 52px; }
   .post-image { aspect-ratio: 1 / 1; height: auto; }
 }
-
-/* 兼容方形屏幕：居中展示并限制最大宽高 */
-.card { display: flex; align-items: center; justify-content: center; padding: 1.25rem; }
-.post { max-width: min(92vw, 820px); max-height: min(92vh, 820px); overflow: auto; }
 </style>

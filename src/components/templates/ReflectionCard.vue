@@ -1,15 +1,51 @@
 <script setup lang="ts">
-defineProps<{
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+
+interface Props {
   h1: string
-  h3: string
-  imageUrl: string
-}>()
+  h2?: string
+  body?: string
+  images?: string[]
+  currentImageIndex?: number
+  // 向后兼容
+  h3?: string
+  imageUrl?: string
+}
+
+const props = defineProps<Props>()
+
+// 计算当前显示的图片
+const currentImage = computed(() => {
+  if (props.images && props.images.length > 0) {
+    const index = props.currentImageIndex ?? 0
+    return props.images[index] || props.images[0]
+  }
+  return props.imageUrl || ''
+})
+
+// 计算副标题（向后兼容）
+const subtitle = computed(() => props.h2 || props.h3 || '')
+
+// 检测横竖屏
+const isLandscape = ref(window.innerWidth / window.innerHeight >= 1)
+
+const handleResize = () => {
+  isLandscape.value = window.innerWidth / window.innerHeight >= 1
+}
+
+onMounted(() => {
+  window.addEventListener('resize', handleResize)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('resize', handleResize)
+})
 </script>
 
 <template>
-  <div class="card reflection-card">
-    <!-- 极小化的图片 - 圆形装饰 -->
-    <div class="mini-image" :style="{ backgroundImage: `url(${imageUrl})` }"></div>
+  <div class="card reflection-card" :class="{ landscape: isLandscape, portrait: !isLandscape }">
+    <!-- 背景图片填充整张卡片 -->
+    <div class="mini-image" :style="{ backgroundImage: `url(${currentImage})` }"></div>
 
     <!-- 呼吸感的背景渐变 -->
     <div class="breathing-gradient"></div>
@@ -19,7 +55,8 @@ defineProps<{
       <div class="quote-mark">"</div>
       <h1 class="main-title">{{ h1 }}</h1>
       <div class="breath-space"></div>
-      <p class="subtitle">{{ h3 }}</p>
+      <p class="subtitle-text">{{ subtitle }}</p>
+      <p v-if="body" class="body-text">{{ body }}</p>
       <div class="signature">—</div>
     </div>
   </div>
@@ -103,7 +140,7 @@ defineProps<{
   height: 3rem;
 }
 
-.subtitle {
+.subtitle-text {
   font-family: 'Noto Serif SC', serif;
   font-size: 1.1rem;
   color: #6b7280;
@@ -113,6 +150,18 @@ defineProps<{
   max-width: 90%;
   margin: 0 auto;
   animation: slowFadeIn 3s ease-out 0.5s backwards;
+}
+
+.body-text {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 1rem;
+  color: #9ca3af;
+  line-height: 2;
+  font-weight: 300;
+  letter-spacing: 0.06em;
+  max-width: 90%;
+  margin: 1.5rem auto 0;
+  animation: slowFadeIn 3s ease-out 1s backwards;
 }
 
 .signature {
@@ -171,18 +220,16 @@ defineProps<{
     font-size: 1.8rem;
   }
 
-  .subtitle {
+  .subtitle-text {
     font-size: 1rem;
+  }
+
+  .body-text {
+    font-size: 0.9rem;
   }
 
   .quote-mark {
     font-size: 4rem;
-  }
-
-  .mini-image {
-    inset: 0;
-    width: 100%;
-    height: 100%;
   }
 }
 </style>

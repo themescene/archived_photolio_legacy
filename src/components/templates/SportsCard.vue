@@ -1,15 +1,51 @@
 <script setup lang="ts">
-defineProps<{
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+
+interface Props {
   h1: string
-  h3: string
-  imageUrl: string
-}>()
+  h2?: string
+  body?: string
+  images?: string[]
+  currentImageIndex?: number
+  // 向后兼容
+  h3?: string
+  imageUrl?: string
+}
+
+const props = defineProps<Props>()
+
+// 计算当前显示的图片
+const currentImage = computed(() => {
+  if (props.images && props.images.length > 0) {
+    const index = props.currentImageIndex ?? 0
+    return props.images[index] || props.images[0]
+  }
+  return props.imageUrl || ''
+})
+
+// 计算副标题（向后兼容）
+const subtitle = computed(() => props.h2 || props.h3 || '')
+
+// 检测横竖屏
+const isLandscape = ref(window.innerWidth / window.innerHeight >= 1)
+
+const handleResize = () => {
+  isLandscape.value = window.innerWidth / window.innerHeight >= 1
+}
+
+onMounted(() => {
+  window.addEventListener('resize', handleResize)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('resize', handleResize)
+})
 </script>
 
 <template>
-  <div class="card sports-card">
+  <div class="card sports-card" :class="{ landscape: isLandscape, portrait: !isLandscape }">
     <!-- 背景图片 -->
-    <div class="background-image" :style="{ backgroundImage: `url(${imageUrl})` }"></div>
+    <div class="background-image" :style="{ backgroundImage: `url(${currentImage})` }"></div>
 
     <!-- 荧光色块装饰 -->
     <div class="neon-blocks">
@@ -33,7 +69,8 @@ defineProps<{
       <div class="icon">⚡</div>
       <h1 class="main-title">{{ h1 }}</h1>
       <div class="accent-bar"></div>
-      <p class="subtitle">{{ h3 }}</p>
+      <p class="subtitle-text">{{ subtitle }}</p>
+      <p v-if="body" class="body-text">{{ body }}</p>
     </div>
   </div>
 </template>
@@ -199,7 +236,7 @@ defineProps<{
   animation: barPulse 2s infinite;
 }
 
-.subtitle {
+.subtitle-text {
   font-family: 'Oswald', sans-serif;
   font-size: 1.4rem;
   color: #e0e0e0;
@@ -207,6 +244,17 @@ defineProps<{
   font-weight: 400;
   letter-spacing: 0.05em;
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+}
+
+.body-text {
+  font-family: 'Oswald', sans-serif;
+  font-size: 1.1rem;
+  color: #c0c0c0;
+  line-height: 1.6;
+  font-weight: 400;
+  letter-spacing: 0.03em;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+  margin-top: 1rem;
 }
 
 @keyframes slide {
@@ -277,8 +325,12 @@ defineProps<{
     transform: skewX(-5deg);
   }
 
-  .subtitle {
+  .subtitle-text {
     font-size: 1.1rem;
+  }
+
+  .body-text {
+    font-size: 1rem;
   }
 
   .icon {

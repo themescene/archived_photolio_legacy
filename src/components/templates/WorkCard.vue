@@ -1,15 +1,51 @@
 <script setup lang="ts">
-defineProps<{
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+
+interface Props {
   h1: string
-  h3: string
-  imageUrl: string
-}>()
+  h2?: string
+  body?: string
+  images?: string[]
+  currentImageIndex?: number
+  // 向后兼容
+  h3?: string
+  imageUrl?: string
+}
+
+const props = defineProps<Props>()
+
+// 计算当前显示的图片
+const currentImage = computed(() => {
+  if (props.images && props.images.length > 0) {
+    const index = props.currentImageIndex ?? 0
+    return props.images[index] || props.images[0]
+  }
+  return props.imageUrl || ''
+})
+
+// 计算副标题（向后兼容）
+const subtitle = computed(() => props.h2 || props.h3 || '')
+
+// 检测横竖屏
+const isLandscape = ref(window.innerWidth / window.innerHeight >= 1)
+
+const handleResize = () => {
+  isLandscape.value = window.innerWidth / window.innerHeight >= 1
+}
+
+onMounted(() => {
+  window.addEventListener('resize', handleResize)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('resize', handleResize)
+})
 </script>
 
 <template>
-  <div class="card work-card">
+  <div class="card work-card" :class="{ landscape: isLandscape, portrait: !isLandscape }">
     <!-- 背景图片 - 报纸拼贴感 -->
-    <div class="background-image" :style="{ backgroundImage: `url(${imageUrl})` }"></div>
+    <div class="background-image" :style="{ backgroundImage: `url(${currentImage})` }"></div>
 
     <!-- 杂志风格装饰元素 -->
     <div class="magazine-elements">
@@ -23,7 +59,8 @@ defineProps<{
       <div class="label-tag">WORK REPORT</div>
       <h1 class="main-title">{{ h1 }}</h1>
       <div class="red-line"></div>
-      <p class="subtitle">{{ h3 }}</p>
+      <p class="subtitle-text">{{ subtitle }}</p>
+      <p v-if="body" class="body-text">{{ body }}</p>
       <div class="icon">💼</div>
     </div>
   </div>
@@ -38,10 +75,48 @@ defineProps<{
   height: 100%;
   position: relative;
   display: flex;
-  align-items: flex-end;
-  justify-content: flex-start;
   overflow: hidden;
   background: #000;
+}
+
+/* 横屏布局 */
+.landscape {
+  align-items: flex-end;
+  justify-content: flex-start;
+}
+
+.landscape .background-image {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  filter: grayscale(0.7) contrast(1.3) brightness(0.4);
+  clip-path: polygon(0 0, 70% 0, 50% 100%, 0 100%);
+}
+
+.landscape .content {
+  max-width: 65%;
+}
+
+/* 竖屏布局 */
+.portrait {
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.portrait .background-image {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  filter: grayscale(0.7) contrast(1.3) brightness(0.4);
+  clip-path: polygon(0 0, 100% 0, 100% 50%, 0 60%);
+}
+
+.portrait .content {
+  max-width: 100%;
+  width: 100%;
 }
 
 .background-image {
@@ -50,7 +125,6 @@ defineProps<{
   background-size: cover;
   background-position: center;
   filter: grayscale(0.7) contrast(1.3) brightness(0.4);
-  clip-path: polygon(0 0, 70% 0, 50% 100%, 0 100%);
 }
 
 /* 杂志装饰元素 */
@@ -111,10 +185,18 @@ defineProps<{
   position: relative;
   z-index: 2;
   padding: 3rem;
-  max-width: 65%;
   background: linear-gradient(135deg, rgba(0, 0, 0, 0.85), rgba(20, 20, 20, 0.9));
   backdrop-filter: blur(10px);
+}
+
+/* 横屏模式显示红线 */
+.landscape .content {
   border-top: 4px solid #ff0033;
+}
+
+/* 竖屏模式不显示红线 */
+.portrait .content {
+  border-top: none;
 }
 
 .label-tag {
@@ -147,13 +229,22 @@ defineProps<{
   box-shadow: 0 0 10px rgba(255, 0, 51, 0.5);
 }
 
-.subtitle {
+.subtitle-text {
   font-family: 'Roboto Condensed', sans-serif;
   font-size: 1.2rem;
   color: #e0e0e0;
   line-height: 1.6;
   font-weight: 400;
   margin-bottom: 2rem;
+}
+
+.body-text {
+  font-family: 'Roboto Condensed', sans-serif;
+  font-size: 1rem;
+  color: #b0b0b0;
+  line-height: 1.6;
+  font-weight: 400;
+  margin-bottom: 1.5rem;
 }
 
 .icon {
@@ -163,12 +254,7 @@ defineProps<{
 }
 
 @media (max-width: 768px) {
-  .background-image {
-    clip-path: polygon(0 0, 100% 0, 100% 60%, 0 50%);
-  }
-
   .content {
-    max-width: 100%;
     padding: 2rem 1.5rem;
   }
 
@@ -176,8 +262,12 @@ defineProps<{
     font-size: 2.5rem;
   }
 
-  .subtitle {
+  .subtitle-text {
     font-size: 1rem;
+  }
+
+  .body-text {
+    font-size: 0.9rem;
   }
 
   .date-stamp {
