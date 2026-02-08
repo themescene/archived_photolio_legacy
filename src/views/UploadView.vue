@@ -31,7 +31,7 @@ let audioChunks: Blob[] = []
 let recordingTimer: number | null = null
 
 // 是否使用Mock模式（开发测试用）
-const useMockMode = ref(true) // 设为false使用真实API
+const useMockMode = ref(false) // ✅ 已切换到真实API模式
 
 onMounted(() => {
   // start rotation every 5s
