@@ -138,6 +138,9 @@ export const useReportStore = defineStore('report', () => {
         currentRound.value.asr_text = result.data.asr_text
         currentRound.value.audio_duration = result.data.audio_duration
         currentRound.value.image_tags = result.data.image_tags
+        // ✅ 保存服务器端文件URL
+        currentRound.value.audio_url = result.data.audio_url
+        currentRound.value.image_urls = result.data.image_urls
 
         saveToCache()
         return true
@@ -161,20 +164,20 @@ export const useReportStore = defineStore('report', () => {
     isProcessing.value = true
 
     try {
-      // 构建请求体
+      // 构建请求体 - 使用服务器URL而不是blob URL
       const requestBody = {
         session_id: sessionId.value,
         rounds: rounds.value.map((round) => ({
           round_index: round.round_index,
-          audio_url: round.audioPreviewUrl || '',
+          audio_url: round.audio_url || round.audioPreviewUrl || '',  // ✅ 优先使用服务器URL
           asr_text: round.asr_text || '',
           audio_duration: round.audio_duration || 0,
-          images: round.imageFiles.map((_, idx) => ({
+          images: round.image_tags?.map((tag, idx) => ({
             image_index: idx,
-            image_url: round.imagePreviewUrls?.[idx] || '',
-            ocr_text: round.image_tags?.[idx]?.ocr_text || '',
-            visual_tags: round.image_tags?.[idx]?.visual_tags || []
-          }))
+            image_url: round.image_urls?.[idx] || round.imagePreviewUrls?.[idx] || '',  // ✅ 优先使用服务器URL
+            ocr_text: tag.ocr_text || '',
+            visual_tags: tag.visual_tags || []
+          })) || []
         }))
       }
 

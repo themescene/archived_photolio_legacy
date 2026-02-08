@@ -19,9 +19,12 @@ export interface Round {
   asr_text?: string
   audio_duration?: number
   image_tags?: ImageTag[]
-  // 用于前端显示的URL
+  // 用于前端显示的URL (blob URL)
   audioPreviewUrl?: string
   imagePreviewUrls?: string[]
+  // 服务器端文件URL (接口A返回)
+  audio_url?: string
+  image_urls?: string[]
 }
 
 // Episode图片
@@ -91,6 +94,8 @@ export interface ProcessRoundResponse {
     asr_text: string
     audio_duration: number
     image_tags: ImageTag[]
+    audio_url: string  // ✅ 新增: 服务器端音频URL
+    image_urls: string[]  // ✅ 新增: 服务器端图片URLs
   }
   error_code?: string
   message?: string
