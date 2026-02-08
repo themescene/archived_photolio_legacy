@@ -1,0 +1,674 @@
+<script setup lang="ts">
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { useReportStore } from '@/stores/report'
+import IconMicrophone from '@/components/icons/IconMicrophone.vue'
+import IconCamera from '@/components/icons/IconCamera.vue'
+import IconPlus from '@/components/icons/IconPlus.vue'
+import IconSparkles from '@/components/icons/IconSparkles.vue'
+import IconRefresh from '@/components/icons/IconRefresh.vue'
+import IconList from '@/components/icons/IconList.vue'
+import bg1 from '@/assets/bg1.png'
+import bg2 from '@/assets/bg2.png'
+import bg3 from '@/assets/bg3.png'
+
+const router = useRouter()
+const reportStore = useReportStore()
+
+const audioInput = ref<HTMLInputElement | null>(null)
+const imageInput = ref<HTMLInputElement | null>(null)
+
+const errorMessage = ref('')
+const bgImages = [bg1, bg2, bg3]
+const currentIndex = ref(0)
+let rotateTimer: number | null = null
+
+// 是否使用Mock模式（开发测试用）
+const useMockMode = ref(true) // 设为false使用真实API
+
+onMounted(() => {
+  // start rotation every 5s
+  rotateTimer = window.setInterval(() => {
+    currentIndex.value = (currentIndex.value + 1) % bgImages.length
+  }, 5000)
+})
+
+onUnmounted(() => {
+  if (rotateTimer) {
+    clearInterval(rotateTimer)
+    rotateTimer = null
+  }
+})
+
+// 当前轮次信息
+const currentRound = computed(() => reportStore.currentRound)
+const currentRoundNumber = computed(() => (reportStore.currentRoundIndex || 0) + 1)
+const totalRounds = computed(() => reportStore.totalRounds)
+
+// 是否可以继续录音（当前轮次已上传完整）
+const canContinue = computed(() => {
+  return currentRound.value?.audioFile && currentRound.value.imageFiles.length >= 1
+})
+
+// 是否可以生成报告（至少有一个完整的轮次）
+const canGenerate = computed(() => {
+  return reportStore.totalRounds > 0 && reportStore.rounds.some(r => r.audioFile && r.imageFiles.length > 0)
+})
+
+// 处理音频文件上传
+const handleAudioUpload = (event: Event) => {
+  const target = event.target as HTMLInputElement
+  const file = target.files?.[0]
+  if (file) {
+    // 验证文件类型
+    if (!file.type.startsWith('audio/')) {
+      errorMessage.value = '请上传音频文件'
+      return
+    }
+    reportStore.setCurrentAudio(file)
+    errorMessage.value = ''
+  }
+}
+
+// 处理图片文件上传
+const handleImageUpload = (event: Event) => {
+  const target = event.target as HTMLInputElement
+  const files = Array.from(target.files || [])
+
+  if (files.length < 1) {
+    errorMessage.value = '请至少上传 1 张图片'
+    return
+  }
+
+  if (files.length > 5) {
+    errorMessage.value = '最多上传 5 张图片'
+    return
+  }
+
+  // 验证所有文件都是图片
+  const allImages = files.every(file => file.type.startsWith('image/'))
+  if (!allImages) {
+    errorMessage.value = '请只上传图片文件'
+    return
+  }
+
+  reportStore.setCurrentImages(files)
+  errorMessage.value = ''
+}
+
+// 继续录音（处理当前轮次后，开始新轮次）
+const handleContinue = async () => {
+  if (!canContinue.value) {
+    errorMessage.value = '请先上传当前轮次的音频和图片'
+    return
+  }
+
+  try {
+    // 调用接口A处理当前轮次
+    if (useMockMode.value) {
+      await reportStore.mockProcessCurrentRound()
+    } else {
+      await reportStore.processCurrentRound()
+    }
+
+    // 初始化新轮次
+    reportStore.initNewRound()
+
+    // 清空输入框
+    if (audioInput.value) audioInput.value.value = ''
+    if (imageInput.value) imageInput.value.value = ''
+
+    errorMessage.value = ''
+
+    // 显示成功提示
+    alert(`第${currentRoundNumber.value - 1}轮已保存，现在可以录制第${currentRoundNumber.value}轮`)
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : '处理失败，请重试'
+  }
+}
+
+// 生成报告（处理当前轮次后，调用接口B生成完整报告）
+const handleGenerate = async () => {
+  if (!canGenerate.value) {
+    errorMessage.value = '请至少完成一轮上传'
+    return
+  }
+
+  try {
+    // 如果当前轮次有内容，先处理
+    if (currentRound.value?.audioFile && currentRound.value.imageFiles.length > 0) {
+      if (useMockMode.value) {
+        await reportStore.mockProcessCurrentRound()
+      } else {
+        await reportStore.processCurrentRound()
+      }
+    }
+
+    // 调用接口B生成报告
+    if (useMockMode.value) {
+      await reportStore.mockGenerateReport()
+    } else {
+      await reportStore.generateReport()
+    }
+
+    // 跳转到播放页面
+    router.push('/play')
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : '生成报告失败，请重试'
+  }
+}
+
+// 重置当前轮次
+const handleReset = () => {
+  if (confirm('确定要清空当前轮次的内容吗？')) {
+    reportStore.resetCurrentRound()
+    if (audioInput.value) audioInput.value.value = ''
+    if (imageInput.value) imageInput.value.value = ''
+    errorMessage.value = ''
+  }
+}
+
+// 查看已上传的轮次
+const showRoundsInfo = () => {
+  const info = reportStore.rounds.map((r, idx) => {
+    const status = r.asr_text ? '✓ 已处理' : r.audioFile ? '✓ 已上传' : '× 未上传'
+    return `第${idx + 1}轮: ${status} (${r.imageFiles.length}张图片)`
+  }).join('\n')
+
+  alert(`总共${reportStore.totalRounds}轮:\n\n${info}`)
+}
+</script>
+
+<template>
+  <div class="upload-container">
+    <div class="bg-layers">
+      <div
+        v-for="(img, i) in bgImages"
+        :key="i"
+        class="bg-layer"
+        :style="{ backgroundImage: `url(${img})`, opacity: currentIndex === i ? 1 : 0 }"
+      ></div>
+    </div>
+    <div class="bg-overlay"></div>
+    <div class="upload-card">
+      <h1 class="title">创建你的年度回忆</h1>
+      <p class="subtitle">三两笔着墨，存成温情的诗。</p>
+
+      <!-- 轮次指示器 -->
+      <div class="round-indicator">
+        <span class="round-badge">第 {{ currentRoundNumber }} 轮</span>
+        <button v-if="totalRounds > 1" @click="showRoundsInfo" class="info-btn" title="查看所有轮次">
+          <IconList :size="16" />
+          <span>已录 {{ totalRounds }} 轮</span>
+        </button>
+      </div>
+
+      <!-- 音频上传区域 -->
+      <div class="upload-section">
+        <h2 class="section-title">录制或上传语音</h2>
+        <p class="section-desc">时长 10 秒 - 5 分钟，讲述一个故事片段</p>
+
+        <div class="file-input-wrapper">
+          <input
+            ref="audioInput"
+            type="file"
+            accept="audio/*"
+            @change="handleAudioUpload"
+            class="file-input"
+            id="audio-input"
+          />
+          <label for="audio-input" class="file-label">
+            <span class="upload-icon">
+              <IconMicrophone v-if="!currentRound?.audioFile" :size="24" />
+              <svg v-else width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+            </span>
+            <span class="file-text">
+              {{ currentRound?.audioFile ? currentRound.audioFile.name : '点击上传音频' }}
+            </span>
+          </label>
+        </div>
+      </div>
+
+      <!-- 图片上传区域 -->
+      <div class="upload-section">
+        <h2 class="section-title">上传照片</h2>
+        <p class="section-desc">1 - 5 张图片，记录这个故事的精彩瞬间</p>
+
+        <div class="file-input-wrapper">
+          <input
+            ref="imageInput"
+            type="file"
+            accept="image/*"
+            multiple
+            @change="handleImageUpload"
+            class="file-input"
+            id="image-input"
+          />
+          <label for="image-input" class="file-label">
+            <span class="upload-icon">
+              <IconCamera v-if="currentRound?.imageFiles.length === 0" :size="24" />
+              <svg v-else width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+            </span>
+            <span class="file-text">
+              {{
+                currentRound?.imageFiles.length! > 0
+                  ? `已选择 ${currentRound?.imageFiles.length} 张图片`
+                  : '点击选择图片'
+              }}
+            </span>
+          </label>
+        </div>
+
+        <!-- 图片预览 -->
+        <div v-if="currentRound?.imagePreviewUrls && currentRound.imagePreviewUrls.length > 0" class="image-preview-grid">
+          <div
+            v-for="(url, index) in currentRound.imagePreviewUrls"
+            :key="index"
+            class="preview-item"
+          >
+            <img :src="url" :alt="`预览图 ${index + 1}`" />
+            <div class="preview-number">{{ index + 1 }}</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 错误提示 -->
+      <div v-if="errorMessage" class="error-message">{{ errorMessage }}</div>
+
+      <!-- 操作按钮组 -->
+      <div class="button-group">
+        <button
+          @click="handleContinue"
+          class="action-button continue-button"
+          :disabled="!canContinue || reportStore.isProcessing"
+        >
+          <IconPlus v-if="!reportStore.isProcessing" :size="20" />
+          <span>{{ reportStore.isProcessing ? '处理中...' : '继续录音' }}</span>
+        </button>
+
+        <button
+          @click="handleGenerate"
+          class="action-button generate-button"
+          :disabled="!canGenerate || reportStore.isProcessing"
+        >
+          <IconSparkles v-if="!reportStore.isProcessing" :size="20" />
+          <span>{{ reportStore.isProcessing ? '生成中...' : '生成我的年度故事' }}</span>
+        </button>
+      </div>
+
+      <!-- 辅助按钮 -->
+      <div class="utility-buttons">
+        <button @click="handleReset" class="utility-btn" :disabled="reportStore.isProcessing">
+          <IconRefresh :size="16" />
+          <span>重置当前轮次</span>
+        </button>
+      </div>
+
+      <!-- 使用说明 -->
+      <div class="tips">
+        <p><strong>💡 使用说明：</strong></p>
+        <ul>
+          <li><strong>"继续录音"</strong>：保存当前内容，开始下一轮录制</li>
+          <li><strong>"生成报告"</strong>：完成所有录制，生成完整的年度回忆视频</li>
+          <li>每轮讲述一个独立的故事，可以是美食、工作、运动等不同主题</li>
+          <li>图片会在播放时自动轮播，营造电影感</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+/* 主题色定义 */
+:root {
+  --smoke-gray: #5F707A; /* 青烟副色 */
+  --fire-red: #C62828; /* 红火主色 */
+  --text-dark: #1A1A1A; /* 墨黑 */
+  --bg-light: #F4F4F4; /* 纸张感背景 */
+}
+
+.upload-container {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: center center;
+  overflow-y: auto; /* 允许垂直滚动 */
+  overflow-x: hidden; /* 禁止水平滚动 */
+}
+
+.bg-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0,0,0,0.55);
+  z-index: 1;
+}
+
+.bg-layers {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.bg-layer {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: center center;
+  transition: opacity 1.2s ease-in-out;
+  opacity: 0;
+}
+
+.upload-card {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 1100px;
+  background: transparent;
+  border-radius: 0;
+  padding: 4rem 4rem;
+  box-shadow: none;
+  color: #ffffff;
+  text-shadow: 0 6px 24px rgba(0,0,0,0.6);
+  margin: auto; /* 居中并允许滚动 */
+}
+
+.title {
+  font-size: 3.5rem;
+  font-weight: 800;
+  text-align: center;
+  color: #ffffff;
+  margin-bottom: 0.25rem;
+  letter-spacing: -1px;
+}
+
+.subtitle {
+  text-align: center;
+  color: rgba(255,255,255,0.85);
+  margin-bottom: 2rem;
+  font-size: 1.25rem;
+}
+
+/* 轮次指示器 */
+.round-indicator {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+.round-badge {
+  background: transparent;
+  padding: 0.5rem 1.5rem;
+  border: 1px solid #C62828; /* 红火色边框 */
+  border-radius: 20px;
+  font-size: 1rem;
+  font-weight: 700;
+  position: relative;
+}
+
+.info-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: transparent;
+  border: 1px solid #5F707A; /* 青烟色边框 */
+  padding: 0.5rem 1rem;
+  border-radius: 20px;
+  color: white;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.info-btn:hover {
+  border-color: rgba(255, 255, 255, 0.5);
+  transform: translateY(-2px);
+}
+
+.upload-section {
+  margin-bottom: 2rem;
+}
+
+.section-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #ffffff;
+  margin-bottom: 0.5rem;
+}
+
+.section-desc {
+  font-size: 0.95rem;
+  color: rgba(255,255,255,0.85);
+  margin-bottom: 1rem;
+}
+
+.file-input-wrapper {
+  position: relative;
+}
+
+.file-input {
+  display: none;
+}
+
+.file-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1.25rem;
+  border: 1px dashed #5F707A; /* 青烟色虚线边框 */
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.file-label:hover {
+  border-color: rgba(255,255,255,0.6);
+  border-style: solid; /* 悬停时变为实线 */
+  transform: translateY(-4px);
+}
+
+.upload-icon {
+  font-size: 1.5rem;
+}
+
+.file-text {
+  font-size: 1rem;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.image-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.preview-item {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 2px solid rgba(255,255,255,0.3);
+}
+
+.preview-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.preview-number {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: rgba(0, 0, 0, 0.7);
+  color: white;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  font-weight: bold;
+}
+
+.error-message {
+  padding: 0.75rem;
+  background: rgba(255,50,50,0.12);
+  color: #ffd1d1;
+  border-radius: 8px;
+  margin-bottom: 1rem;
+  font-size: 0.95rem;
+  text-align: center;
+}
+
+/* 按钮组 */
+.button-group {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.action-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 1.25rem;
+  border-radius: 12px;
+  font-size: 1.1rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.3s ease;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.338);
+}
+
+.continue-button {
+  background: transparent;
+  border: 2px solid #5F707A; /* 青烟色边框 */
+  color: #ffffff;
+}
+
+.continue-button:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.8);
+  transform: translateY(-3px) scale(1.01);
+  box-shadow: 0 18px 60px rgba(95, 112, 122, 0.5);
+}
+
+.generate-button {
+  background: transparent;
+  border: 2px solid #C62828; /* 红火色边框 */
+  color: #ffffff;
+}
+
+.generate-button:hover:not(:disabled) {
+  border-color: #ff4444;
+  transform: translateY(-3px) scale(1.01);
+  box-shadow: 0 18px 60px rgba(198, 40, 40, 0.5);
+}
+
+.action-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 辅助按钮 */
+.utility-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+.utility-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.5rem;
+  background: transparent;
+  border: 1px solid #5F707A; /* 青烟色边框 */
+  border-radius: 8px;
+  color: white;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.utility-btn:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.4);
+  transform: translateY(-2px);
+}
+
+.utility-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  border-color: rgba(95, 112, 122, 0.3);
+}
+
+/* 使用说明 */
+.tips {
+  background: rgba(0, 0, 0, 0.3);
+  backdrop-filter: blur(10px);
+  padding: 1.5rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.tips p {
+  margin-bottom: 0.75rem;
+}
+
+.tips ul {
+  list-style: none;
+  padding-left: 0;
+}
+
+.tips li {
+  margin-bottom: 0.5rem;
+  padding-left: 1.5rem;
+  position: relative;
+}
+
+.tips li::before {
+  content: '•';
+  position: absolute;
+  left: 0.5rem;
+  color: rgba(102, 126, 234, 0.8);
+}
+
+@media (max-width: 900px) {
+  .upload-card {
+    padding: 3rem 1.5rem;
+  }
+
+  .title {
+    font-size: 2.25rem;
+  }
+
+  .button-group {
+    grid-template-columns: 1fr;
+  }
+
+  .image-preview-grid {
+    grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+  }
+}
+</style>

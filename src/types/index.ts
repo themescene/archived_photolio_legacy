@@ -1,0 +1,105 @@
+// 模板类型
+export type TemplateType = 'food' | 'work' | 'entertainment' | 'sports' | 'hobby' | 'reflection' | 'pixel_surf'
+
+// ==================== 新架构：多轮次数据结构 ====================
+
+// 图片标签（接口A返回）
+export interface ImageTag {
+  image_index: number
+  ocr_text: string
+  visual_tags: string[]
+}
+
+// 单个轮次的原始数据
+export interface Round {
+  round_index: number
+  audioFile: File | null
+  imageFiles: File[]
+  // 接口A返回后填充
+  asr_text?: string
+  audio_duration?: number
+  image_tags?: ImageTag[]
+  // 用于前端显示的URL
+  audioPreviewUrl?: string
+  imagePreviewUrls?: string[]
+}
+
+// Episode图片
+export interface EpisodeImage {
+  image_url: string
+  display_order: number
+}
+
+// 图片转场配置
+export interface ImageTransition {
+  type: 'dissolve' | 'static'
+  interval: number // 秒
+}
+
+// 文案内容
+export interface Copywriting {
+  h1: string // 主标题（3-12字）
+  h2: string // 副标题（5-17字）
+  body?: string // 简略正文（10-24字）
+}
+
+// Episode（章节）- 接口B返回
+export interface Episode {
+  episode_id: number
+  round_index: number
+  template_id: TemplateType
+  audio_url: string
+  audio_start_time: number
+  audio_duration: number
+  images: EpisodeImage[]
+  image_transition: ImageTransition
+  copywriting: Copywriting
+}
+
+// 完整报告数据（接口B返回）
+export interface AnnualReportData {
+  report_title: string
+  total_duration: number
+  episodes: Episode[]
+}
+
+// ==================== 旧架构（保留用于兼容性） ====================
+
+// 单个页面/板块的数据结构（旧版）
+export interface StoryPage {
+  template_type: TemplateType
+  start_time: number // 音频时间点（秒）
+  h1: string // 主标题（6字内）
+  h3: string // 副标题（30字内）
+  image_index: number // 对应用户上传的第几张图片
+}
+
+// 用户上传的原始数据（旧版）
+export interface UserUploadData {
+  audioFile: File | null
+  imageFiles: File[]
+}
+
+// ==================== API响应类型 ====================
+
+// 接口A响应
+export interface ProcessRoundResponse {
+  status: 'success' | 'error'
+  data?: {
+    session_id: string
+    round_index: number
+    asr_text: string
+    audio_duration: number
+    image_tags: ImageTag[]
+  }
+  error_code?: string
+  message?: string
+}
+
+// 接口B响应
+export interface GenerateReportResponse {
+  status: 'success' | 'error'
+  data?: AnnualReportData
+  error_code?: string
+  message?: string
+}

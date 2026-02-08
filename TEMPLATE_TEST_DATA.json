@@ -1,0 +1,225 @@
+{
+  "description": "测试数据 - 用于验证所有 7 个模板",
+  "usage": "在 src/stores/report.ts 的 mockGenerateReport() 中使用此数据",
+  "test_scenarios": [
+    {
+      "name": "完整测试（所有模板）",
+      "data": {
+        "summary_title": "我的七彩回忆录",
+        "audio_url": "test_audio.mp3",
+        "pages": [
+          {
+            "template_type": "food",
+            "start_time": 0,
+            "h1": "烟火人间",
+            "h3": "热腾腾的火锅，是家人间最温暖的连接。",
+            "image_index": 0
+          },
+          {
+            "template_type": "work",
+            "start_time": 15,
+            "h1": "深夜的勋章",
+            "h3": "与月色交换了疲惫，换来了明天的底气。",
+            "image_index": 1
+          },
+          {
+            "template_type": "sports",
+            "start_time": 30,
+            "h1": "五公里自由",
+            "h3": "每一步都是对惰性的宣战，对自我的突破。",
+            "image_index": 2
+          },
+          {
+            "template_type": "entertainment",
+            "start_time": 45,
+            "h1": "音乐节狂欢",
+            "h3": "在人群中找到属于自己的节奏和自由。",
+            "image_index": 3
+          },
+          {
+            "template_type": "hobby",
+            "start_time": 60,
+            "h1": "画笔下的世界",
+            "h3": "每一笔色彩，都是心灵的对话和表达。",
+            "image_index": 4
+          },
+          {
+            "template_type": "reflection",
+            "start_time": 75,
+            "h1": "值得二字",
+            "h3": "成长的路上，每一份付出都有回响。",
+            "image_index": 0
+          },
+          {
+            "template_type": "pixel_surf",
+            "start_time": 90,
+            "h1": "赛博时代",
+            "h3": "在数字世界里，我们也曾触碰过星辰。",
+            "image_index": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "中国风测试（food 模板）",
+      "data": {
+        "summary_title": "烟火食记",
+        "pages": [
+          {
+            "template_type": "food",
+            "start_time": 0,
+            "h1": "外婆的味道",
+            "h3": "那一碗手擀面，是记忆里最深的温柔。",
+            "image_index": 0
+          },
+          {
+            "template_type": "food",
+            "start_time": 15,
+            "h1": "市井烟火",
+            "h3": "清晨的豆浆油条，是这座城市的温度。",
+            "image_index": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "社畜风测试（work 模板）",
+      "data": {
+        "summary_title": "生存报告",
+        "pages": [
+          {
+            "template_type": "work",
+            "start_time": 0,
+            "h1": "996的日常",
+            "h3": "键盘声与咖啡香，谱写着都市的奋斗曲。",
+            "image_index": 0
+          },
+          {
+            "template_type": "work",
+            "start_time": 15,
+            "h1": "项目上线夜",
+            "h3": "当代码运行的那一刻，所有的疲惫都值得。",
+            "image_index": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "运动风测试（sports 模板）",
+      "data": {
+        "summary_title": "多巴胺爆发",
+        "pages": [
+          {
+            "template_type": "sports",
+            "start_time": 0,
+            "h1": "晨跑征程",
+            "h3": "在日出前出发，与城市的苏醒并肩同行。",
+            "image_index": 0
+          },
+          {
+            "template_type": "sports",
+            "start_time": 15,
+            "h1": "突破PB",
+            "h3": "汗水浇灌的不止是体能，更是意志的花朵。",
+            "image_index": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "感想测试（reflection 模板）",
+      "data": {
+        "summary_title": "独白时刻",
+        "pages": [
+          {
+            "template_type": "reflection",
+            "start_time": 0,
+            "h1": "时光的馈赠",
+            "h3": "每一次跌倒，都是为了更好地站起。",
+            "image_index": 0
+          },
+          {
+            "template_type": "reflection",
+            "start_time": 20,
+            "h1": "成长的代价",
+            "h3": "我们在失去中学会珍惜，在痛苦中领悟生命。",
+            "image_index": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "像素风测试（pixel_surf 模板）",
+      "data": {
+        "summary_title": "互联网冲浪日志",
+        "pages": [
+          {
+            "template_type": "pixel_surf",
+            "start_time": 0,
+            "h1": "代码与星辰",
+            "h3": "在赛博世界里，我们构建着属于自己的宇宙。",
+            "image_index": 0
+          },
+          {
+            "template_type": "pixel_surf",
+            "start_time": 15,
+            "h1": "数字游民",
+            "h3": "网络的另一端，连接着无数个平行的自己。",
+            "image_index": 1
+          }
+        ]
+      }
+    }
+  ],
+  "h1_examples": {
+    "food": ["烟火人间", "外婆的味道", "市井烟火", "舌尖记忆"],
+    "work": ["深夜的勋章", "996日常", "项目上线夜", "奋斗者"],
+    "sports": ["五公里自由", "晨跑征程", "突破PB", "运动万岁"],
+    "entertainment": ["音乐节狂欢", "派对之夜", "欢笑时光", "青春不散"],
+    "hobby": ["画笔下的世界", "琴键上的梦", "镜头中的诗", "创作的瞬间"],
+    "reflection": ["值得二字", "时光的馈赠", "成长的代价", "生命的意义"],
+    "pixel_surf": ["赛博时代", "代码与星辰", "数字游民", "网络漫游"]
+  },
+  "h3_examples": {
+    "food": [
+      "热腾腾的火锅，是家人间最温暖的连接。",
+      "那一碗手擀面，是记忆里最深的温柔。",
+      "清晨的豆浆油条，是这座城市的温度。"
+    ],
+    "work": [
+      "与月色交换了疲惫，换来了明天的底气。",
+      "键盘声与咖啡香，谱写着都市的奋斗曲。",
+      "当代码运行的那一刻，所有的疲惫都值得。"
+    ],
+    "sports": [
+      "每一步都是对惰性的宣战，对自我的突破。",
+      "在日出前出发，与城市的苏醒并肩同行。",
+      "汗水浇灌的不止是体能，更是意志的花朵。"
+    ],
+    "entertainment": [
+      "在人群中找到属于自己的节奏和自由。",
+      "音乐响起的瞬间，世界只剩下纯粹的快乐。"
+    ],
+    "hobby": [
+      "每一笔色彩，都是心灵的对话和表达。",
+      "在创作中，我找到了真实的自己。"
+    ],
+    "reflection": [
+      "成长的路上，每一份付出都有回响。",
+      "每一次跌倒，都是为了更好地站起。",
+      "我们在失去中学会珍惜，在痛苦中领悟生命。"
+    ],
+    "pixel_surf": [
+      "在赛博世界里，我们构建着属于自己的宇宙。",
+      "网络的另一端，连接着无数个平行的自己。",
+      "在数字世界里，我们也曾触碰过星辰。"
+    ]
+  },
+  "tips": [
+    "h1 标题建议 6-8 字以内，简洁有力",
+    "h3 副标题建议 20-30 字，补充描述和情感",
+    "每个模板都有独特的视觉风格，选择时考虑话题和情绪",
+    "测试时建议使用真实图片，观察布局效果",
+    "转场时间建议：同类话题 15-20 秒，情绪转折 20-30 秒"
+  ]
+}

@@ -1,0 +1,435 @@
+import { defineStore } from 'pinia'
+import { ref, computed } from 'vue'
+import type { Round, AnnualReportData, ProcessRoundResponse, GenerateReportResponse, TemplateType } from '@/types'
+
+// 生成UUID
+const generateUUID = () => {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0
+    const v = c === 'x' ? r : (r & 0x3) | 0x8
+    return v.toString(16)
+  })
+}
+
+// localStorage缓存key
+const CACHE_KEY = 'annual_report_cache_v2'
+
+export const useReportStore = defineStore('report', () => {
+  // ==================== 新架构：多轮次状态 ====================
+
+  // 会话ID（用于关联多个轮次）
+  const sessionId = ref<string>(generateUUID())
+
+  // 所有轮次数据
+  const rounds = ref<Round[]>([])
+
+  // 当前正在编辑的轮次索引
+  const currentRoundIndex = ref<number>(0)
+
+  // 生成的年度总结数据（来自接口B）
+  const reportData = ref<AnnualReportData | null>(null)
+
+  // 是否正在处理中
+  const isProcessing = ref(false)
+
+  // API基础URL（可配置）
+  const apiBaseUrl = ref<string>(import.meta.env.VITE_API_BASE_URL || '/api')
+
+  // ==================== Computed ====================
+
+  // 当前轮次
+  const currentRound = computed<Round | null>(() => {
+    return rounds.value[currentRoundIndex.value] || null
+  })
+
+  // 总轮次数
+  const totalRounds = computed(() => rounds.value.length)
+
+  // 是否有未处理的轮次
+  const hasUnprocessedRounds = computed(() => {
+    return rounds.value.some((r) => !r.asr_text)
+  })
+
+  // 所有轮次是否已完成ASR处理
+  const allRoundsProcessed = computed(() => {
+    return rounds.value.length > 0 && rounds.value.every((r) => r.asr_text)
+  })
+
+  // ==================== Actions: 轮次管理 ====================
+
+  // 初始化新轮次
+  const initNewRound = () => {
+    const newRound: Round = {
+      round_index: rounds.value.length,
+      audioFile: null,
+      imageFiles: [],
+      imagePreviewUrls: []
+    }
+    rounds.value.push(newRound)
+    currentRoundIndex.value = rounds.value.length - 1
+    saveToCache()
+  }
+
+  // 设置当前轮次的音频
+  const setCurrentAudio = (file: File) => {
+    if (!currentRound.value) {
+      initNewRound()
+    }
+
+    // 清理旧的URL
+    if (currentRound.value?.audioPreviewUrl) {
+      URL.revokeObjectURL(currentRound.value.audioPreviewUrl)
+    }
+
+    currentRound.value!.audioFile = file
+    currentRound.value!.audioPreviewUrl = URL.createObjectURL(file)
+    saveToCache()
+  }
+
+  // 设置当前轮次的图片
+  const setCurrentImages = (files: File[]) => {
+    if (!currentRound.value) {
+      initNewRound()
+    }
+
+    // 清理旧的URLs
+    currentRound.value?.imagePreviewUrls?.forEach((url) => URL.revokeObjectURL(url))
+
+    currentRound.value!.imageFiles = files
+    currentRound.value!.imagePreviewUrls = files.map((file) => URL.createObjectURL(file))
+    saveToCache()
+  }
+
+  // ==================== Actions: API调用 ====================
+
+  // 调用接口A：处理单个轮次（ASR + OCR）
+  const processCurrentRound = async (): Promise<boolean> => {
+    if (!currentRound.value?.audioFile || currentRound.value.imageFiles.length === 0) {
+      throw new Error('请先上传音频和图片')
+    }
+
+    isProcessing.value = true
+
+    try {
+      // 构建FormData
+      const formData = new FormData()
+      formData.append('session_id', sessionId.value)
+      formData.append('round_index', currentRound.value.round_index.toString())
+      formData.append('audio', currentRound.value.audioFile)
+
+      currentRound.value.imageFiles.forEach((file) => {
+        formData.append('images', file)
+      })
+
+      // 调用API
+      const response = await fetch(`${apiBaseUrl.value}/process-round`, {
+        method: 'POST',
+        body: formData
+      })
+
+      if (!response.ok) {
+        throw new Error(`API error: ${response.status}`)
+      }
+
+      const result: ProcessRoundResponse = await response.json()
+
+      if (result.status === 'success' && result.data) {
+        // 更新当前轮次的ASR数据
+        currentRound.value.asr_text = result.data.asr_text
+        currentRound.value.audio_duration = result.data.audio_duration
+        currentRound.value.image_tags = result.data.image_tags
+
+        saveToCache()
+        return true
+      } else {
+        throw new Error(result.message || '处理失败')
+      }
+    } catch (error) {
+      console.error('处理轮次失败:', error)
+      throw error
+    } finally {
+      isProcessing.value = false
+    }
+  }
+
+  // 调用接口B：生成完整报告
+  const generateReport = async (): Promise<AnnualReportData> => {
+    if (rounds.value.length === 0) {
+      throw new Error('没有可用的轮次数据')
+    }
+
+    isProcessing.value = true
+
+    try {
+      // 构建请求体
+      const requestBody = {
+        session_id: sessionId.value,
+        rounds: rounds.value.map((round) => ({
+          round_index: round.round_index,
+          audio_url: round.audioPreviewUrl || '',
+          asr_text: round.asr_text || '',
+          audio_duration: round.audio_duration || 0,
+          images: round.imageFiles.map((_, idx) => ({
+            image_index: idx,
+            image_url: round.imagePreviewUrls?.[idx] || '',
+            ocr_text: round.image_tags?.[idx]?.ocr_text || '',
+            visual_tags: round.image_tags?.[idx]?.visual_tags || []
+          }))
+        }))
+      }
+
+      // 调用API
+      const response = await fetch(`${apiBaseUrl.value}/generate-report`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(requestBody)
+      })
+
+      if (!response.ok) {
+        throw new Error(`API error: ${response.status}`)
+      }
+
+      const result: GenerateReportResponse = await response.json()
+
+      if (result.status === 'success' && result.data) {
+        reportData.value = result.data
+        saveToCache()
+        return result.data
+      } else {
+        throw new Error(result.message || '生成报告失败')
+      }
+    } catch (error) {
+      console.error('生成报告失败:', error)
+      throw error
+    } finally {
+      isProcessing.value = false
+    }
+  }
+
+  // ==================== Mock Functions（开发测试用） ====================
+
+  // 模拟接口A
+  const mockProcessCurrentRound = async (): Promise<boolean> => {
+    if (!currentRound.value?.audioFile || currentRound.value.imageFiles.length === 0) {
+      throw new Error('请先上传音频和图片')
+    }
+
+    isProcessing.value = true
+
+    // 模拟API延迟
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+
+    // 模拟返回数据
+    currentRound.value.asr_text = `这是第${currentRound.value.round_index + 1}轮的录音内容...`
+    currentRound.value.audio_duration = 30 + Math.random() * 30
+    currentRound.value.image_tags = currentRound.value.imageFiles.map((_, idx) => ({
+      image_index: idx,
+      ocr_text: `图片${idx + 1}`,
+      visual_tags: ['标签1', '标签2']
+    }))
+
+    isProcessing.value = false
+    saveToCache()
+    return true
+  }
+
+  // 模拟接口B
+  const mockGenerateReport = async (): Promise<AnnualReportData> => {
+    if (rounds.value.length === 0) {
+      throw new Error('没有可用的轮次数据')
+    }
+
+    isProcessing.value = true
+
+    // 模拟API延迟
+    await new Promise((resolve) => setTimeout(resolve, 2000))
+
+    const templateTypes: TemplateType[] = ['food', 'work', 'sports', 'entertainment', 'hobby', 'reflection', 'pixel_surf']
+
+    // 为每个轮次生成Episode
+    const episodes = rounds.value.map((round, idx) => {
+      const transitionType: 'dissolve' | 'static' = round.imageFiles.length > 1 ? 'dissolve' : 'static'
+      const templateId: TemplateType = templateTypes[idx % templateTypes.length]!
+
+      return {
+        episode_id: idx,
+        round_index: round.round_index,
+        template_id: templateId,
+        audio_url: round.audioPreviewUrl || '',
+        audio_start_time: idx * 35, // 模拟时间轴
+        audio_duration: round.audio_duration || 30,
+        images: round.imagePreviewUrls?.map((url, imgIdx) => ({
+          image_url: url,
+          display_order: imgIdx
+        })) || [],
+        image_transition: {
+          type: transitionType,
+          interval: round.imageFiles.length > 1 ? 6 : 0
+        },
+        copywriting: {
+          h1: `回忆第${idx + 1}章`,
+          h2: `那些难忘的时光片段`,
+          body: `每一个瞬间都值得被珍藏。`
+        }
+      }
+    })
+
+    const mockData: AnnualReportData = {
+      report_title: '我的2025年度回忆',
+      total_duration: episodes.reduce((sum, ep) => sum + ep.audio_duration, 0),
+      episodes
+    }
+
+    reportData.value = mockData
+    isProcessing.value = false
+    saveToCache()
+    return mockData
+  }
+
+  // ==================== 缓存管理 ====================
+
+  // 保存到localStorage
+  const saveToCache = () => {
+    try {
+      const cacheData = {
+        sessionId: sessionId.value,
+        currentRoundIndex: currentRoundIndex.value,
+        rounds: rounds.value.map((r) => ({
+          round_index: r.round_index,
+          asr_text: r.asr_text,
+          audio_duration: r.audio_duration,
+          image_tags: r.image_tags,
+          // 注意：File对象和URL不缓存，需要重新上传
+          hasAudio: !!r.audioFile,
+          imageCount: r.imageFiles.length
+        })),
+        reportData: reportData.value,
+        timestamp: Date.now()
+      }
+      localStorage.setItem(CACHE_KEY, JSON.stringify(cacheData))
+    } catch (error) {
+      console.warn('保存缓存失败:', error)
+    }
+  }
+
+  // 从localStorage恢复
+  const restoreFromCache = () => {
+    try {
+      const cached = localStorage.getItem(CACHE_KEY)
+      if (!cached) return false
+
+      const cacheData = JSON.parse(cached)
+
+      // 检查缓存是否过期（24小时）
+      const now = Date.now()
+      if (now - cacheData.timestamp > 24 * 60 * 60 * 1000) {
+        clearCache()
+        return false
+      }
+
+      sessionId.value = cacheData.sessionId
+      currentRoundIndex.value = cacheData.currentRoundIndex
+      reportData.value = cacheData.reportData
+
+      // 注意：rounds中的File对象需要用户重新上传
+      // 这里只恢复元数据
+      console.log('从缓存恢复数据，但需要重新上传文件')
+      return true
+    } catch (error) {
+      console.warn('恢复缓存失败:', error)
+      return false
+    }
+  }
+
+  // 清除缓存
+  const clearCache = () => {
+    localStorage.removeItem(CACHE_KEY)
+  }
+
+  // ==================== 重置 ====================
+
+  // 重置所有数据
+  const reset = () => {
+    // 清理所有预览URLs
+    rounds.value.forEach((round) => {
+      if (round.audioPreviewUrl) {
+        URL.revokeObjectURL(round.audioPreviewUrl)
+      }
+      round.imagePreviewUrls?.forEach((url) => URL.revokeObjectURL(url))
+    })
+
+    sessionId.value = generateUUID()
+    rounds.value = []
+    currentRoundIndex.value = 0
+    reportData.value = null
+    isProcessing.value = false
+    clearCache()
+  }
+
+  // 重置当前轮次（用于重新录制）
+  const resetCurrentRound = () => {
+    if (currentRound.value) {
+      if (currentRound.value.audioPreviewUrl) {
+        URL.revokeObjectURL(currentRound.value.audioPreviewUrl)
+      }
+      currentRound.value.imagePreviewUrls?.forEach((url) => URL.revokeObjectURL(url))
+
+      currentRound.value.audioFile = null
+      currentRound.value.imageFiles = []
+      currentRound.value.audioPreviewUrl = undefined
+      currentRound.value.imagePreviewUrls = []
+      currentRound.value.asr_text = undefined
+      currentRound.value.audio_duration = undefined
+      currentRound.value.image_tags = undefined
+    }
+    saveToCache()
+  }
+
+  // ==================== 初始化 ====================
+
+  // 尝试从缓存恢复
+  restoreFromCache()
+
+  // 如果没有轮次，初始化第一个
+  if (rounds.value.length === 0) {
+    initNewRound()
+  }
+
+  return {
+    // State
+    sessionId,
+    rounds,
+    currentRoundIndex,
+    currentRound,
+    reportData,
+    isProcessing,
+    apiBaseUrl,
+
+    // Computed
+    totalRounds,
+    hasUnprocessedRounds,
+    allRoundsProcessed,
+
+    // Actions
+    initNewRound,
+    setCurrentAudio,
+    setCurrentImages,
+    processCurrentRound,
+    generateReport,
+
+    // Mock Actions（开发用）
+    mockProcessCurrentRound,
+    mockGenerateReport,
+
+    // Cache
+    saveToCache,
+    restoreFromCache,
+    clearCache,
+
+    // Reset
+    reset,
+    resetCurrentRound
+  }
+})
