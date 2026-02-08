@@ -523,7 +523,7 @@ const showRoundsInfo = () => {
 .bg-overlay {
   position: absolute;
   inset: 0;
-  background: rgba(0,0,0,0.55);
+  background: rgba(34, 34, 34, 0.822);
   z-index: 1;
 }
 
