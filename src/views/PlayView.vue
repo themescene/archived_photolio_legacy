@@ -1,346 +1,123 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useReportStore } from '@/stores/report'
-import FoodCard from '@/components/templates/FoodCard.vue'
-import WorkCard from '@/components/templates/WorkCard.vue'
-import EntertainmentCard from '@/components/templates/EntertainmentCard.vue'
-import SportsCard from '@/components/templates/SportsCard.vue'
-import HobbyCard from '@/components/templates/HobbyCard.vue'
-import ReflectionCard from '@/components/templates/ReflectionCard.vue'
-import PixelSurfCard from '@/components/templates/PixelSurfCard.vue'
-import type { TemplateType, Episode } from '@/types'
+import { usePlayer } from '@/composables/usePlayer'
+import type { ShareInfo } from '@/types'
 
 const router = useRouter()
 const reportStore = useReportStore()
 
-const audioRef = ref<HTMLAudioElement | null>(null)
-const currentEpisodeIndex = ref(0)
-const currentImageIndex = ref(0)
-const isPlaying = ref(false)
-const hasStarted = ref(false)
-const currentCoverIndex = ref(0)
+// 使用播放器 composable
+const reportData = ref(reportStore.reportData)
+const {
+  currentEpisodeIndex,
+  currentImageIndex,
+  isPlaying,
+  hasStarted,
+  coverBg,
+  currentEpisode,
+  currentImageUrl,
+  currentImages,
+  currentTemplateComponent,
+  totalEpisodes,
+  startCoverRotation,
+  startPlay,
+  togglePlay,
+  previousEpisode,
+  nextEpisode,
+  previousImage,
+  nextImage,
+  handleTouchStart,
+  handleTouchMove,
+  handleTouchEnd,
+  formatTime
+} = usePlayer(reportData)
 
-let coverTimer: number | null = null
-let imageRotationTimer: number | null = null
+// 分享相关
+const shareInfo = ref<ShareInfo | null>(null)
+const isSaving = ref(false)
+const shareError = ref('')
+const copySuccess = ref(false)
 
-// 触摸滑动相关
-const touchStartX = ref(0)
-const touchEndX = ref(0)
+// 构建完整分享URL
+const fullShareUrl = ref('')
 
-// 模板组件映射
-const templateComponents: Record<TemplateType, any> = {
-  food: FoodCard,
-  work: WorkCard,
-  entertainment: EntertainmentCard,
-  sports: SportsCard,
-  hobby: HobbyCard,
-  reflection: ReflectionCard,
-  pixel_surf: PixelSurfCard
+const buildShareUrl = (shareUrl: string) => {
+  return `${window.location.origin}${shareUrl}`
 }
 
-// 检查是否有数据
-onMounted(() => {
-  if (!reportStore.reportData) {
-    router.push('/')
-    return
-  }
+// 自动保存分享
+const autoSaveShare = async () => {
+  if (isSaving.value || shareInfo.value) return
 
-  // 封面背景轮播（使用第一个Episode的图片）
-  if (reportStore.reportData.episodes.length > 0) {
-    const firstEpisode = reportStore.reportData.episodes[0]
-    if (firstEpisode && firstEpisode.images.length > 0) {
-      const imageCount = firstEpisode.images.length
-      coverTimer = window.setInterval(() => {
-        currentCoverIndex.value = (currentCoverIndex.value + 1) % imageCount
-      }, 5000)
-    }
-  }
-})
+  isSaving.value = true
+  shareError.value = ''
 
-// 清理
-onUnmounted(() => {
-  if (audioRef.value) {
-    audioRef.value.pause()
-  }
-  if (coverTimer) {
-    clearInterval(coverTimer)
-    coverTimer = null
-  }
-  if (imageRotationTimer) {
-    clearInterval(imageRotationTimer)
-    imageRotationTimer = null
-  }
-})
-
-// 封面背景
-const coverBg = computed(() => {
-  if (!reportStore.reportData || reportStore.reportData.episodes.length === 0) return ''
-  const firstEpisode = reportStore.reportData.episodes[0]
-  if (!firstEpisode || firstEpisode.images.length === 0) return ''
-  return firstEpisode.images[currentCoverIndex.value % firstEpisode.images.length]?.image_url || ''
-})
-
-// 当前Episode
-const currentEpisode = computed<Episode | null>(() => {
-  if (!reportStore.reportData) return null
-  return reportStore.reportData.episodes[currentEpisodeIndex.value] || null
-})
-
-// 当前Episode的当前图片
-const currentImageUrl = computed(() => {
-  if (!currentEpisode.value || currentEpisode.value.images.length === 0) return ''
-  const sortedImages = [...currentEpisode.value.images].sort((a, b) => a.display_order - b.display_order)
-  return sortedImages[currentImageIndex.value % sortedImages.length]?.image_url || ''
-})
-
-// 当前Episode的所有图片（用于传递给模板）
-const currentImages = computed(() => {
-  if (!currentEpisode.value) return []
-  return [...currentEpisode.value.images]
-    .sort((a, b) => a.display_order - b.display_order)
-    .map(img => img.image_url)
-})
-
-// 当前模板组件
-const currentTemplateComponent = computed(() => {
-  if (!currentEpisode.value) return null
-  return templateComponents[currentEpisode.value.template_id]
-})
-
-// 总Episode数
-const totalEpisodes = computed(() => reportStore.reportData?.episodes.length || 0)
-
-// 开始播放
-const startPlay = () => {
-  if (reportStore.isProcessing || !reportStore.reportData) {
-    return
-  }
-  hasStarted.value = true
-  playCurrentEpisode()
-}
-
-// 播放当前Episode
-const playCurrentEpisode = () => {
-  if (!currentEpisode.value) return
-
-  // 重置图片索引
-  currentImageIndex.value = 0
-
-  // 创建音频元素
-  if (audioRef.value) {
-    audioRef.value.pause()
-  }
-
-  const audio = new Audio(currentEpisode.value.audio_url)
-  audioRef.value = audio
-
-  // 启动图片轮播
-  startImageRotation()
-
-  // 播放音频
-  audio.play()
-  isPlaying.value = true
-
-  // 音频播放结束
-  audio.onended = () => {
-    stopImageRotation()
-    isPlaying.value = false
-
-    // 播放下一个Episode
-    if (currentEpisodeIndex.value < totalEpisodes.value - 1) {
-      setTimeout(() => {
-        currentEpisodeIndex.value++
-        playCurrentEpisode()
-      }, 500) // 500ms间隔
-    } else {
-      // 全部播放完成
-      handlePlaybackComplete()
-    }
+  try {
+    const result = await reportStore.saveShare()
+    shareInfo.value = result
+    fullShareUrl.value = buildShareUrl(result.share_url)
+  } catch (error) {
+    shareError.value = '保存失败，请稍后重试'
+    console.error('自动保存分享失败:', error)
+  } finally {
+    isSaving.value = false
   }
 }
 
-// 启动图片轮播
-const startImageRotation = () => {
-  stopImageRotation()
-
-  if (!currentEpisode.value) return
-
-  const transition = currentEpisode.value.image_transition
-  const imageCount = currentEpisode.value.images.length
-
-  // 如果是静态或只有一张图片，不轮播
-  if (transition.type === 'static' || imageCount <= 1 || transition.interval === 0) {
-    return
-  }
-
-  // 启动定时器
-  imageRotationTimer = window.setInterval(() => {
-    currentImageIndex.value = (currentImageIndex.value + 1) % imageCount
-  }, transition.interval * 1000)
-}
-
-// 停止图片轮播
-const stopImageRotation = () => {
-  if (imageRotationTimer) {
-    clearInterval(imageRotationTimer)
-    imageRotationTimer = null
+// 复制链接
+const copyLink = async () => {
+  if (!fullShareUrl.value) return
+  try {
+    await navigator.clipboard.writeText(fullShareUrl.value)
+    copySuccess.value = true
+    setTimeout(() => { copySuccess.value = false }, 2000)
+  } catch {
+    // fallback
+    const input = document.createElement('input')
+    input.value = fullShareUrl.value
+    document.body.appendChild(input)
+    input.select()
+    document.execCommand('copy')
+    document.body.removeChild(input)
+    copySuccess.value = true
+    setTimeout(() => { copySuccess.value = false }, 2000)
   }
 }
 
-// 播放完成
-const handlePlaybackComplete = () => {
-  // 可以显示分享按钮、重新播放等
-  console.log('播放完成')
-}
-
-// 播放/暂停切换
-const togglePlay = () => {
-  if (!audioRef.value) return
-
-  if (isPlaying.value) {
-    audioRef.value.pause()
-    stopImageRotation()
-    isPlaying.value = false
-  } else {
-    audioRef.value.play()
-    startImageRotation()
-    isPlaying.value = true
-  }
-}
-
-// 上一个Episode
-const previousEpisode = () => {
-  if (currentEpisodeIndex.value > 0) {
-    // 停止当前播放
-    stopImageRotation()
-    if (audioRef.value) {
-      audioRef.value.pause()
-    }
-    // 切换到上一章
-    currentEpisodeIndex.value--
-    // 重新播放（会自动启动图片轮播）
-    playCurrentEpisode()
-  }
-}
-
-// 下一个Episode
-const nextEpisode = () => {
-  if (currentEpisodeIndex.value < totalEpisodes.value - 1) {
-    // 停止当前播放
-    stopImageRotation()
-    if (audioRef.value) {
-      audioRef.value.pause()
-    }
-    // 切换到下一章
-    currentEpisodeIndex.value++
-    // 重新播放（会自动启动图片轮播）
-    playCurrentEpisode()
-  }
+// 下载链接txt文件
+const downloadLinkFile = () => {
+  if (!fullShareUrl.value) return
+  const blob = new Blob([fullShareUrl.value], { type: 'text/plain;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `分享链接_${shareInfo.value?.share_id || 'report'}.txt`
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(url)
 }
 
 // 返回上传页面
 const goBack = () => {
   if (confirm('确定要返回吗？当前播放进度将丢失。')) {
-    stopImageRotation()
-    if (audioRef.value) {
-      audioRef.value.pause()
-    }
     reportStore.reset()
     router.push('/')
   }
 }
 
-// 格式化时间（秒 -> mm:ss）
-const formatTime = (seconds: number) => {
-  const mins = Math.floor(seconds / 60)
-  const secs = Math.floor(seconds % 60)
-  return `${mins}:${secs.toString().padStart(2, '0')}`
-}
-
-// 手动切换到上一张图片
-const previousImage = () => {
-  if (!currentEpisode.value || currentEpisode.value.images.length <= 1) return
-
-  const imageCount = currentEpisode.value.images.length
-  currentImageIndex.value = (currentImageIndex.value - 1 + imageCount) % imageCount
-
-  // 重启图片轮播定时器
-  restartImageRotation()
-}
-
-// 手动切换到下一张图片
-const nextImage = () => {
-  if (!currentEpisode.value || currentEpisode.value.images.length <= 1) return
-
-  const imageCount = currentEpisode.value.images.length
-  currentImageIndex.value = (currentImageIndex.value + 1) % imageCount
-
-  // 重启图片轮播定时器
-  restartImageRotation()
-}
-
-// 重启图片轮播（用于手动切换后）
-const restartImageRotation = () => {
-  // 先停止当前定时器
-  stopImageRotation()
-
-  if (!currentEpisode.value) return
-
-  const transition = currentEpisode.value.image_transition
-  const imageCount = currentEpisode.value.images.length
-
-  // 如果是静态或只有一张图片，不轮播
-  if (transition.type === 'static' || imageCount <= 1 || transition.interval === 0) {
+onMounted(() => {
+  if (!reportStore.reportData) {
+    router.push('/')
     return
   }
-
-  // 重新启动定时器
-  imageRotationTimer = window.setInterval(() => {
-    currentImageIndex.value = (currentImageIndex.value + 1) % imageCount
-  }, transition.interval * 1000)
-}
-
-// 触摸开始
-const handleTouchStart = (e: TouchEvent) => {
-  const touch = e.touches[0]
-  if (touch) {
-    touchStartX.value = touch.clientX
-  }
-}
-
-// 触摸移动
-const handleTouchMove = (e: TouchEvent) => {
-  const touch = e.touches[0]
-  if (touch) {
-    touchEndX.value = touch.clientX
-  }
-}
-
-// 触摸结束
-const handleTouchEnd = () => {
-  if (!currentEpisode.value || currentEpisode.value.images.length <= 1) return
-  if (touchStartX.value === 0) return
-
-  const swipeThreshold = 50 // 滑动阈值（像素）
-  const diff = touchStartX.value - touchEndX.value
-
-  if (Math.abs(diff) > swipeThreshold) {
-    if (diff > 0) {
-      // 向左滑动 -> 下一张
-      nextImage()
-    } else {
-      // 向右滑动 -> 上一张
-      previousImage()
-    }
-  }
-
-  // 重置
-  touchStartX.value = 0
-  touchEndX.value = 0
-}
-
-// 移除这个watch，因为playCurrentEpisode中已经处理了
+  reportData.value = reportStore.reportData
+  startCoverRotation()
+  // 自动保存分享
+  autoSaveShare()
+})
 </script>
 
 <template>
@@ -362,6 +139,26 @@ const handleTouchEnd = () => {
             <span v-else class="loading-spinner">⏳</span>
             <span>{{ reportStore.isProcessing ? '正在整理回忆中...' : '开启回忆之旅' }}</span>
           </button>
+
+          <!-- 分享区域（封面页底部） -->
+          <div class="share-section" v-if="shareInfo">
+            <div class="share-link-row">
+              <input class="share-input" readonly :value="fullShareUrl" @click="($event.target as HTMLInputElement)?.select()" />
+              <button @click="copyLink" class="share-btn">
+                {{ copySuccess ? '已复制!' : '复制链接' }}
+              </button>
+              <button @click="downloadLinkFile" class="share-btn share-btn-secondary">
+                下载.txt
+              </button>
+            </div>
+          </div>
+          <div class="share-section" v-else-if="isSaving">
+            <p class="share-status">正在生成分享链接...</p>
+          </div>
+          <div class="share-section" v-else-if="shareError">
+            <p class="share-error">{{ shareError }}</p>
+            <button @click="autoSaveShare" class="share-btn">重试</button>
+          </div>
         </div>
       </div>
     </Transition>
@@ -432,6 +229,10 @@ const handleTouchEnd = () => {
 
         <div class="control-footer">
           <button @click="goBack" class="control-btn back-btn">返回</button>
+          <!-- 播放中也显示分享按钮 -->
+          <button v-if="shareInfo" @click="copyLink" class="control-btn share-inline-btn">
+            {{ copySuccess ? '已复制!' : '分享链接' }}
+          </button>
         </div>
       </div>
     </div>
@@ -536,23 +337,93 @@ const handleTouchEnd = () => {
   animation: spin 1.5s linear infinite;
 }
 
+/* 分享区域 */
+.share-section {
+  margin-top: 2rem;
+  animation: fadeInUp 0.6s ease-out;
+}
+
+.share-link-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.share-input {
+  flex: 1;
+  min-width: 200px;
+  max-width: 400px;
+  padding: 0.6rem 1rem;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 8px;
+  color: white;
+  font-size: 0.85rem;
+  outline: none;
+}
+
+.share-input:focus {
+  border-color: rgba(102, 126, 234, 0.6);
+}
+
+.share-btn {
+  padding: 0.6rem 1.2rem;
+  background: rgba(102, 126, 234, 0.6);
+  border: 1px solid rgba(102, 126, 234, 0.8);
+  color: white;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 500;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.share-btn:hover {
+  background: rgba(102, 126, 234, 0.8);
+}
+
+.share-btn-secondary {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.share-btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.share-status {
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.85rem;
+}
+
+.share-error {
+  color: #ff6b6b;
+  font-size: 0.85rem;
+  margin-bottom: 0.5rem;
+}
+
+.share-inline-btn {
+  background: rgba(102, 126, 234, 0.4);
+  border-color: rgba(102, 126, 234, 0.6);
+  font-size: 0.85rem;
+  padding: 0.5rem 1rem;
+}
+
+.share-inline-btn:hover {
+  background: rgba(102, 126, 234, 0.6);
+}
+
 @keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.7;
-  }
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
 }
 
 @keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
 /* 主内容区样式 */
@@ -567,7 +438,7 @@ const handleTouchEnd = () => {
   flex: 1;
   position: relative;
   overflow: hidden;
-  touch-action: pan-y; /* 允许垂直滚动，但劫持水平滑动 */
+  touch-action: pan-y;
 }
 
 /* 图片切换按钮 */
@@ -615,18 +486,15 @@ const handleTouchEnd = () => {
   height: 24px;
 }
 
-/* 移动端优化 */
 @media (max-width: 768px) {
   .image-nav-btn {
     width: 40px;
     height: 40px;
   }
-
   .image-nav-btn svg {
     width: 20px;
     height: 20px;
   }
-
   .image-nav-buttons {
     padding: 0 0.5rem;
   }
@@ -709,6 +577,7 @@ const handleTouchEnd = () => {
 .control-footer {
   display: flex;
   justify-content: center;
+  gap: 1rem;
 }
 
 .back-btn {
@@ -719,75 +588,43 @@ const handleTouchEnd = () => {
 }
 
 /* 过渡动画 */
-.fade-enter-active,
-.fade-leave-active {
+.fade-enter-active, .fade-leave-active {
   transition: opacity 0.5s ease;
 }
-
-.fade-enter-from,
-.fade-leave-to {
+.fade-enter-from, .fade-leave-to {
   opacity: 0;
 }
 
-.slide-enter-active,
-.slide-leave-active {
+.slide-enter-active, .slide-leave-active {
   transition: all 0.8s ease;
 }
-
 .slide-enter-from {
   opacity: 0;
   transform: translateX(100%);
 }
-
 .slide-leave-to {
   opacity: 0;
   transform: translateX(-100%);
 }
 
 @keyframes fadeInDown {
-  from {
-    opacity: 0;
-    transform: translateY(-30px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(-30px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(30px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(30px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 /* 响应式设计 */
 @media (max-width: 768px) {
-  .cover-title {
-    font-size: 2rem;
-  }
-
-  .cover-subtitle {
-    font-size: 1rem;
-  }
-
-  .start-button {
-    padding: 1.25rem 2.5rem;
-    font-size: 1.1rem;
-  }
-
-  .control-buttons {
-    flex-wrap: wrap;
-  }
-
-  .control-info {
-    flex-direction: column;
-    gap: 0.5rem;
-  }
+  .cover-title { font-size: 2rem; }
+  .cover-subtitle { font-size: 1rem; }
+  .start-button { padding: 1.25rem 2.5rem; font-size: 1.1rem; }
+  .control-buttons { flex-wrap: wrap; }
+  .control-info { flex-direction: column; gap: 0.5rem; }
+  .share-link-row { flex-direction: column; }
+  .share-input { max-width: 100%; }
 }
 </style>

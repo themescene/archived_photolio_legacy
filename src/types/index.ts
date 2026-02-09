@@ -83,6 +83,29 @@ export interface UserUploadData {
   imageFiles: File[]
 }
 
+// ==================== 分享相关类型 ====================
+
+// 保存分享后返回的信息
+export interface ShareInfo {
+  share_id: string
+  share_url: string
+}
+
+// 分享列表项（我的分享页面用）
+export interface ShareListItem {
+  share_id: string
+  report_title: string
+  created_at: string
+  share_url: string
+}
+
+// 认证用户信息
+export interface AuthUser {
+  user_id: string
+  username: string
+  token: string
+}
+
 // ==================== API响应类型 ====================
 
 // 接口A响应

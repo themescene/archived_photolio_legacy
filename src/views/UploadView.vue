@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useReportStore } from '@/stores/report'
+import { useAuthStore } from '@/stores/auth'
 import IconMicrophone from '@/components/icons/IconMicrophone.vue'
 import IconCamera from '@/components/icons/IconCamera.vue'
 import IconPlus from '@/components/icons/IconPlus.vue'
@@ -14,6 +15,35 @@ import bg3 from '@/assets/bg3.jpg'
 
 const router = useRouter()
 const reportStore = useReportStore()
+const authStore = useAuthStore()
+
+// 用户菜单
+const showUserMenu = ref(false)
+const showAuthPanel = ref(false)
+const authIsRegister = ref(false)
+const authUsername = ref('')
+const authPassword = ref('')
+const authError = ref('')
+const authLoading = ref(false)
+
+const handleQuickAuth = async () => {
+  authError.value = ''
+  authLoading.value = true
+  try {
+    if (authIsRegister.value) {
+      await authStore.register(authUsername.value, authPassword.value)
+    } else {
+      await authStore.login(authUsername.value, authPassword.value)
+    }
+    showAuthPanel.value = false
+    authUsername.value = ''
+    authPassword.value = ''
+  } catch (error: any) {
+    authError.value = error.message || '操作失败'
+  } finally {
+    authLoading.value = false
+  }
+}
 
 const audioInput = ref<HTMLInputElement | null>(null)
 const imageInput = ref<HTMLInputElement | null>(null)
@@ -340,6 +370,39 @@ const showRoundsInfo = () => {
       ></div>
     </div>
     <div class="bg-overlay"></div>
+
+    <!-- 右上角用户入口 -->
+    <div class="user-corner">
+      <template v-if="authStore.isLoggedIn">
+        <button class="user-corner-btn" @click="showUserMenu = !showUserMenu">
+          {{ authStore.user?.username?.charAt(0)?.toUpperCase() || 'U' }}
+        </button>
+        <div v-if="showUserMenu" class="user-dropdown" @click="showUserMenu = false">
+          <span class="dropdown-name">{{ authStore.user?.username }}</span>
+          <a href="/my-shares" class="dropdown-item" @click.prevent="router.push('/my-shares')">我的分享</a>
+          <button class="dropdown-item" @click="authStore.logout()">退出登录</button>
+        </div>
+      </template>
+      <template v-else>
+        <button class="user-corner-btn user-corner-login" @click="showAuthPanel = !showAuthPanel">
+          登录
+        </button>
+        <div v-if="showAuthPanel" class="auth-dropdown">
+          <form @submit.prevent="handleQuickAuth" class="quick-auth-form">
+            <input v-model="authUsername" type="text" placeholder="用户名" class="qa-input" autocomplete="username" />
+            <input v-model="authPassword" type="password" placeholder="密码" class="qa-input" autocomplete="current-password" />
+            <p v-if="authError" class="qa-error">{{ authError }}</p>
+            <button type="submit" class="qa-submit" :disabled="authLoading">
+              {{ authLoading ? '...' : (authIsRegister ? '注册' : '登录') }}
+            </button>
+            <button type="button" @click="authIsRegister = !authIsRegister" class="qa-toggle">
+              {{ authIsRegister ? '去登录' : '去注册' }}
+            </button>
+          </form>
+        </div>
+      </template>
+    </div>
+
     <div class="upload-card">
       <h1 class="title">创建你的年度回忆</h1>
       <p class="subtitle">三两笔着墨，存成温情的诗。</p>
@@ -940,5 +1003,146 @@ const showRoundsInfo = () => {
   .image-preview-grid {
     grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
   }
+}
+
+/* 右上角用户入口 */
+.user-corner {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 100;
+}
+
+.user-corner-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: white;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: all 0.2s;
+}
+
+.user-corner-btn:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.user-corner-login {
+  width: auto;
+  border-radius: 8px;
+  padding: 0.35rem 0.8rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.user-dropdown, .auth-dropdown {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  min-width: 160px;
+  background: rgba(20, 20, 20, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  padding: 0.5rem;
+  backdrop-filter: blur(12px);
+}
+
+.dropdown-name {
+  display: block;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 0.25rem;
+}
+
+.dropdown-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.5rem 0.75rem;
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.85rem;
+  cursor: pointer;
+  border-radius: 6px;
+  text-decoration: none;
+}
+
+.dropdown-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: white;
+}
+
+.auth-dropdown {
+  min-width: 220px;
+  padding: 1rem;
+}
+
+.quick-auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.qa-input {
+  padding: 0.5rem 0.75rem;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+  color: white;
+  font-size: 0.85rem;
+  outline: none;
+}
+
+.qa-input:focus {
+  border-color: rgba(102, 126, 234, 0.5);
+}
+
+.qa-input::placeholder {
+  color: rgba(255, 255, 255, 0.3);
+}
+
+.qa-error {
+  color: #ff6b6b;
+  font-size: 0.75rem;
+  margin: 0;
+}
+
+.qa-submit {
+  padding: 0.5rem;
+  background: rgba(102, 126, 234, 0.6);
+  border: none;
+  border-radius: 6px;
+  color: white;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.qa-submit:hover:not(:disabled) {
+  background: rgba(102, 126, 234, 0.8);
+}
+
+.qa-submit:disabled {
+  opacity: 0.5;
+}
+
+.qa-toggle {
+  background: none;
+  border: none;
+  color: rgba(102, 126, 234, 0.8);
+  font-size: 0.75rem;
+  cursor: pointer;
+  padding: 0;
+}
+
+.qa-toggle:hover {
+  color: rgba(102, 126, 234, 1);
 }
 </style>

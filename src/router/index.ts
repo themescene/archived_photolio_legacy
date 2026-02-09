@@ -14,6 +14,17 @@ const router = createRouter({
       name: 'play',
       component: () => import('../views/PlayView.vue'),
     },
+    {
+      path: '/share/:shareId',
+      name: 'share',
+      component: () => import('../views/SharePlayView.vue'),
+      props: true,
+    },
+    {
+      path: '/my-shares',
+      name: 'myShares',
+      component: () => import('../views/MySharesView.vue'),
+    },
   ],
 })
 

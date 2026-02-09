@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import type { Round, AnnualReportData, ProcessRoundResponse, GenerateReportResponse, TemplateType } from '@/types'
+import type { Round, AnnualReportData, ProcessRoundResponse, GenerateReportResponse, TemplateType, ShareInfo } from '@/types'
 
 // 生成UUID
 const generateUUID = () => {
@@ -208,6 +208,49 @@ export const useReportStore = defineStore('report', () => {
       throw error
     } finally {
       isProcessing.value = false
+    }
+  }
+
+  // ==================== Actions: 保存分享 ====================
+
+  // 保存报告并获取分享链接
+  const saveShare = async (): Promise<ShareInfo> => {
+    if (!reportData.value) {
+      throw new Error('没有可保存的报告数据')
+    }
+
+    try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+
+      // 尝试附带认证token
+      const token = localStorage.getItem('auth_token')
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`
+      }
+
+      const response = await fetch(`${apiBaseUrl.value}/save-share`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          session_id: sessionId.value,
+          report: reportData.value
+        })
+      })
+
+      if (!response.ok) {
+        throw new Error(`API error: ${response.status}`)
+      }
+
+      const result = await response.json()
+
+      if (result.status === 'success' && result.data) {
+        return result.data as ShareInfo
+      } else {
+        throw new Error(result.message || '保存分享失败')
+      }
+    } catch (error) {
+      console.error('保存分享失败:', error)
+      throw error
     }
   }
 
@@ -421,6 +464,7 @@ export const useReportStore = defineStore('report', () => {
     setCurrentImages,
     processCurrentRound,
     generateReport,
+    saveShare,
 
     // Mock Actions（开发用）
     mockProcessCurrentRound,
