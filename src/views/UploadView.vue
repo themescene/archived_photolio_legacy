@@ -1,23 +1,69 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useReportStore } from '@/stores/report'
 import { useAuthStore } from '@/stores/auth'
-import IconMicrophone from '@/components/icons/IconMicrophone.vue'
-import IconCamera from '@/components/icons/IconCamera.vue'
-import IconPlus from '@/components/icons/IconPlus.vue'
-import IconSparkles from '@/components/icons/IconSparkles.vue'
-import IconRefresh from '@/components/icons/IconRefresh.vue'
-import IconList from '@/components/icons/IconList.vue'
+import { useThemeStore } from '@/stores/theme'
+import type { ImageAnalysis, ShareListItem } from '@/types'
 import bg1 from '@/assets/bg1.jpg'
 import bg2 from '@/assets/bg2.jpg'
 import bg3 from '@/assets/bg3.jpg'
+import CollectionCard from '@/components/CollectionCard.vue'
 
 const router = useRouter()
 const reportStore = useReportStore()
 const authStore = useAuthStore()
+const themeStore = useThemeStore()
 
-// 用户菜单
+// ==================== 视图状态机 ====================
+type ViewState = 'HOME' | 'UPLOAD' | 'COMPOSE'
+const currentView = ref<ViewState>('HOME')
+
+// ==================== 背景图轮播 ====================
+const bgImages = [bg1, bg2, bg3]
+const currentBgIndex = ref(0)
+let bgTimer: number | null = null
+
+// ==================== 打字机效果 ====================
+const subtitles = [
+  '三两笔着墨，存成温情的诗',
+  '把生活碎片，寄给想念的人',
+  '记录此刻，温暖彼岸',
+  '一张图，一段话，一封家书',
+  '把平凡日子，过成电影画面'
+]
+const currentSubtitleIndex = ref(0)
+const displayedText = ref('')
+const isTyping = ref(true)
+let typewriterTimer: number | null = null
+let subtitleRotateTimer: number | null = null
+
+const startTypewriter = () => {
+  const fullText = subtitles[currentSubtitleIndex.value] ?? ''
+  let charIndex = 0
+  isTyping.value = true
+  displayedText.value = ''
+
+  typewriterTimer = window.setInterval(() => {
+    if (charIndex < fullText.length) {
+      displayedText.value = fullText.slice(0, charIndex + 1)
+      charIndex++
+    } else {
+      isTyping.value = false
+      if (typewriterTimer) clearInterval(typewriterTimer)
+    }
+  }, 80)
+}
+
+const rotateSubtitle = () => {
+  subtitleRotateTimer = window.setInterval(() => {
+    if (typewriterTimer) clearInterval(typewriterTimer)
+    currentSubtitleIndex.value = (currentSubtitleIndex.value + 1) % subtitles.length
+    startTypewriter()
+  }, 7000)
+}
+
+// ==================== 用户认证 ====================
 const showUserMenu = ref(false)
 const showAuthPanel = ref(false)
 const authIsRegister = ref(false)
@@ -38,6 +84,8 @@ const handleQuickAuth = async () => {
     showAuthPanel.value = false
     authUsername.value = ''
     authPassword.value = ''
+    // 登录后保存 pending session
+    localStorage.setItem('pianyu_pending_session', reportStore.sessionId)
   } catch (error: any) {
     authError.value = error.message || '操作失败'
   } finally {
@@ -45,197 +93,211 @@ const handleQuickAuth = async () => {
   }
 }
 
-const audioInput = ref<HTMLInputElement | null>(null)
+// ==================== 片语集 ====================
+const myShares = ref<ShareListItem[]>([])
+const loadingShares = ref(false)
+const thumbnailsCached = ref(false) // 标记缩略图是否已加载缓存
+
+const loadThumbnailsInBackground = async (shares: ShareListItem[]) => {
+  // 检查缓存标记，如果已经加载过就不再加载
+  const cacheKey = 'pianyu_thumbnails_cached'
+  if (sessionStorage.getItem(cacheKey) === 'true') {
+    thumbnailsCached.value = true
+    return
+  }
+
+  // 在后台加载缩略图（不阻塞UI）
+  setTimeout(async () => {
+    try {
+      // 为没有cover_image的分享项加载缩略图
+      // 现在后端已经直接返回cover_image，所以这里只是标记已缓存
+      thumbnailsCached.value = true
+      sessionStorage.setItem(cacheKey, 'true')
+    } catch (e) {
+      console.warn('加载缩略图失败:', e)
+    }
+  }, 100) // 延迟100ms避免阻塞初始渲染
+}
+
+const fetchShares = async () => {
+  if (!authStore.isLoggedIn) return
+  loadingShares.value = true
+  try {
+    myShares.value = await authStore.fetchMyShares()
+    // 在后台加载缩略图
+    await loadThumbnailsInBackground(myShares.value)
+  } catch (e) {
+    console.warn('获取分享列表失败', e)
+  } finally {
+    loadingShares.value = false
+  }
+}
+
+// ==================== 图片选择 & AI分析 ====================
 const imageInput = ref<HTMLInputElement | null>(null)
+const selectedImageFile = ref<File | null>(null)
+const selectedImageUrl = ref<string>('')
+const imageAnalysis = ref<ImageAnalysis | null>(null)
+const imageAnalyzing = ref(false)
+const imageAnalysisError = ref('')
 
+const openImagePicker = () => {
+  imageInput.value?.click()
+}
+
+const handleImageSelect = async (event: Event) => {
+  const target = event.target as HTMLInputElement
+  const file = target.files?.[0]
+  if (!file || !file.type.startsWith('image/')) return
+
+  selectedImageFile.value = file
+  selectedImageUrl.value = URL.createObjectURL(file)
+  reportStore.setCurrentImages([file])
+  imageAnalysis.value = null
+  imageAnalysisError.value = ''
+
+  // 进入 COMPOSE 视图
+  currentView.value = 'COMPOSE'
+
+  // 生成缩略图（宽度限制为300px，质量80%）
+  let thumbnailBlob: Blob | undefined
+  try {
+    const img = new Image()
+    const url = URL.createObjectURL(file)
+    img.src = url
+
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => {
+        const canvas = document.createElement('canvas')
+        const maxWidth = 300
+        const scale = maxWidth / img.width
+        canvas.width = maxWidth
+        canvas.height = img.height * scale
+
+        const ctx = canvas.getContext('2d')
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+          canvas.toBlob((blob) => {
+            thumbnailBlob = blob || undefined
+            URL.revokeObjectURL(url)
+            resolve()
+          }, 'image/jpeg', 0.8)
+        } else {
+          URL.revokeObjectURL(url)
+          resolve()
+        }
+      }
+      img.onerror = () => {
+        URL.revokeObjectURL(url)
+        resolve()
+      }
+    })
+  } catch (e) {
+    console.warn('缩略图生成失败:', e)
+  }
+
+  // 后台分析图片
+  imageAnalyzing.value = true
+  try {
+    imageAnalysis.value = await reportStore.analyzeImage(file, thumbnailBlob)
+  } catch (e: any) {
+    imageAnalysisError.value = e.message || '图片分析失败'
+    console.error('图片分析失败:', e)
+  } finally {
+    imageAnalyzing.value = false
+  }
+}
+
+// ==================== 编辑区 ====================
+type InputMode = 'text' | 'record' | 'upload'
+const inputMode = ref<InputMode>('text')
+const textContent = ref('')
+const selectedStyle = ref<'letter' | 'documentary'>('letter')
 const errorMessage = ref('')
-const bgImages = [bg1, bg2, bg3]
-const currentIndex = ref(0)
-let rotateTimer: number | null = null
 
-// 录音相关状态
+// 录音相关
 const isRecording = ref(false)
 const recordingTime = ref(0)
 let mediaRecorder: MediaRecorder | null = null
 let audioChunks: Blob[] = []
 let recordingTimer: number | null = null
+const audioInput = ref<HTMLInputElement | null>(null)
 
-// 是否使用Mock模式（开发测试用）
-const useMockMode = ref(false) // ✅ 已切换到真实API模式
-
-onMounted(() => {
-  // start rotation every 5s
-  rotateTimer = window.setInterval(() => {
-    currentIndex.value = (currentIndex.value + 1) % bgImages.length
-  }, 5000)
-})
-
-onUnmounted(() => {
-  if (rotateTimer) {
-    clearInterval(rotateTimer)
-    rotateTimer = null
-  }
-  // 清理录音资源
-  if (isRecording.value) {
-    stopRecording()
-  }
-  if (recordingTimer) {
-    clearInterval(recordingTimer)
-    recordingTimer = null
-  }
-})
-
-// 当前轮次信息
-const currentRound = computed(() => reportStore.currentRound)
-const currentRoundNumber = computed(() => (reportStore.currentRoundIndex || 0) + 1)
-const totalRounds = computed(() => reportStore.totalRounds)
-
-// 是否可以继续录音（当前轮次已上传完整）
-const canContinue = computed(() => {
-  return currentRound.value?.audioFile && currentRound.value.imageFiles.length >= 1
-})
-
-// 是否可以生成报告（至少有一个完整的轮次）
-const canGenerate = computed(() => {
-  return reportStore.totalRounds > 0 && reportStore.rounds.some(r => r.audioFile && r.imageFiles.length > 0)
-})
-
-// 处理音频文件上传
-const handleAudioUpload = (event: Event) => {
-  const target = event.target as HTMLInputElement
-  const file = target.files?.[0]
-  if (file) {
-    // 验证文件类型
-    if (!file.type.startsWith('audio/')) {
-      errorMessage.value = '请上传音频文件'
-      return
-    }
-    reportStore.setCurrentAudio(file)
-    errorMessage.value = ''
-  }
+const formatRecordingTime = (seconds: number) => {
+  const mins = Math.floor(seconds / 60)
+  const secs = seconds % 60
+  return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
 }
 
-// 开始录音
+const MAX_RECORDING_SECONDS = 300 // 5分钟
+
 const startRecording = async () => {
-  // 检查浏览器支持
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     errorMessage.value = '您的浏览器不支持录音功能'
     return
   }
 
-  // 检查是否在安全上下文（HTTPS或localhost）
   const isSecureContext = window.isSecureContext || window.location.protocol === 'https:' ||
     window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
 
   if (!isSecureContext) {
-    const currentUrl = window.location.href
-    const localhostUrl = currentUrl.replace(window.location.hostname, 'localhost')
     errorMessage.value = '录音功能需要在HTTPS或localhost环境下使用'
-    alert(`⚠️ 录音功能需要安全环境\n\n浏览器安全策略要求录音功能必须在以下环境使用：\n\n✓ HTTPS (https://)\n✓ localhost\n✓ 127.0.0.1\n\n当前地址：${currentUrl}\n\n建议：将地址改为 ${localhostUrl}`)
     return
   }
 
   try {
-    // 先检查权限状态（如果浏览器支持）
-    if (navigator.permissions && navigator.permissions.query) {
-      try {
-        const permissionStatus = await navigator.permissions.query({ name: 'microphone' as PermissionName })
-        if (permissionStatus.state === 'denied') {
-          errorMessage.value = '麦克风权限已被拒绝'
-          alert('⚠️ 麦克风权限被拒绝\n\nEdge浏览器操作步骤：\n\n1. 点击地址栏左侧的🔒锁图标或ℹ️信息图标\n2. 点击"此网站的权限"\n3. 找到"麦克风"选项\n4. 选择"允许"\n5. 刷新页面后重试\n\n或者在地址栏输入：edge://settings/content/microphone')
-          return
-        }
-      } catch (e) {
-        console.log('权限查询不支持:', e)
-      }
-    }
-
-    // 请求麦克风权限
     const stream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true
-      }
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
     })
 
-    // 使用webm格式（浏览器原生支持）
-    const mimeType = MediaRecorder.isTypeSupported('audio/webm')
-      ? 'audio/webm'
-      : 'audio/mp4'
-
+    const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+      ? 'audio/webm;codecs=opus'
+      : MediaRecorder.isTypeSupported('audio/webm')
+        ? 'audio/webm'
+        : 'audio/mp4'
+    const ext = mimeType.includes('webm') ? 'webm' : 'mp4'
     mediaRecorder = new MediaRecorder(stream, { mimeType })
     audioChunks = []
 
     mediaRecorder.ondataavailable = (event) => {
-      if (event.data.size > 0) {
-        audioChunks.push(event.data)
-      }
+      if (event.data.size > 0) audioChunks.push(event.data)
     }
 
     mediaRecorder.onstop = () => {
       const audioBlob = new Blob(audioChunks, { type: mimeType })
-      const fileName = `recording_${Date.now()}.${mimeType.split('/')[1]}`
+      const fileName = `recording_${Date.now()}.${ext}`
       const audioFile = new File([audioBlob], fileName, { type: mimeType })
-
-      // 使用和上传文件一样的逻辑
       reportStore.setCurrentAudio(audioFile)
-
-      // 停止所有音频轨道
       stream.getTracks().forEach(track => track.stop())
-
       errorMessage.value = ''
     }
 
     mediaRecorder.start()
     isRecording.value = true
     recordingTime.value = 0
-
-    // 开始计时
     recordingTimer = window.setInterval(() => {
       recordingTime.value++
-    }, 1000)
-
-    errorMessage.value = ''
-
-  } catch (error: any) {
-    console.error('录音错误详情:', error)
-
-    // 提供详细的错误信息
-    if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') {
-      errorMessage.value = '麦克风权限被拒绝'
-      alert('⚠️ 需要麦克风权限\n\nEdge浏览器设置步骤：\n\n方法1（快速）：\n1. 点击地址栏左侧的图标\n2. 点击"权限"或"此网站的权限"\n3. 找到"麦克风"，选择"允许"\n4. 刷新页面\n\n方法2（设置页面）：\n1. 打开 edge://settings/content/microphone\n2. 确保麦克风未被阻止\n3. 将本站点添加到"允许"列表\n4. 刷新页面')
-    } else if (error.name === 'NotFoundError' || error.name === 'DevicesNotFoundError') {
-      errorMessage.value = '未检测到麦克风设备'
-      alert('⚠️ 未检测到麦克风\n\n请检查：\n1. 麦克风是否正确连接\n2. 麦克风是否被禁用\n3. Windows设置中麦克风是否可用\n\n打开 Windows设置 > 隐私 > 麦克风')
-    } else if (error.name === 'NotReadableError' || error.name === 'TrackStartError') {
-      errorMessage.value = '麦克风被占用'
-      alert('⚠️ 麦克风被其他应用占用\n\n请尝试：\n1. 关闭其他正在使用麦克风的程序\n2. 关闭其他浏览器标签页\n3. 重启浏览器')
-    } else if (error.name === 'OverconstrainedError') {
-      errorMessage.value = '麦克风配置不支持，正在使用基本配置重试...'
-      // 使用基本配置重试
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-        const mimeType = 'audio/webm'
-        mediaRecorder = new MediaRecorder(stream, { mimeType })
-        // ... 继续录音逻辑
-      } catch (e) {
-        errorMessage.value = '麦克风初始化失败'
+      if (recordingTime.value >= MAX_RECORDING_SECONDS) {
+        stopRecording()
+        errorMessage.value = '已达到5分钟上限，录音自动停止'
       }
-    } else if (error.name === 'SecurityError') {
-      errorMessage.value = '安全错误：需要HTTPS或localhost环境'
+    }, 1000)
+    errorMessage.value = ''
+  } catch (error: any) {
+    if (error.name === 'NotAllowedError') {
+      errorMessage.value = '麦克风权限被拒绝，请在浏览器设置中允许'
+    } else if (error.name === 'NotFoundError') {
+      errorMessage.value = '未检测到麦克风设备'
     } else {
       errorMessage.value = `录音失败: ${error.message || '未知错误'}`
     }
   }
 }
 
-// 停止录音
 const stopRecording = () => {
   if (mediaRecorder && isRecording.value) {
     mediaRecorder.stop()
     isRecording.value = false
-
     if (recordingTimer) {
       clearInterval(recordingTimer)
       recordingTimer = null
@@ -243,906 +305,909 @@ const stopRecording = () => {
   }
 }
 
-// 格式化录音时间
-const formatRecordingTime = (seconds: number) => {
-  const mins = Math.floor(seconds / 60)
-  const secs = seconds % 60
-  return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
-}
-
-// 处理图片文件上传
-const handleImageUpload = (event: Event) => {
+const handleAudioUpload = (event: Event) => {
   const target = event.target as HTMLInputElement
-  const files = Array.from(target.files || [])
+  const file = target.files?.[0]
+  if (!file || !file.type.startsWith('audio/')) return
 
-  if (files.length < 1) {
-    errorMessage.value = '请至少上传 1 张图片'
+  // 校验时长不超过5分钟
+  const tempAudio = document.createElement('audio')
+  tempAudio.preload = 'metadata'
+  const url = URL.createObjectURL(file)
+  tempAudio.src = url
+  tempAudio.onloadedmetadata = () => {
+    URL.revokeObjectURL(url)
+    if (tempAudio.duration > 300) {
+      errorMessage.value = '音频时长超过5分钟，请裁剪后再上传'
+      target.value = ''
+    } else {
+      reportStore.setCurrentAudio(file)
+      errorMessage.value = ''
+    }
+  }
+  tempAudio.onerror = () => {
+    URL.revokeObjectURL(url)
+    // 无法读取时长则直接允许，后端会拦截
+    reportStore.setCurrentAudio(file)
+    errorMessage.value = ''
+  }
+}
+
+// 将AI引导问题追加到文本框
+const appendQuestion = (question: string) => {
+  if (textContent.value) {
+    textContent.value += '\n' + question
+  } else {
+    textContent.value = question
+  }
+}
+
+// ==================== 完成生成 ====================
+const isGenerating = ref(false)
+
+const handleFinish = async () => {
+  // 验证
+  const hasAudio = !!reportStore.currentRound?.audioFile
+  const hasText = !!textContent.value.trim()
+
+  if (!hasAudio && !hasText) {
+    errorMessage.value = '请输入文字或录制/上传音频'
     return
   }
 
-  if (files.length > 5) {
-    errorMessage.value = '最多上传 5 张图片'
-    return
-  }
-
-  // 验证所有文件都是图片
-  const allImages = files.every(file => file.type.startsWith('image/'))
-  if (!allImages) {
-    errorMessage.value = '请只上传图片文件'
-    return
-  }
-
-  reportStore.setCurrentImages(files)
+  isGenerating.value = true
   errorMessage.value = ''
-}
-
-// 继续录音（处理当前轮次后，开始新轮次）
-const handleContinue = async () => {
-  if (!canContinue.value) {
-    errorMessage.value = '请先上传当前轮次的音频和图片'
-    return
-  }
 
   try {
-    // 调用接口A处理当前轮次
-    if (useMockMode.value) {
-      await reportStore.mockProcessCurrentRound()
-    } else {
-      await reportStore.processCurrentRound()
+    // 设置文字内容
+    if (hasText) {
+      reportStore.setCurrentText(textContent.value.trim())
     }
 
-    // 初始化新轮次
-    reportStore.initNewRound()
+    // 处理当前轮次
+    await reportStore.processCurrentRound()
 
-    // 清空输入框
-    if (audioInput.value) audioInput.value.value = ''
-    if (imageInput.value) imageInput.value.value = ''
+    // 生成报告
+    await reportStore.generateReport()
 
-    errorMessage.value = ''
-
-    // 显示成功提示
-    alert(`第${currentRoundNumber.value - 1}轮已保存，现在可以录制第${currentRoundNumber.value}轮`)
-  } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : '处理失败，请重试'
-  }
-}
-
-// 生成报告（处理当前轮次后，调用接口B生成完整报告）
-const handleGenerate = async () => {
-  if (!canGenerate.value) {
-    errorMessage.value = '请至少完成一轮上传'
-    return
-  }
-
-  try {
-    // 如果当前轮次有内容，先处理
-    if (currentRound.value?.audioFile && currentRound.value.imageFiles.length > 0) {
-      if (useMockMode.value) {
-        await reportStore.mockProcessCurrentRound()
-      } else {
-        await reportStore.processCurrentRound()
-      }
+    // 保存 pending session for login association
+    if (!authStore.isLoggedIn) {
+      localStorage.setItem('pianyu_pending_session', reportStore.sessionId)
     }
 
-    // 调用接口B生成报告
-    if (useMockMode.value) {
-      await reportStore.mockGenerateReport()
-    } else {
-      await reportStore.generateReport()
-    }
-
-    // 跳转到播放页面
+    // 跳转到播放页
     router.push('/play')
-  } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : '生成报告失败，请重试'
+  } catch (error: any) {
+    errorMessage.value = error.message || '生成失败，请重试'
+  } finally {
+    isGenerating.value = false
   }
 }
 
-// 重置当前轮次
-const handleReset = () => {
-  if (confirm('确定要清空当前轮次的内容吗？')) {
-    reportStore.resetCurrentRound()
-    if (audioInput.value) audioInput.value.value = ''
-    if (imageInput.value) imageInput.value.value = ''
-    errorMessage.value = ''
+// ==================== 返回处理 ====================
+const goBack = () => {
+  if (currentView.value === 'COMPOSE') {
+    currentView.value = 'UPLOAD'
+  } else if (currentView.value === 'UPLOAD') {
+    currentView.value = 'HOME'
   }
 }
 
-// 查看已上传的轮次
-const showRoundsInfo = () => {
-  const info = reportStore.rounds.map((r, idx) => {
-    const status = r.asr_text ? '✓ 已处理' : r.audioFile ? '✓ 已上传' : '× 未上传'
-    return `第${idx + 1}轮: ${status} (${r.imageFiles.length}张图片)`
-  }).join('\n')
-
-  alert(`总共${reportStore.totalRounds}轮:\n\n${info}`)
+const startNewPianyu = () => {
+  reportStore.reset()
+  reportStore.initNewRound()
+  selectedImageFile.value = null
+  selectedImageUrl.value = ''
+  imageAnalysis.value = null
+  textContent.value = ''
+  errorMessage.value = ''
+  currentView.value = 'UPLOAD'
 }
+
+// ==================== 生命周期 ====================
+onMounted(() => {
+  bgTimer = window.setInterval(() => {
+    currentBgIndex.value = (currentBgIndex.value + 1) % bgImages.length
+  }, 5000)
+
+  startTypewriter()
+  rotateSubtitle()
+
+  if (authStore.isLoggedIn) {
+    fetchShares()
+  }
+})
+
+onUnmounted(() => {
+  if (bgTimer) clearInterval(bgTimer)
+  if (typewriterTimer) clearInterval(typewriterTimer)
+  if (subtitleRotateTimer) clearInterval(subtitleRotateTimer)
+  if (recordingTimer) clearInterval(recordingTimer)
+  if (isRecording.value) stopRecording()
+  if (selectedImageUrl.value) URL.revokeObjectURL(selectedImageUrl.value)
+})
+
+watch(() => authStore.isLoggedIn, (val) => {
+  if (val) fetchShares()
+})
 </script>
 
 <template>
-  <div class="upload-container">
-    <div class="bg-layers">
-      <div
-        v-for="(img, i) in bgImages"
-        :key="i"
-        class="bg-layer"
-        :style="{ backgroundImage: `url(${img})`, opacity: currentIndex === i ? 1 : 0 }"
-      ></div>
-    </div>
-    <div class="bg-overlay"></div>
-
-    <!-- 右上角用户入口 -->
-    <div class="user-corner">
-      <template v-if="authStore.isLoggedIn">
-        <button class="user-corner-btn" @click="showUserMenu = !showUserMenu">
-          {{ authStore.user?.username?.charAt(0)?.toUpperCase() || 'U' }}
-        </button>
-        <div v-if="showUserMenu" class="user-dropdown" @click="showUserMenu = false">
-          <span class="dropdown-name">{{ authStore.user?.username }}</span>
-          <a href="/my-shares" class="dropdown-item" @click.prevent="router.push('/my-shares')">我的分享</a>
-          <button class="dropdown-item" @click="authStore.logout()">退出登录</button>
-        </div>
-      </template>
-      <template v-else>
-        <button class="user-corner-btn user-corner-login" @click="showAuthPanel = !showAuthPanel">
-          登录
-        </button>
-        <div v-if="showAuthPanel" class="auth-dropdown">
-          <form @submit.prevent="handleQuickAuth" class="quick-auth-form">
-            <input v-model="authUsername" type="text" placeholder="用户名" class="qa-input" autocomplete="username" />
-            <input v-model="authPassword" type="password" placeholder="密码" class="qa-input" autocomplete="current-password" />
-            <p v-if="authError" class="qa-error">{{ authError }}</p>
-            <button type="submit" class="qa-submit" :disabled="authLoading">
-              {{ authLoading ? '...' : (authIsRegister ? '注册' : '登录') }}
-            </button>
-            <button type="button" @click="authIsRegister = !authIsRegister" class="qa-toggle">
-              {{ authIsRegister ? '去登录' : '去注册' }}
-            </button>
-          </form>
-        </div>
-      </template>
-    </div>
-
-    <div class="upload-card">
-      <h1 class="title">创建你的年度回忆</h1>
-      <p class="subtitle">三两笔着墨，存成温情的诗。</p>
-
-      <!-- 轮次指示器 -->
-      <div class="round-indicator">
-        <span class="round-badge">第 {{ currentRoundNumber }} 轮</span>
-        <button v-if="totalRounds > 1" @click="showRoundsInfo" class="info-btn" title="查看所有轮次">
-          <IconList :size="16" />
-          <span>已录 {{ totalRounds }} 轮</span>
-        </button>
+  <div class="upload-page-root font-system" :class="themeStore.isDark ? 'is-dark' : 'is-light'">
+    
+    <div class="fixed-bg-wrapper">
+      <div v-for="(img, i) in bgImages" :key="i" class="bg-slide"
+        :style="{ backgroundImage: `url(${img})`, opacity: currentBgIndex === i ? 1 : 0 }">
       </div>
+      <div class="bg-blur-mask"></div>
+    </div>
 
-      <!-- 音频上传区域 -->
-      <div class="upload-section">
-        <h2 class="section-title">录制或上传语音</h2>
-        <p class="section-desc">时长 10 秒 - 5 分钟，讲述一个故事片段</p>
-
-        <!-- 音频输入区域 - 分成两个按钮 -->
-        <div class="audio-input-group">
-          <!-- 左侧：上传音频文件 -->
-          <div class="file-input-wrapper half-width">
-            <input
-              ref="audioInput"
-              type="file"
-              accept="audio/*"
-              @change="handleAudioUpload"
-              class="file-input"
-              id="audio-input"
-            />
-            <label for="audio-input" class="file-label">
-              <span class="upload-icon">
-                <IconCamera v-if="!currentRound?.audioFile || isRecording" :size="20" />
-                <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <polyline points="20 6 9 17 4 12"></polyline>
-                </svg>
-              </span>
-              <span class="file-text">上传音频</span>
-            </label>
-          </div>
-
-          <!-- 右侧：实时录音 -->
-          <button
-            type="button"
-            @click="isRecording ? stopRecording() : startRecording()"
-            class="record-button half-width"
-            :class="{ recording: isRecording }"
-          >
-            <span class="upload-icon">
-              <IconMicrophone :size="20" :color="isRecording ? '#C62828' : 'currentColor'" />
-            </span>
-            <span class="record-text">
-              {{ isRecording ? formatRecordingTime(recordingTime) : '实时录音' }}
-            </span>
-            <span v-if="isRecording" class="recording-indicator"></span>
+    <div class="main-content-scroll-area">
+      
+      <header class="top-nav-bar">
+        <div class="nav-left">
+          <button v-if="currentView !== 'HOME'" @click="goBack" class="circle-btn">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7" stroke-width="2"/></svg>
           </button>
         </div>
-
-        <!-- 音频文件名显示（如果有） -->
-        <div v-if="currentRound?.audioFile && !isRecording" class="audio-file-info">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <polyline points="20 6 9 17 4 12"></polyline>
-          </svg>
-          <span>{{ currentRound.audioFile.name }}</span>
-        </div>
-      </div>
-
-      <!-- 图片上传区域 -->
-      <div class="upload-section">
-        <h2 class="section-title">上传照片</h2>
-        <p class="section-desc">1 - 5 张图片，记录这个故事的精彩瞬间</p>
-
-        <div class="file-input-wrapper">
-          <input
-            ref="imageInput"
-            type="file"
-            accept="image/*"
-            multiple
-            @change="handleImageUpload"
-            class="file-input"
-            id="image-input"
-          />
-          <label for="image-input" class="file-label">
-            <span class="upload-icon">
-              <IconCamera v-if="currentRound?.imageFiles.length === 0" :size="24" />
-              <svg v-else width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="20 6 9 17 4 12"></polyline>
-              </svg>
-            </span>
-            <span class="file-text">
-              {{
-                currentRound?.imageFiles.length! > 0
-                  ? `已选择 ${currentRound?.imageFiles.length} 张图片`
-                  : '点击选择图片'
-              }}
-            </span>
-          </label>
-        </div>
-
-        <!-- 图片预览 -->
-        <div v-if="currentRound?.imagePreviewUrls && currentRound.imagePreviewUrls.length > 0" class="image-preview-grid">
-          <div
-            v-for="(url, index) in currentRound.imagePreviewUrls"
-            :key="index"
-            class="preview-item"
-          >
-            <img :src="url" :alt="`预览图 ${index + 1}`" />
-            <div class="preview-number">{{ index + 1 }}</div>
+        <div class="nav-right">
+          <button @click="themeStore.toggle()" class="circle-btn">
+             <svg v-if="themeStore.isDark" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M2 12h2M20 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+             <svg v-else class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+          </button>
+          <div class="user-menu-wrapper">
+             <button @click="showUserMenu = !showUserMenu" class="circle-btn user-avatar-btn">
+               {{ authStore.user?.username?.charAt(0)?.toUpperCase() || 'U' }}
+             </button>
+             <div v-if="showUserMenu" class="user-dropdown-card" @click="showUserMenu = false">
+                <div class="username-label">{{ authStore.user?.username }}</div>
+                <div class="dropdown-divider"></div>
+                <a @click.prevent="router.push('/my-shares')" class="dropdown-link">片语集</a>
+                <button @click="authStore.logout()" class="dropdown-link logout-text">退出登录</button>
+             </div>
           </div>
         </div>
-      </div>
+      </header>
 
-      <!-- 错误提示 -->
-      <div v-if="errorMessage" class="error-message">{{ errorMessage }}</div>
+      <main v-if="currentView === 'HOME'" class="view-container home-view">
+        <div class="page-header-group">
+          <h1 class="main-title">片语</h1>
+          <p class="sub-title-typewriter">
+            {{ displayedText }}<span class="cursor-blink" :class="{ 'is-typing': isTyping }"></span>
+          </p>
+        </div>
 
-      <!-- 操作按钮组 -->
-      <div class="button-group">
-        <button
-          @click="handleContinue"
-          class="action-button continue-button"
-          :disabled="!canContinue || reportStore.isProcessing"
-        >
-          <IconPlus v-if="!reportStore.isProcessing" :size="20" />
-          <span>{{ reportStore.isProcessing ? '处理中...' : '继续录音' }}</span>
+        <button @click="startNewPianyu" class="action-card-btn new-pianyu-card">
+          <div class="card-text">
+            <h2 class="card-title">新建片语</h2>
+            <p class="card-desc">记录此刻的心情</p>
+          </div>
+          <div class="card-icon-plus">+</div>
         </button>
 
-        <button
-          @click="handleGenerate"
-          class="action-button generate-button"
-          :disabled="!canGenerate || reportStore.isProcessing"
-        >
-          <IconSparkles v-if="!reportStore.isProcessing" :size="20" />
-          <span>{{ reportStore.isProcessing ? '生成中...' : '生成我的年度故事' }}</span>
-        </button>
-      </div>
+        <div class="section-divider-label">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          <span>片语集</span>
+        </div>
 
-      <!-- 辅助按钮 -->
-      <div class="utility-buttons">
-        <button @click="handleReset" class="utility-btn" :disabled="reportStore.isProcessing">
-          <IconRefresh :size="16" />
-          <span>重置当前轮次</span>
-        </button>
-      </div>
+        <div class="shares-list-flow">
+          <template v-if="authStore.isLoggedIn && myShares.length > 0">
+            <CollectionCard
+              v-for="share in myShares"
+              :key="share.share_id"
+              :title="share.report_title"
+              :subtitle="share.subtitle || share.created_at?.slice(0, 10)"
+              :cover-image="share.cover_image"
+              @click="router.push(`/share/${share.share_id}`)"
+              class="item-card"
+            />
+          </template>
+          <div v-else class="empty-placeholder-list">
+             <div class="dummy-card"></div>
+             <div class="dummy-card"></div>
+          </div>
+        </div>
+      </main>
 
-      <!-- 使用说明 -->
-      <div class="tips">
-        <p><strong>💡 使用说明：</strong></p>
-        <ul>
-          <li><strong>"继续录音"</strong>：保存当前内容，开始下一轮录制</li>
-          <li><strong>"生成报告"</strong>：完成所有录制，生成完整的年度回忆视频</li>
-          <li>每轮讲述一个独立的故事，可以是美食、工作、运动等不同主题</li>
-          <li>图片会在播放时自动轮播，营造电影感</li>
-        </ul>
-      </div>
+      <main v-if="currentView === 'UPLOAD'" class="view-container upload-view">
+        <div @click="openImagePicker" class="upload-dropzone">
+          <div class="icon-circle">
+            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+          </div>
+          <p>点击选择一张图片</p>
+        </div>
+        <input ref="imageInput" type="file" accept="image/*" class="hidden" @change="handleImageSelect" />
+      </main>
+
+      <main v-if="currentView === 'COMPOSE'" class="view-container compose-view">
+        <div class="image-preview-frame">
+          <img v-if="selectedImageUrl" :src="selectedImageUrl" alt="Selected" class="full-img" />
+        </div>
+
+        <div class="ai-interaction-area">
+          <div v-if="imageAnalyzing" class="ai-loading-status">
+            <span class="dot-pulse"></span> 正在感受这张图片...
+          </div>
+          <p v-if="imageAnalysis?.comment" class="ai-commentary">{{ imageAnalysis.comment }}</p>
+          <div class="ai-questions-row">
+            <button v-for="(q, idx) in imageAnalysis?.memory_questions" :key="idx" 
+              @click="appendQuestion(q)" class="tag-pill">
+              {{ q }}
+            </button>
+          </div>
+        </div>
+
+        <div class="editor-main-card">
+          <nav class="input-mode-tabs">
+            <button v-for="mode in (['text', 'record', 'upload'] as InputMode[])" :key="mode"
+              @click="inputMode = mode" :class="{ 'active': inputMode === mode }" class="tab-btn">
+              {{ mode === 'text' ? '打字' : mode === 'record' ? '录音' : '上传音频' }}
+            </button>
+          </nav>
+
+          <div class="editor-body">
+            <textarea v-if="inputMode === 'text'" v-model="textContent" 
+              placeholder="此刻在想什么？写点碎碎念吧..." class="seamless-textarea"></textarea>
+            
+            <div v-if="inputMode === 'record'" class="audio-record-ui">
+              <button @click="isRecording ? stopRecording() : startRecording()" 
+                :class="{ 'recording': isRecording }" class="record-trigger-btn">
+                <svg class="w-8 h-8" fill="currentColor" viewBox="0 0 24 24"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"/></svg>
+              </button>
+              <div class="timer-text">{{ isRecording ? formatRecordingTime(recordingTime) : '点击开始' }}</div>
+            </div>
+
+            <div v-if="inputMode === 'upload'" class="audio-upload-ui">
+               <label for="audio-up" class="upload-label">选择音频文件 (5分钟内)</label>
+               <input id="audio-up" type="file" accept="audio/*" class="hidden" @change="handleAudioUpload">
+            </div>
+          </div>
+
+          <div class="editor-footer-options">
+            <span class="label">文字润色</span>
+            <div class="style-btns">
+              <button class="style-pill active">家书风</button>
+              <button class="style-pill disabled" disabled>文艺纪录片风 <small>即将</small></button>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="errorMessage" class="error-toast">{{ errorMessage }}</div>
+
+        <footer class="compose-footer-actions">
+          <button @click="handleFinish" :disabled="isGenerating" class="submit-finish-btn">
+            {{ isGenerating ? '正在整理...' : '完成' }}
+          </button>
+        </footer>
+      </main>
+
     </div>
   </div>
 </template>
 
 <style scoped>
-/* 主题色定义 */
-:root {
-  --smoke-gray: #5F707A; /* 青烟副色 */
-  --fire-red: #C62828; /* 红火主色 */
-  --text-dark: #1A1A1A; /* 墨黑 */
-  --bg-light: #F4F4F4; /* 纸张感背景 */
+/* 1. 基础容器：彻底解除高度锁定 */
+.upload-page-root {
+  min-height: 100vh;
+  width: 100%;
+  position: relative;
+  height: auto !important;
+  /* 允许滚动 */
+  overflow-y: visible !important;
+  overflow-x: hidden;
 }
 
-.upload-container {
-  height: 100vh; /* 固定高度，确保滚动生效 */
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem;
-  background-repeat: no-repeat;
-  background-size: cover;
-  background-position: center center;
-  overflow-y: auto; /* 允许垂直滚动 */
-  overflow-x: hidden; /* 禁止水平滚动 */
-}
-
-.bg-overlay {
-  position: absolute;
-  inset: 0;
-  background: rgba(34, 34, 34, 0.822);
-  z-index: 1;
-}
-
-.bg-layers {
-  position: absolute;
+/* 2. 背景装饰 (Fixed) */
+.fixed-bg-wrapper {
+  position: fixed;
   inset: 0;
   z-index: 0;
-  overflow: hidden;
 }
-
-.bg-layer {
+.bg-slide {
   position: absolute;
   inset: 0;
-  background-repeat: no-repeat;
   background-size: cover;
-  background-position: center center;
-  transition: opacity 1.2s ease-in-out;
-  opacity: 0;
+  background-position: center;
+  transition: opacity 1.5s ease-in-out;
 }
-
-.upload-card {
-  position: relative;
-  z-index: 2;
-  width: 100%;
-  max-width: 1100px;
-  background: transparent;
-  border-radius: 0;
-  padding: 4rem 4rem;
-  box-shadow: none;
-  color: #ffffff;
-  text-shadow: 0 6px 24px rgba(0,0,0,0.6);
-  margin: auto; /* 居中并允许滚动 */
-}
-
-.title {
-  font-size: 3.5rem;
-  font-weight: 800;
-  text-align: center;
-  color: #ffffff;
-  margin-bottom: 0.25rem;
-  letter-spacing: -1px;
-}
-
-.subtitle {
-  text-align: center;
-  color: rgba(255,255,255,0.85);
-  margin-bottom: 2rem;
-  font-size: 1.25rem;
-}
-
-/* 轮次指示器 */
-.round-indicator {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 1rem;
-  margin-bottom: 2rem;
-}
-
-.round-badge {
-  background: transparent;
-  padding: 0.5rem 1.5rem;
-  border: 1px solid #C62828; /* 红火色边框 */
-  border-radius: 20px;
-  font-size: 1rem;
-  font-weight: 700;
-  position: relative;
-}
-
-.info-btn {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  background: transparent;
-  border: 1px solid #5F707A; /* 青烟色边框 */
-  padding: 0.5rem 1rem;
-  border-radius: 20px;
-  color: white;
-  font-size: 0.9rem;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.info-btn:hover {
-  border-color: rgba(255, 255, 255, 0.5);
-  transform: translateY(-2px);
-}
-
-.upload-section {
-  margin-bottom: 2rem;
-}
-
-.section-title {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: #ffffff;
-  margin-bottom: 0.5rem;
-}
-
-.section-desc {
-  font-size: 0.95rem;
-  color: rgba(255,255,255,0.85);
-  margin-bottom: 1rem;
-}
-
-/* 音频输入组 - 分成两半 */
-.audio-input-group {
-  display: flex;
-  gap: 0.75rem;
-  width: 100%;
-}
-
-.half-width {
-  flex: 1;
-  min-width: 0;
-}
-
-.file-input-wrapper {
-  position: relative;
-}
-
-.file-input {
-  display: none;
-}
-
-.file-label {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  padding: 1.25rem 0.75rem;
-  border: 1px dashed #5F707A; /* 青烟色虚线边框 */
-  border-radius: 12px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  background: rgba(255, 255, 255, 0.05);
-  width: 100%;
-}
-
-.file-label:hover {
-  border-color: rgba(255,255,255,0.6);
-  border-style: solid; /* 悬停时变为实线 */
-  transform: translateY(-2px);
-}
-
-/* 录音按钮 */
-.record-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  padding: 1.25rem 0.75rem;
-  border: 1px dashed #5F707A;
-  border-radius: 12px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  background: rgba(255, 255, 255, 0.05);
-  color: #ffffff;
-  font-size: 0.95rem;
-  position: relative;
-}
-
-.record-button:hover:not(.recording) {
-  border-color: rgba(255,255,255,0.6);
-  border-style: solid;
-  transform: translateY(-2px);
-}
-
-.record-button.recording {
-  border-color: #C62828;
-  border-style: solid;
-  background: rgba(198, 40, 40, 0.1);
-  animation: recordingPulse 2s ease-in-out infinite;
-}
-
-@keyframes recordingPulse {
-  0%, 100% {
-    box-shadow: 0 0 0 0 rgba(198, 40, 40, 0.4);
-  }
-  50% {
-    box-shadow: 0 0 0 8px rgba(198, 40, 40, 0);
-  }
-}
-
-/* 录音指示器 */
-.recording-indicator {
+.bg-blur-mask {
   position: absolute;
-  top: 0.75rem;
-  right: 0.75rem;
-  width: 8px;
-  height: 8px;
-  background: #C62828;
-  border-radius: 50%;
-  animation: blink 1s ease-in-out infinite;
+  inset: 0;
+  backdrop-filter: blur(25px);
+  -webkit-backdrop-filter: blur(25px);
 }
+.is-dark .bg-blur-mask { background: rgba(10, 10, 10, 0.85); }
+.is-light .bg-blur-mask { background: rgba(255, 255, 255, 0.78); }
 
-@keyframes blink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.3; }
-}
-
-.record-text {
-  font-weight: 500;
-  min-width: 60px;
-  text-align: center;
-}
-
-/* 音频文件信息 */
-.audio-file-info {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-  padding: 0.5rem 0.75rem;
-  background: rgba(16, 185, 129, 0.1);
-  border: 1px solid rgba(16, 185, 129, 0.3);
-  border-radius: 8px;
-  color: rgba(255, 255, 255, 0.9);
-  font-size: 0.9rem;
-}
-
-.audio-file-info svg {
-  flex-shrink: 0;
-  color: #10b981;
-}
-
-.upload-icon {
-  font-size: 1.5rem;
-}
-
-.file-text {
-  font-size: 1rem;
-  color: #ffffff;
-  font-weight: 600;
-}
-
-.image-preview-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
-  gap: 0.75rem;
-  margin-top: 1rem;
-}
-
-.preview-item {
+.main-content-scroll-area {
   position: relative;
-  aspect-ratio: 1;
-  border-radius: 8px;
-  overflow: hidden;
-  border: 2px solid rgba(255,255,255,0.3);
+  z-index: 10;
+  max-width: 700px;
+  margin: 0 auto;
+  /* 增加侧边内边距，确保文字不顶边 */
+  padding: 0 1.5rem; 
+  /* 允许自然滚动 */
+  height: auto;
+  min-height: 100vh;
 }
 
-.preview-item img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+/* 4. 顶栏样式 */
+.top-nav-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.5rem 0;
 }
+.nav-right { display: flex; gap: 0.75rem; }
 
-.preview-number {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  background: rgba(0, 0, 0, 0.7);
-  color: white;
-  width: 24px;
-  height: 24px;
+.circle-btn {
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.75rem;
-  font-weight: bold;
-}
-
-.error-message {
-  padding: 0.75rem;
-  background: rgba(255,50,50,0.12);
-  color: #ffd1d1;
-  border-radius: 8px;
-  margin-bottom: 1rem;
-  font-size: 0.95rem;
-  text-align: center;
-}
-
-/* 按钮组 */
-.button-group {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1rem;
-  margin-bottom: 1rem;
-}
-
-.action-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  padding: 1.25rem;
-  border-radius: 12px;
-  font-size: 1.1rem;
-  font-weight: 800;
-  cursor: pointer;
-  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.3s ease;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.338);
-}
-
-.continue-button {
-  background: transparent;
-  border: 2px solid #5F707A; /* 青烟色边框 */
-  color: #ffffff;
-}
-
-.continue-button:hover:not(:disabled) {
-  border-color: rgba(255, 255, 255, 0.8);
-  transform: translateY(-3px) scale(1.01);
-  box-shadow: 0 18px 60px rgba(95, 112, 122, 0.5);
-}
-
-.generate-button {
-  background: transparent;
-  border: 2px solid #C62828; /* 红火色边框 */
-  color: #ffffff;
-}
-
-.generate-button:hover:not(:disabled) {
-  border-color: #ff4444;
-  transform: translateY(-3px) scale(1.01);
-  box-shadow: 0 18px 60px rgba(198, 40, 40, 0.5);
-}
-
-.action-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-/* 辅助按钮 */
-.utility-buttons {
-  display: flex;
-  justify-content: center;
-  gap: 1rem;
-  margin-bottom: 2rem;
-}
-
-.utility-btn {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem 1.5rem;
-  background: transparent;
-  border: 1px solid #5F707A; /* 青烟色边框 */
-  border-radius: 8px;
-  color: white;
-  font-size: 0.9rem;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.utility-btn:hover:not(:disabled) {
-  border-color: rgba(255, 255, 255, 0.4);
-  transform: translateY(-2px);
-}
-
-.utility-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-  border-color: rgba(95, 112, 122, 0.3);
-}
-
-/* 使用说明 */
-.tips {
-  background: rgba(0, 0, 0, 0.3);
   backdrop-filter: blur(10px);
-  padding: 1.5rem;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  transition: all 0.2s;
+  border: 1px solid transparent;
+}
+.is-dark .circle-btn { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.1); color: white; }
+.is-light .circle-btn { background: rgba(0,0,0,0.05); border-color: rgba(0,0,0,0.05); color: #333; }
+
+/* 5. 标题组：拉开间距，加粗 */
+.page-header-group {
+  margin: 1.5rem 0 1.5rem 0;
+}
+.main-title {
+  font-size: 2.25rem;
+  font-weight: 800;
+  margin-bottom: 0.2rem;
+}
+.is-dark .main-title { color: #ffffff; }
+.is-light .main-title { color: #1a1a1a; }
+
+.sub-title-typewriter {
+  font-size: 1rem;
+  opacity: 0.5;
+  height: 1.5rem;
+}
+.is-dark .sub-title-typewriter { color: #ffffff; }
+.is-light .sub-title-typewriter { color: #333333; }
+
+.cursor-blink { border-right: 2px solid; opacity: 0; }
+.is-typing { animation: blink 0.8s infinite; opacity: 1; }
+
+/* 6. 卡片样式：对齐 MySharesView */
+.action-card-btn {
+  width: 100%;
+  padding: 1.5rem 1.25rem;
+  border-radius: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+  border: 1px solid;
+  transition: transform 0.2s;
+  text-align: left;
+}
+.is-dark .action-card-btn { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.1); color: white; }
+.is-light .action-card-btn { background: white; border-color: rgba(0,0,0,0.08); box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+
+.card-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin-bottom: 0.25rem;
+}
+.is-dark .card-title { color: #ffffff; }
+.is-light .card-title { color: #1a1a1a; }
+
+.card-desc {
   font-size: 0.9rem;
-  line-height: 1.6;
+  opacity: 0.5;
 }
 
-.tips p {
+.card-icon-plus {
+  font-size: 1.5rem;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.is-dark .card-icon-plus {
+  background: rgb(189, 189, 189);
+  color: rgb(63, 63, 63);
+}
+.is-light .card-icon-plus {
+  background: #333333;
+  color: white;
+}
+
+/* 7. 分割线和片语列表 */
+.section-divider-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  margin: 1.5rem 0 1rem 0;
+}
+.is-dark .section-divider-label { color: #ffffff; }
+.is-light .section-divider-label { color: #333333; opacity: 1; }
+
+/* 片语列表流 - 强制宽度限制 */
+.shares-list-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding-bottom: 4rem;
+  margin-left: 0;
+  margin-right: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+.section-divider-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  opacity: 0.4;
+  margin-bottom: 1.25rem;
+}
+
+/* 编辑界面 */
+.view-container {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+.is-light .view-container { color: #333333; }
+.is-dark .view-container { color: #ffffff; }
+
+.image-preview-frame {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+}
+.full-img { width: 100%; height: 100%; object-cover: cover; }
+
+.ai-interaction-area {
+  margin: 1.5rem 0;
+}
+
+.ai-loading-status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  margin-bottom: 1rem;
+}
+.is-dark .ai-loading-status { color: #ffffff; }
+.is-light .ai-loading-status { color: #333333; }
+
+.ai-commentary {
+  font-size: 0.95rem;
+  line-height: 1.6;
+  opacity: 0.7;
+  margin-bottom: 1rem;
+}
+
+.ai-questions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.tag-pill {
+  padding: 0.5rem 1rem;
+  border-radius: 99px;
+  font-size: 0.85rem;
+  background: rgba(125,125,125,0.1);
+  border: 1px solid rgba(125,125,125,0.15);
+  transition: all 0.2s;
+  cursor: pointer;
+}
+.is-dark .tag-pill { color: #ffffff; }
+.is-light .tag-pill { color: #333333; }
+
+.editor-main-card {
+  border-radius: 24px;
+  padding: 1.5rem;
+  backdrop-filter: blur(15px);
+  border: 1px solid;
+  margin-bottom: 2rem;
+}
+.is-dark .editor-main-card { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.1); color: #ffffff; }
+.is-light .editor-main-card { background: rgba(255,255,255,0.85); border-color: rgba(0,0,0,0.05); color: #333333; box-shadow: 0 8px 32px rgba(0,0,0,0.1); }
+
+/* Tabs 样式 */
+.input-mode-tabs {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+}
+.tab-btn {
+  padding: 0.5rem 1rem;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  opacity: 0.5;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.tab-btn.active {
+  opacity: 1;
+  background: rgba(125,125,125,0.15);
+}
+
+/* 输入区：自适应高度 */
+.seamless-textarea {
+  width: 100%;
+  min-height: 150px;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-size: 1rem;
+  line-height: 1.6;
+  resize: none;
+  font-family: inherit;
+}
+.is-dark .seamless-textarea { color: #ffffff; }
+.seamless-textarea::placeholder { opacity: 0.4; }
+.is-light .seamless-textarea { color: #333333; }
+
+.upload-dropzone {
+  width: 100%;
+  min-height: 50rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed rgba(125,125,125,0.3);
+  border-radius: 24px;
+  margin-top: 2rem;
+}
+.is-dark .upload-dropzone { color: #ffffff; }
+.is-light .upload-dropzone { color: #333333; }
+.upload-dropzone p { font-size: 1rem; font-weight: 500; }
+
+.icon-circle {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 1rem;
+  background: rgba(125, 125, 125, 0.1);
+}
+
+
+
+
+
+.record-trigger-btn {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: rgba(125,125,125,0.2); /* 给予默认背景 */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.record-trigger-btn.recording {
+  background: #ff4d4f; /* 录音中变红 */
+  color: white;
+}
+
+/* 文字润色区域修复 */
+.editor-footer-options {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(125,125,125,0.1);
+}
+
+.editor-footer-options .label {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 600;
   margin-bottom: 0.75rem;
 }
 
-.tips ul {
-  list-style: none;
-  padding-left: 0;
+.style-btns {
+  display: flex;
+  gap: 10px;
+  margin-top: 0.5rem;
+  flex-wrap: wrap;
 }
 
-.tips li {
-  margin-bottom: 0.5rem;
-  padding-left: 1.5rem;
+.style-pill {
+  padding: 8px 16px;
+  border-radius: 20px;
+  font-size: 13px;
+  cursor: pointer;
+  border: 1px solid;
+  transition: all 0.2s;
+  background: rgba(125, 125, 125, 0.08);
+  border-color: rgba(125, 125, 125, 0.15);
+}
+
+.style-pill.active {
+  font-weight: 600;
+}
+
+.is-dark .style-pill.active {
+  background: rgba(255,255,255,0.15);
+  border-color: rgba(255,255,255,0.2);
+  color: white;
+}
+
+.is-light .style-pill.active {
+  background: #f0f0f0;
+  color: #333;
+  border-color: #ddd;
+}
+
+.style-pill:disabled,
+.style-pill.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.style-pill small {
+  font-size: 0.7rem;
+  opacity: 0.6;
+  display: block;
+  margin-top: 2px;
+}
+
+/* 黑色模式加号修复 */
+.is-dark .card-icon-plus {
+  background: rgb(189, 189, 189);
+  color: rgb(63, 63, 63);
+}
+
+/* 浅色模式文字修复（确保对比度） */
+.is-light .main-title { color: #1a1a1a; }
+.is-light .sub-title-typewriter { color: #4a4a4a; }
+.is-light .card-title { color: #1a1a1a; }
+.is-light .card-desc { color: #666; }
+
+/* 修复浅色模式下 CollectionCard 的文字（如果它变白了） */
+.is-light .item-card {
+  color: #333 !important;
+}
+
+/* 完成按钮：沉到底部 */
+.compose-footer-actions {
+  padding: 2rem 0 4rem 0;
+}
+.submit-finish-btn {
+  width: 100%;
+  padding: 1.25rem;
+  border-radius: 16px;
+  font-size: 1rem;
+  font-weight: 700;
+  transition: transform 0.2s;
+}
+.is-dark .submit-finish-btn { background: white; color: black; }
+.is-light .submit-finish-btn { background: #111; color: white; }
+.submit-finish-btn:active { transform: scale(0.98); }
+
+/* 错字层次区 */
+.editor-body {
+  min-height: 180px;
+  margin-bottom: 1rem;
+}
+
+/* 错音和上传音频UI */
+.audio-record-ui {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 2rem 0;
+  min-height: 180px;
+  justify-content: center;
+}
+
+.timer-text {
+  font-size: 1rem;
+  font-weight: 600;
+  opacity: 0.7;
+}
+.is-dark .timer-text { color: #ffffff; }
+.is-light .timer-text { color: #333333; }
+
+.dot-pulse {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: pulse-dot 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 0.3; }
+  50% { opacity: 1; }
+}
+
+/* 音频上传UI */
+.audio-upload-ui {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  padding: 2rem 0;
+  min-height: 180px;
+  justify-content: center;
+}
+
+.upload-label {
+  padding: 0.75rem 1.5rem;
+  border: 2px solid rgba(125, 125, 125, 0.2);
+  border-radius: 12px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 500;
+  transition: all 0.2s;
+  display: inline-block;
+}
+
+.is-dark .upload-label {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.15);
+  color: white;
+}
+.is-dark .upload-label:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.is-light .upload-label {
+  background: rgba(0, 0, 0, 0.03);
+  border-color: rgba(0, 0, 0, 0.1);
+  color: #333;
+}
+.is-light .upload-label:hover {
+  background: rgba(0, 0, 0, 0.05);
+  border-color: rgba(0, 0, 0, 0.15);
+}
+
+/* 空占位符列表 */
+.empty-placeholder-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding-bottom: 4rem;
+}
+
+.dummy-card {
+  height: 7rem;
+  border-radius: 20px;
+  background: rgba(125, 125, 125, 0.08);
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* 错误提示 */
+.error-toast {
+  padding: 1rem;
+  border-radius: 12px;
+  background: #ff4d4f;
+  color: white;
+  font-size: 0.9rem;
+  margin-bottom: 1rem;
+  animation: slideUp 0.3s ease-out;
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 0.8; }
+}
+
+@keyframes blink { 50% { opacity: 1; } }
+.user-menu-wrapper {
   position: relative;
 }
 
-.tips li::before {
-  content: '•';
-  position: absolute;
-  left: 0.5rem;
-  color: rgba(102, 126, 234, 0.8);
-}
-
-@media (max-width: 900px) {
-  .upload-card {
-    padding: 3rem 1.5rem;
-  }
-
-  .title {
-    font-size: 2.25rem;
-  }
-
-  .button-group {
-    grid-template-columns: 1fr;
-  }
-
-  .image-preview-grid {
-    grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
-  }
-}
-
-/* 右上角用户入口 */
-.user-corner {
-  position: fixed;
-  top: 1rem;
-  right: 1rem;
-  z-index: 100;
-}
-
-.user-corner-btn {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.15);
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  color: white;
-  font-size: 0.85rem;
+.user-avatar-btn {
   font-weight: 700;
-  cursor: pointer;
-  backdrop-filter: blur(8px);
-  transition: all 0.2s;
+  font-size: 0.9rem;
 }
 
-.user-corner-btn:hover {
-  background: rgba(255, 255, 255, 0.25);
-}
-
-.user-corner-login {
-  width: auto;
-  border-radius: 8px;
-  padding: 0.35rem 0.8rem;
-  font-size: 0.8rem;
-  font-weight: 500;
-}
-
-.user-dropdown, .auth-dropdown {
+.user-dropdown-card {
   position: absolute;
-  top: calc(100% + 0.5rem);
+  top: 100%;
   right: 0;
+  margin-top: 0.5rem;
+  backdrop-filter: blur(15px);
+  border-radius: 12px;
+  border: 1px solid;
   min-width: 160px;
-  background: rgba(20, 20, 20, 0.95);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 10px;
-  padding: 0.5rem;
-  backdrop-filter: blur(12px);
+  z-index: 50;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+}
+.is-dark .user-dropdown-card {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+.is-light .user-dropdown-card {
+  background: white;
+  border-color: rgba(0, 0, 0, 0.12);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+}
+.is-light .dropdown-link {
+  color: #333333;
 }
 
-.dropdown-name {
-  display: block;
-  padding: 0.5rem 0.75rem;
+.username-label {
+  padding: 0.75rem 1rem;
   font-size: 0.85rem;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.9);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  margin-bottom: 0.25rem;
-}
-
-.dropdown-item {
-  display: block;
-  width: 100%;
-  text-align: left;
-  padding: 0.5rem 0.75rem;
-  background: none;
-  border: none;
-  color: rgba(255, 255, 255, 0.7);
-  font-size: 0.85rem;
-  cursor: pointer;
-  border-radius: 6px;
-  text-decoration: none;
-}
-
-.dropdown-item:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: white;
-}
-
-.auth-dropdown {
-  min-width: 220px;
-  padding: 1rem;
-}
-
-.quick-auth-form {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.qa-input {
-  padding: 0.5rem 0.75rem;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 6px;
-  color: white;
-  font-size: 0.85rem;
-  outline: none;
-}
-
-.qa-input:focus {
-  border-color: rgba(102, 126, 234, 0.5);
-}
-
-.qa-input::placeholder {
-  color: rgba(255, 255, 255, 0.3);
-}
-
-.qa-error {
-  color: #ff6b6b;
-  font-size: 0.75rem;
-  margin: 0;
-}
-
-.qa-submit {
-  padding: 0.5rem;
-  background: rgba(102, 126, 234, 0.6);
-  border: none;
-  border-radius: 6px;
-  color: white;
-  font-size: 0.85rem;
-  cursor: pointer;
-}
-
-.qa-submit:hover:not(:disabled) {
-  background: rgba(102, 126, 234, 0.8);
-}
-
-.qa-submit:disabled {
   opacity: 0.5;
 }
 
-.qa-toggle {
-  background: none;
-  border: none;
-  color: rgba(102, 126, 234, 0.8);
-  font-size: 0.75rem;
-  cursor: pointer;
-  padding: 0;
+.dropdown-divider {
+  height: 1px;
+  background: rgba(125, 125, 125, 0.1);
+  margin: 0.5rem 0;
 }
 
-.qa-toggle:hover {
-  color: rgba(102, 126, 234, 1);
+.dropdown-link {
+  display: block;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  text-align: left;
+  font-size: 0.85rem;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: background 0.2s;
+  text-decoration: none;
+}
+.is-dark .dropdown-link:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+.is-light .dropdown-link:hover {
+  background: rgba(0, 0, 0, 0.05);
+}
+.dropdown-link.logout-text {
+  color: #ff4d4f;
+}
+
+/* 修复片语集卡片左右边距 */
+.shares-list-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding-bottom: 4rem;
+  margin-left: 0;
+  margin-right: 0;
+}
+
+.item-card {
+  width: 100% !important;
+  box-sizing: border-box !important;
+  display: block !important;
 }
 </style>

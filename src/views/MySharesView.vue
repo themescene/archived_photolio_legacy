@@ -2,10 +2,12 @@
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { useThemeStore } from '@/stores/theme'
 import type { ShareListItem } from '@/types'
 
 const router = useRouter()
 const authStore = useAuthStore()
+const themeStore = useThemeStore()
 
 // 登录表单
 const isRegisterMode = ref(false)
@@ -95,10 +97,10 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="my-shares-page">
+  <div class="my-shares-page" :class="themeStore.isDark ? 'is-dark' : 'is-light'">
     <div class="page-header">
       <button @click="router.push('/')" class="back-link">← 返回首页</button>
-      <h1>我的分享</h1>
+      <h1>片语集</h1>
     </div>
 
     <!-- 未登录：显示登录/注册 -->
@@ -169,11 +171,19 @@ onMounted(() => {
 <style scoped>
 .my-shares-page {
   min-height: 100vh;
-  background: #0a0a0a;
-  color: white;
   padding: 2rem;
   max-width: 700px;
   margin: 0 auto;
+}
+
+.is-dark .my-shares-page {
+  background: #0a0a0a;
+  color: white;
+}
+
+.is-light .my-shares-page {
+  background: #ffffff;
+  color: #333333;
 }
 
 .page-header {
@@ -183,7 +193,6 @@ onMounted(() => {
 .back-link {
   background: none;
   border: none;
-  color: rgba(255, 255, 255, 0.6);
   cursor: pointer;
   font-size: 0.9rem;
   padding: 0;
@@ -191,8 +200,20 @@ onMounted(() => {
   display: block;
 }
 
-.back-link:hover {
+.is-dark .back-link {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.is-dark .back-link:hover {
   color: white;
+}
+
+.is-light .back-link {
+  color: rgba(0, 0, 0, 0.6);
+}
+
+.is-light .back-link:hover {
+  color: #000;
 }
 
 .page-header h1 {
@@ -210,11 +231,19 @@ onMounted(() => {
 .auth-card {
   width: 100%;
   max-width: 360px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 16px;
   padding: 2rem;
   text-align: center;
+}
+
+.is-dark .auth-card {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.is-light .auth-card {
+  background: #f5f5f5;
+  border: 1px solid rgba(0, 0, 0, 0.08);
 }
 
 .auth-card h2 {
@@ -222,8 +251,15 @@ onMounted(() => {
   margin-bottom: 0.5rem;
 }
 
-.auth-hint {
+.is-dark .auth-hint {
   color: rgba(255, 255, 255, 0.5);
+}
+
+.is-light .auth-hint {
+  color: rgba(0, 0, 0, 0.6);
+}
+
+.auth-hint {
   font-size: 0.85rem;
   margin-bottom: 1.5rem;
 }
@@ -236,20 +272,37 @@ onMounted(() => {
 
 .auth-input {
   padding: 0.75rem 1rem;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.15);
   border-radius: 8px;
-  color: white;
   font-size: 1rem;
   outline: none;
 }
 
-.auth-input:focus {
+.is-dark .auth-input {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: white;
+}
+
+.is-dark .auth-input:focus {
   border-color: rgba(102, 126, 234, 0.6);
 }
 
-.auth-input::placeholder {
+.is-dark .auth-input::placeholder {
   color: rgba(255, 255, 255, 0.35);
+}
+
+.is-light .auth-input {
+  background: white;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  color: #333;
+}
+
+.is-light .auth-input:focus {
+  border-color: rgba(102, 126, 234, 0.8);
+}
+
+.is-light .auth-input::placeholder {
+  color: rgba(0, 0, 0, 0.35);
 }
 
 .auth-error {
@@ -260,18 +313,30 @@ onMounted(() => {
 
 .auth-submit {
   padding: 0.75rem;
-  background: rgba(102, 126, 234, 0.6);
   border: none;
   border-radius: 8px;
-  color: white;
   font-size: 1rem;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.2s;
 }
 
-.auth-submit:hover:not(:disabled) {
+.is-dark .auth-submit {
+  background: rgba(102, 126, 234, 0.6);
+  color: white;
+}
+
+.is-dark .auth-submit:hover:not(:disabled) {
   background: rgba(102, 126, 234, 0.8);
+}
+
+.is-light .auth-submit {
+  background: #333;
+  color: white;
+}
+
+.is-light .auth-submit:hover:not(:disabled) {
+  background: #555;
 }
 
 .auth-submit:disabled {
@@ -299,8 +364,15 @@ onMounted(() => {
   align-items: center;
   margin-bottom: 1.5rem;
   padding: 0.75rem 1rem;
-  background: rgba(255, 255, 255, 0.05);
   border-radius: 10px;
+}
+
+.is-dark .user-bar {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.is-light .user-bar {
+  background: #f5f5f5;
 }
 
 .user-name {
@@ -309,24 +381,44 @@ onMounted(() => {
 
 .logout-btn {
   background: none;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  color: rgba(255, 255, 255, 0.6);
   padding: 0.4rem 0.8rem;
   border-radius: 6px;
   cursor: pointer;
   font-size: 0.8rem;
 }
 
-.logout-btn:hover {
+.is-dark .logout-btn {
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.is-dark .logout-btn:hover {
   color: white;
   border-color: rgba(255, 255, 255, 0.3);
+}
+
+.is-light .logout-btn {
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  color: rgba(0, 0, 0, 0.6);
+}
+
+.is-light .logout-btn:hover {
+  color: #000;
+  border-color: rgba(0, 0, 0, 0.3);
 }
 
 /* 分享列表 */
 .shares-loading, .shares-error, .shares-empty {
   text-align: center;
   padding: 3rem 0;
+}
+
+.is-dark .shares-loading, .is-dark .shares-empty {
   color: rgba(255, 255, 255, 0.5);
+}
+
+.is-light .shares-loading, .is-light .shares-empty {
+  color: rgba(0, 0, 0, 0.5);
 }
 
 .shares-error {
@@ -337,16 +429,28 @@ onMounted(() => {
   display: inline-block;
   margin-top: 1rem;
   padding: 0.6rem 1.5rem;
-  background: rgba(102, 126, 234, 0.5);
   border: none;
   border-radius: 8px;
-  color: white;
   cursor: pointer;
   font-size: 0.9rem;
 }
 
-.create-btn:hover {
+.is-dark .create-btn {
+  background: rgba(102, 126, 234, 0.5);
+  color: white;
+}
+
+.is-dark .create-btn:hover {
   background: rgba(102, 126, 234, 0.7);
+}
+
+.is-light .create-btn {
+  background: #333;
+  color: white;
+}
+
+.is-light .create-btn:hover {
+  background: #555;
 }
 
 .shares-list {
@@ -360,14 +464,26 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 1rem 1.25rem;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 12px;
   transition: background 0.2s;
 }
 
-.share-item:hover {
+.is-dark .share-item {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.is-dark .share-item:hover {
   background: rgba(255, 255, 255, 0.07);
+}
+
+.is-light .share-item {
+  background: #f5f5f5;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.is-light .share-item:hover {
+  background: #f0f0f0;
 }
 
 .share-title {
@@ -378,7 +494,14 @@ onMounted(() => {
 
 .share-date {
   font-size: 0.8rem;
+}
+
+.is-dark .share-date {
   color: rgba(255, 255, 255, 0.4);
+}
+
+.is-light .share-date {
+  color: rgba(0, 0, 0, 0.4);
 }
 
 .share-actions {
@@ -394,22 +517,48 @@ onMounted(() => {
   cursor: pointer;
   transition: all 0.2s;
   text-decoration: none;
+}
+
+.is-dark .action-btn {
   border: 1px solid rgba(255, 255, 255, 0.15);
   background: rgba(255, 255, 255, 0.05);
   color: white;
 }
 
-.action-btn:hover {
+.is-dark .action-btn:hover {
   background: rgba(255, 255, 255, 0.12);
+}
+
+.is-light .action-btn {
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  background: #f0f0f0;
+  color: #333;
+}
+
+.is-light .action-btn:hover {
+  background: #e0e0e0;
 }
 
 .view-btn {
   background: rgba(102, 126, 234, 0.3);
+}
+
+.is-dark .view-btn {
   border-color: rgba(102, 126, 234, 0.5);
 }
 
-.view-btn:hover {
+.is-dark .view-btn:hover {
   background: rgba(102, 126, 234, 0.5);
+}
+
+.is-light .view-btn {
+  background: rgba(102, 126, 234, 0.1);
+  border-color: rgba(102, 126, 234, 0.3);
+  color: rgba(102, 126, 234, 0.8);
+}
+
+.is-light .view-btn:hover {
+  background: rgba(102, 126, 234, 0.2);
 }
 
 @media (max-width: 600px) {
