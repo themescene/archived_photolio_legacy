@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import type { Round, AnnualReportData, ProcessRoundResponse, GenerateReportResponse, TemplateType, ShareInfo } from '@/types'
+import type { Round, AnnualReportData, ProcessRoundResponse, GenerateReportResponse, TemplateType, ShareInfo, ImageAnalysis } from '@/types'
 
 // 生成UUID
 const generateUUID = () => {
@@ -100,12 +100,68 @@ export const useReportStore = defineStore('report', () => {
     saveToCache()
   }
 
+  // 设置当前轮次的文字内容（打字模式）
+  const setCurrentText = (text: string) => {
+    if (!currentRound.value) {
+      initNewRound()
+    }
+    currentRound.value!.textContent = text
+  }
+
+  // 上传图片并获取AI分析
+  const analyzeImage = async (file: File, thumbnailBlob?: Blob): Promise<ImageAnalysis> => {
+    const formData = new FormData()
+    formData.append('session_id', sessionId.value)
+    formData.append('image', file)
+
+    // 如果有缩略图，也上传
+    if (thumbnailBlob) {
+      formData.append('thumbnail', new File([thumbnailBlob], 'thumbnail.jpg', { type: 'image/jpeg' }))
+    }
+
+    const response = await fetch(`${apiBaseUrl.value}/analyze-image`, {
+      method: 'POST',
+      body: formData
+    })
+
+    if (!response.ok) {
+      throw new Error(`图片分析失败: ${response.status}`)
+    }
+
+    const result = await response.json()
+    if (result.status === 'success' && result.data) {
+      const analysis: ImageAnalysis = {
+        description: result.data.description,
+        comment: result.data.comment,
+        memory_questions: result.data.memory_questions,
+        visual_tags: result.data.visual_tags,
+        ocr_text: result.data.ocr_text,
+        image_url: result.data.image_url
+      }
+      if (currentRound.value) {
+        currentRound.value.imageAnalysis = analysis
+        // 同时设置 image_urls 供后续使用
+        currentRound.value.image_urls = [result.data.image_url]
+      }
+      return analysis
+    } else {
+      throw new Error(result.message || '图片分析失败')
+    }
+  }
+
   // ==================== Actions: API调用 ====================
 
-  // 调用接口A：处理单个轮次（ASR + OCR）
+  // 调用接口A：处理单个轮次（ASR + OCR 或 纯文字模式）
   const processCurrentRound = async (): Promise<boolean> => {
-    if (!currentRound.value?.audioFile || currentRound.value.imageFiles.length === 0) {
-      throw new Error('请先上传音频和图片')
+    const hasAudio = !!currentRound.value?.audioFile
+    const hasText = !!currentRound.value?.textContent
+    const hasImages = currentRound.value && currentRound.value.imageFiles.length > 0
+
+    if (!hasAudio && !hasText) {
+      throw new Error('请输入文字或上传音频')
+    }
+    if (!hasImages && !currentRound.value?.image_urls?.length) {
+      throw new Error('请上传图片')
     }
 
     isProcessing.value = true
@@ -114,12 +170,24 @@ export const useReportStore = defineStore('report', () => {
       // 构建FormData
       const formData = new FormData()
       formData.append('session_id', sessionId.value)
-      formData.append('round_index', currentRound.value.round_index.toString())
-      formData.append('audio', currentRound.value.audioFile)
+      formData.append('round_index', currentRound.value!.round_index.toString())
 
-      currentRound.value.imageFiles.forEach((file) => {
-        formData.append('images', file)
-      })
+      if (currentRound.value!.audioFile) {
+        formData.append('audio', currentRound.value!.audioFile)
+      }
+      if (currentRound.value!.textContent) {
+        formData.append('text', currentRound.value!.textContent)
+      }
+
+      // 如果图片已经通过 analyzeImage 上传过，不需要重复上传
+      if (currentRound.value!.image_urls?.length) {
+        formData.append('image_already_uploaded', 'true')
+        formData.append('image_url', currentRound.value!.image_urls[0])
+      } else {
+        currentRound.value!.imageFiles.forEach((file) => {
+          formData.append('images', file)
+        })
+      }
 
       // 调用API
       const response = await fetch(`${apiBaseUrl.value}/process-round`, {
@@ -462,6 +530,8 @@ export const useReportStore = defineStore('report', () => {
     initNewRound,
     setCurrentAudio,
     setCurrentImages,
+    setCurrentText,
+    analyzeImage,
     processCurrentRound,
     generateReport,
     saveShare,

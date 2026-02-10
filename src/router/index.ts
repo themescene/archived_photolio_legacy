@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import UploadView from '../views/UploadView.vue'
+import { useLoadingStore } from '../stores/loading'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -26,6 +27,15 @@ const router = createRouter({
       component: () => import('../views/MySharesView.vue'),
     },
   ],
+})
+
+// 导航守卫 - 在返回主界面时显示加载遮罩
+router.beforeEach((to, from, next) => {
+  if (to.name === 'upload' && from.name !== undefined) {
+    const loadingStore = useLoadingStore()
+    loadingStore.showLoading(500)
+  }
+  next()
 })
 
 export default router

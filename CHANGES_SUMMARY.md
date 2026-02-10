@@ -1,3 +1,26 @@
+02-10 Frontend (annualreport)
+Infrastructure:
+
+Tailwind CSS v4 installed and configured in vite.config.ts and main.css
+New theme.ts store for dark/light theme with localStorage persistence
+Types & Stores:
+
+types/index.ts — Added ImageAnalysis interface, extended Round with textContent and imageAnalysis
+stores/report.ts — Added setCurrentText(), analyzeImage(), updated processCurrentRound() to support text-only mode and pre-uploaded images
+stores/auth.ts — Added claimPendingSession() called after login/register
+Core UI rewrite:
+
+UploadView.vue — Complete rewrite with 3 view states:
+HOME: "片语" title with typewriter subtitle animation, frosted glass cards, "片语集" section
+UPLOAD: Full-screen image picker with back navigation
+COMPOSE: Image preview + AI hints (comment + memory questions) + 3 input modes (text/record/upload audio) + style filter (家书风 active, 文艺纪录片风 disabled with "即将" badge)
+Full dark/light theme support throughout
+Backend (arbackend)
+app.py — New POST /api/analyze-image endpoint, new POST /api/user/claim-session endpoint, modified process-round to accept optional audio + text field
+round_processor.py — New process_text_round() function for text-only mode
+share_manager.py — New claim_session_shares() function
+Frontend builds clean (vue-tsc + vite build both pass). Backend Python files all pass syntax check. You can now run npm run dev and test the full flow.
+
 # 改动总结 - 2026-02-08
 
 ## ✅ 已完成的改进

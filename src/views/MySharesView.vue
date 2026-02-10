@@ -174,6 +174,7 @@ onMounted(() => {
   padding: 2rem;
   max-width: 700px;
   margin: 0 auto;
+  position: relative;
 }
 
 .is-dark .my-shares-page {
@@ -182,7 +183,7 @@ onMounted(() => {
 }
 
 .is-light .my-shares-page {
-  background: #ffffff;
+  background: #ffffff !important;
   color: #333333;
 }
 
@@ -242,8 +243,9 @@ onMounted(() => {
 }
 
 .is-light .auth-card {
-  background: #f5f5f5;
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
 }
 
 .auth-card h2 {
@@ -256,7 +258,7 @@ onMounted(() => {
 }
 
 .is-light .auth-hint {
-  color: rgba(0, 0, 0, 0.6);
+  color: rgba(0, 0, 0, 0.7);
 }
 
 .auth-hint {
@@ -372,7 +374,7 @@ onMounted(() => {
 }
 
 .is-light .user-bar {
-  background: #f5f5f5;
+  background: #f9f9f9;
 }
 
 .user-name {
@@ -399,7 +401,7 @@ onMounted(() => {
 
 .is-light .logout-btn {
   border: 1px solid rgba(0, 0, 0, 0.15);
-  color: rgba(0, 0, 0, 0.6);
+  color: rgba(0, 0, 0, 0.75);
 }
 
 .is-light .logout-btn:hover {
@@ -418,7 +420,7 @@ onMounted(() => {
 }
 
 .is-light .shares-loading, .is-light .shares-empty {
-  color: rgba(0, 0, 0, 0.5);
+  color: rgba(0, 0, 0, 0.7);
 }
 
 .shares-error {
@@ -478,12 +480,12 @@ onMounted(() => {
 }
 
 .is-light .share-item {
-  background: #f5f5f5;
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  background: #f0f0f0;
+  border: 1px solid rgba(0, 0, 0, 0.15);
 }
 
 .is-light .share-item:hover {
-  background: #f0f0f0;
+  background: #f3f3f3;
 }
 
 .share-title {
@@ -501,7 +503,7 @@ onMounted(() => {
 }
 
 .is-light .share-date {
-  color: rgba(0, 0, 0, 0.4);
+  color: rgba(0, 0, 0, 0.65);
 }
 
 .share-actions {
@@ -532,7 +534,7 @@ onMounted(() => {
 .is-light .action-btn {
   border: 1px solid rgba(0, 0, 0, 0.15);
   background: #f0f0f0;
-  color: #333;
+  color: #000;
 }
 
 .is-light .action-btn:hover {
@@ -552,9 +554,9 @@ onMounted(() => {
 }
 
 .is-light .view-btn {
-  background: rgba(102, 126, 234, 0.1);
-  border-color: rgba(102, 126, 234, 0.3);
-  color: rgba(102, 126, 234, 0.8);
+  background: rgba(102, 126, 234, 0.15);
+  border-color: rgba(102, 126, 234, 0.4);
+  color: rgba(102, 126, 234, 0.9);
 }
 
 .is-light .view-btn:hover {

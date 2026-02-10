@@ -10,11 +10,23 @@ export interface ImageTag {
   visual_tags: string[]
 }
 
+// 图片分析结果（/api/analyze-image 返回）
+export interface ImageAnalysis {
+  description: string
+  comment: string
+  memory_questions: string[]
+  visual_tags: string[]
+  ocr_text: string
+  image_url: string
+}
+
 // 单个轮次的原始数据
 export interface Round {
   round_index: number
   audioFile: File | null
   imageFiles: File[]
+  textContent?: string         // 打字输入的文字内容
+  imageAnalysis?: ImageAnalysis // 图片AI分析结果
   // 接口A返回后填充
   asr_text?: string
   audio_duration?: number
@@ -97,6 +109,8 @@ export interface ShareListItem {
   report_title: string
   created_at: string
   share_url: string
+  cover_image?: string // 封面缩略图URL（可选，用于卡片背景）
+  subtitle?: string // 副标题（可选）
 }
 
 // 认证用户信息

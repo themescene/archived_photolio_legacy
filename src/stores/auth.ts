@@ -34,6 +34,26 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  // 登录/注册后尝试关联未登录时的session
+  const claimPendingSession = async (authToken: string) => {
+    const pendingSessionId = localStorage.getItem('pianyu_pending_session')
+    if (!pendingSessionId) return
+
+    try {
+      await fetch(`${apiBaseUrl}/user/claim-session`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${authToken}`
+        },
+        body: JSON.stringify({ session_id: pendingSessionId })
+      })
+      localStorage.removeItem('pianyu_pending_session')
+    } catch (e) {
+      console.warn('关联session失败:', e)
+    }
+  }
+
   const register = async (username: string, password: string) => {
     const response = await fetch(`${apiBaseUrl}/auth/register`, {
       method: 'POST',
@@ -48,8 +68,8 @@ export const useAuthStore = defineStore('auth', () => {
       token.value = data.token
       user.value = { user_id: data.user_id, username: data.username }
       saveToStorage()
-      // 同步到 auth_token（供 report store 使用）
       localStorage.setItem(AUTH_TOKEN_KEY, data.token)
+      await claimPendingSession(data.token)
       return data
     } else {
       throw new Error(result.message || '注册失败')
@@ -71,6 +91,7 @@ export const useAuthStore = defineStore('auth', () => {
       user.value = { user_id: data.user_id, username: data.username }
       saveToStorage()
       localStorage.setItem(AUTH_TOKEN_KEY, data.token)
+      await claimPendingSession(data.token)
       return data
     } else {
       throw new Error(result.message || '登录失败')

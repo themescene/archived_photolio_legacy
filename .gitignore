@@ -37,3 +37,10 @@ __screenshots__/
 
 # Vite
 *.timestamp-*-*.mjs
+
+nul
+.claude/
+tmpclaude-*
+_do_edit.py
+_ins*.txt
+_t.js

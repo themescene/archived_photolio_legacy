@@ -1,5 +1,6 @@
 import { ref, watch } from 'vue'
 import { defineStore } from 'pinia'
+import { useLoadingStore } from './loading'
 
 export const useThemeStore = defineStore('theme', () => {
   const THEME_KEY = 'pianyu_theme'
@@ -24,6 +25,8 @@ export const useThemeStore = defineStore('theme', () => {
   }
 
   const toggle = () => {
+    const loadingStore = useLoadingStore()
+    loadingStore.showLoading(500)
     theme.value = theme.value === 'dark' ? 'light' : 'dark'
   }
 

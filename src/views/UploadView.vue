@@ -98,6 +98,38 @@ const myShares = ref<ShareListItem[]>([])
 const loadingShares = ref(false)
 const thumbnailsCached = ref(false) // 标记缩略图是否已加载缓存
 
+// 缓存管理
+const IMAGE_CACHE_KEY = 'pianyu_image_cache_'
+const CACHE_EXPIRY_KEY = 'pianyu_cache_expiry'
+const CACHE_DURATION = 7 * 24 * 60 * 60 * 1000 // 7天
+
+const getCachedImage = (shareId: string): string | null => {
+  try {
+    const cached = localStorage.getItem(IMAGE_CACHE_KEY + shareId)
+    const expiry = localStorage.getItem(CACHE_EXPIRY_KEY + shareId)
+
+    if (cached && expiry && Date.now() < parseInt(expiry)) {
+      return cached
+    } else if (cached) {
+      // 过期了，删除缓存
+      localStorage.removeItem(IMAGE_CACHE_KEY + shareId)
+      localStorage.removeItem(CACHE_EXPIRY_KEY + shareId)
+    }
+  } catch (e) {
+    console.warn('读取缓存失败:', e)
+  }
+  return null
+}
+
+const setCachedImage = (shareId: string, imageUrl: string) => {
+  try {
+    localStorage.setItem(IMAGE_CACHE_KEY + shareId, imageUrl)
+    localStorage.setItem(CACHE_EXPIRY_KEY + shareId, (Date.now() + CACHE_DURATION).toString())
+  } catch (e) {
+    console.warn('保存缓存失败(可能超出配额):', e)
+  }
+}
+
 const loadThumbnailsInBackground = async (shares: ShareListItem[]) => {
   // 检查缓存标记，如果已经加载过就不再加载
   const cacheKey = 'pianyu_thumbnails_cached'
@@ -106,17 +138,22 @@ const loadThumbnailsInBackground = async (shares: ShareListItem[]) => {
     return
   }
 
-  // 在后台加载缩略图（不阻塞UI）
-  setTimeout(async () => {
+  // 在后台加载缓存（不阻塞UI）
+  setTimeout(() => {
     try {
-      // 为没有cover_image的分享项加载缩略图
-      // 现在后端已经直接返回cover_image，所以这里只是标记已缓存
+      // 对每个分享项，检查或设置缓存
+      shares.forEach(share => {
+        if (share.cover_image && !getCachedImage(share.share_id)) {
+          // 新的或过期的cover_image，保存到缓存
+          setCachedImage(share.share_id, share.cover_image)
+        }
+      })
       thumbnailsCached.value = true
       sessionStorage.setItem(cacheKey, 'true')
     } catch (e) {
-      console.warn('加载缩略图失败:', e)
+      console.warn('加载缓存失败:', e)
     }
-  }, 100) // 延迟100ms避免阻塞初始渲染
+  }, 0) // 立即执行但不阻塞
 }
 
 const fetchShares = async () => {
@@ -124,7 +161,15 @@ const fetchShares = async () => {
   loadingShares.value = true
   try {
     myShares.value = await authStore.fetchMyShares()
-    // 在后台加载缩略图
+    // 使用缓存中的图片（如果有的话）
+    myShares.value = myShares.value.map(share => {
+      const cachedImage = getCachedImage(share.share_id)
+      if (cachedImage) {
+        return { ...share, cover_image: cachedImage }
+      }
+      return share
+    })
+    // 在后台加载并保存未缓存的图片
     await loadThumbnailsInBackground(myShares.value)
   } catch (e) {
     console.warn('获取分享列表失败', e)
@@ -615,6 +660,7 @@ watch(() => authStore.isLoggedIn, (val) => {
   inset: 0;
   backdrop-filter: blur(25px);
   -webkit-backdrop-filter: blur(25px);
+  transition: background 0s !important;
 }
 .is-dark .bg-blur-mask { background: rgba(10, 10, 10, 0.85); }
 .is-light .bg-blur-mask { background: rgba(255, 255, 255, 0.78); }
@@ -648,7 +694,7 @@ watch(() => authStore.isLoggedIn, (val) => {
   align-items: center;
   justify-content: center;
   backdrop-filter: blur(10px);
-  transition: all 0.2s;
+  transition: all 0.05s;
   border: 1px solid transparent;
 }
 .is-dark .circle-btn { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.1); color: white; }
@@ -981,9 +1027,15 @@ watch(() => authStore.isLoggedIn, (val) => {
 .is-light .card-title { color: #1a1a1a; }
 .is-light .card-desc { color: #666; }
 
-/* 修复浅色模式下 CollectionCard 的文字（如果它变白了） */
+/* 修复浅色模式下 CollectionCard 的背景和文字 */
 .is-light .item-card {
   color: #333 !important;
+}
+
+.item-card {
+  width: 100% !important;
+  box-sizing: border-box !important;
+  display: block !important;
 }
 
 /* 完成按钮：沉到底部 */
@@ -1135,6 +1187,9 @@ watch(() => authStore.isLoggedIn, (val) => {
   font-size: 0.9rem;
 }
 
+.is-dark .user-avatar-btn { color: white; }
+.is-light .user-avatar-btn { color: #323232; }
+
 .user-dropdown-card {
   position: absolute;
   top: 100%;
@@ -1164,7 +1219,14 @@ watch(() => authStore.isLoggedIn, (val) => {
   padding: 0.75rem 1rem;
   font-size: 0.85rem;
   font-weight: 600;
-  opacity: 0.5;
+}
+
+.is-dark .username-label {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.is-light .username-label {
+  color: #333333;
 }
 
 .dropdown-divider {
