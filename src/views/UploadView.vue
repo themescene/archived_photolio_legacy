@@ -96,81 +96,125 @@ const handleQuickAuth = async () => {
 // ==================== 片语集 ====================
 const myShares = ref<ShareListItem[]>([])
 const loadingShares = ref(false)
-const thumbnailsCached = ref(false) // 标记缩略图是否已加载缓存
+const isCachingThumbnails = ref(false) // 首次后台压缩缓存时显示遮罩
 
-// 缓存管理
-const IMAGE_CACHE_KEY = 'pianyu_image_cache_'
-const CACHE_EXPIRY_KEY = 'pianyu_cache_expiry'
-const CACHE_DURATION = 7 * 24 * 60 * 60 * 1000 // 7天
+// ==================== IndexedDB 缩略图缓存 ====================
+// 存真实图片数据（ArrayBuffer），跨页面刷新有效，不受 5MB localStorage 限制
+const _DB_NAME = 'pianyu_thumbs_v1'
+const _DB_STORE = 'thumbs'
+const _THUMB_TTL = 7 * 864e5 // 7天
 
-const getCachedImage = (shareId: string): string | null => {
-  try {
-    const cached = localStorage.getItem(IMAGE_CACHE_KEY + shareId)
-    const expiry = localStorage.getItem(CACHE_EXPIRY_KEY + shareId)
-
-    if (cached && expiry && Date.now() < parseInt(expiry)) {
-      return cached
-    } else if (cached) {
-      // 过期了，删除缓存
-      localStorage.removeItem(IMAGE_CACHE_KEY + shareId)
-      localStorage.removeItem(CACHE_EXPIRY_KEY + shareId)
+const _openThumbDB = (): Promise<IDBDatabase> =>
+  new Promise((resolve, reject) => {
+    const req = indexedDB.open(_DB_NAME, 1)
+    req.onupgradeneeded = (e) => {
+      const db = (e.target as IDBOpenDBRequest).result
+      if (!db.objectStoreNames.contains(_DB_STORE)) db.createObjectStore(_DB_STORE)
     }
-  } catch (e) {
-    console.warn('读取缓存失败:', e)
-  }
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => reject(req.error)
+  })
+
+const _getThumb = async (key: string): Promise<string | null> => {
+  try {
+    const db = await _openThumbDB()
+    const record: { data: ArrayBuffer; expiry: number } | undefined = await new Promise((res) => {
+      const tx = db.transaction(_DB_STORE, 'readonly')
+      const r = tx.objectStore(_DB_STORE).get(key)
+      r.onsuccess = () => res(r.result)
+      r.onerror = () => res(undefined)
+    })
+    if (record && record.expiry > Date.now()) {
+      return URL.createObjectURL(new Blob([record.data], { type: 'image/jpeg' }))
+    }
+  } catch { /* ignore */ }
   return null
 }
 
-const setCachedImage = (shareId: string, imageUrl: string) => {
+const _setThumb = async (key: string, blob: Blob): Promise<void> => {
   try {
-    localStorage.setItem(IMAGE_CACHE_KEY + shareId, imageUrl)
-    localStorage.setItem(CACHE_EXPIRY_KEY + shareId, (Date.now() + CACHE_DURATION).toString())
-  } catch (e) {
-    console.warn('保存缓存失败(可能超出配额):', e)
-  }
+    const db = await _openThumbDB()
+    const data = await blob.arrayBuffer()
+    await new Promise<void>((res) => {
+      const tx = db.transaction(_DB_STORE, 'readwrite')
+      tx.objectStore(_DB_STORE).put({ data, expiry: Date.now() + _THUMB_TTL }, key)
+      tx.oncomplete = () => res()
+      tx.onerror = () => res()
+    })
+  } catch { /* ignore */ }
 }
 
-const loadThumbnailsInBackground = async (shares: ShareListItem[]) => {
-  // 检查缓存标记，如果已经加载过就不再加载
-  const cacheKey = 'pianyu_thumbnails_cached'
-  if (sessionStorage.getItem(cacheKey) === 'true') {
-    thumbnailsCached.value = true
-    return
-  }
-
-  // 在后台加载缓存（不阻塞UI）
-  setTimeout(() => {
-    try {
-      // 对每个分享项，检查或设置缓存
-      shares.forEach(share => {
-        if (share.cover_image && !getCachedImage(share.share_id)) {
-          // 新的或过期的cover_image，保存到缓存
-          setCachedImage(share.share_id, share.cover_image)
-        }
-      })
-      thumbnailsCached.value = true
-      sessionStorage.setItem(cacheKey, 'true')
-    } catch (e) {
-      console.warn('加载缓存失败:', e)
+// 压缩图片 Blob 为卡片缩略图（600×200，3:1），目标约 50-150KB
+const _compressToCardThumb = (blob: Blob): Promise<Blob | null> =>
+  new Promise((resolve) => {
+    const img = new Image()
+    const url = URL.createObjectURL(blob)
+    img.onload = () => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 600; canvas.height = 200
+      let sx = 0, sy = 0, sw = img.width, sh = img.height
+      if (img.width / img.height > 3) { sw = img.height * 3; sx = (img.width - sw) / 2 }
+      else { sh = img.width / 3; sy = (img.height - sh) / 2 }
+      canvas.getContext('2d')!.drawImage(img, sx, sy, sw, sh, 0, 0, 600, 200)
+      URL.revokeObjectURL(url)
+      canvas.toBlob(b => resolve(b), 'image/jpeg', 0.5)
     }
-  }, 0) // 立即执行但不阻塞
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(null) }
+    img.src = url
+  })
+
+// 已创建的 ObjectURL，组件销毁时统一释放
+const _createdObjectURLs: string[] = []
+
+// 后台逐一下载并压缩无缓存的缩略图，完成后更新列表显示
+const _cacheShareThumbnails = async (shares: ShareListItem[]) => {
+  for (const share of shares) {
+    if (!share.cover_image) continue
+    try {
+      const resp = await fetch(share.cover_image)
+      if (!resp.ok) continue
+      const blob = await resp.blob()
+      // 超过 200KB 的都压缩成卡片缩略图
+      const toCache = blob.size > 200 * 1024 ? (await _compressToCardThumb(blob) ?? blob) : blob
+      await _setThumb(share.share_id, toCache)
+      const localUrl = URL.createObjectURL(toCache)
+      _createdObjectURLs.push(localUrl)
+      const idx = myShares.value.findIndex(s => s.share_id === share.share_id)
+      if (idx >= 0) myShares.value[idx] = { ...myShares.value[idx], cover_image: localUrl } as ShareListItem
+    } catch { /* 保留原始 URL，不影响显示 */ }
+  }
 }
 
 const fetchShares = async () => {
   if (!authStore.isLoggedIn) return
   loadingShares.value = true
   try {
-    myShares.value = await authStore.fetchMyShares()
-    // 使用缓存中的图片（如果有的话）
-    myShares.value = myShares.value.map(share => {
-      const cachedImage = getCachedImage(share.share_id)
-      if (cachedImage) {
-        return { ...share, cover_image: cachedImage }
+    const shares = await authStore.fetchMyShares()
+
+    // Phase 1: 从 IndexedDB 取缓存（同步快速）
+    const resolved: ShareListItem[] = []
+    const needsCache: ShareListItem[] = []
+    for (const share of shares) {
+      if (share.cover_image) {
+        const cached = await _getThumb(share.share_id)
+        if (cached) {
+          _createdObjectURLs.push(cached)
+          resolved.push({ ...share, cover_image: cached })
+        } else {
+          resolved.push(share)   // 先用网络 URL 显示
+          needsCache.push(share) // 标记需要后台缓存
+        }
+      } else {
+        resolved.push(share)
       }
-      return share
-    })
-    // 在后台加载并保存未缓存的图片
-    await loadThumbnailsInBackground(myShares.value)
+    }
+    myShares.value = resolved
+
+    // Phase 2: 后台下载压缩未缓存的缩略图（有遮罩提示）
+    if (needsCache.length > 0) {
+      isCachingThumbnails.value = true
+      _cacheShareThumbnails(needsCache).finally(() => { isCachingThumbnails.value = false })
+    }
   } catch (e) {
     console.warn('获取分享列表失败', e)
   } finally {
@@ -197,54 +241,110 @@ const handleImageSelect = async (event: Event) => {
 
   selectedImageFile.value = file
   selectedImageUrl.value = URL.createObjectURL(file)
-  reportStore.setCurrentImages([file])
   imageAnalysis.value = null
   imageAnalysisError.value = ''
 
   // 进入 COMPOSE 视图
   currentView.value = 'COMPOSE'
 
-  // 生成缩略图（宽度限制为300px，质量80%）
+  // 压缩图片为两个版本
+  let compressedImageBlob: Blob | undefined
   let thumbnailBlob: Blob | undefined
+
   try {
     const img = new Image()
     const url = URL.createObjectURL(file)
     img.src = url
 
-    await new Promise<void>((resolve, reject) => {
-      img.onload = () => {
-        const canvas = document.createElement('canvas')
-        const maxWidth = 300
-        const scale = maxWidth / img.width
-        canvas.width = maxWidth
-        canvas.height = img.height * scale
+    await new Promise<void>((resolve) => {
+      img.onload = async () => {
+        // 1️⃣ 生成高保真版（1920px宽，90%质量，用于AI和播放）
+        const highQualityCanvas = document.createElement('canvas')
+        const maxWidth = 1920
+        let targetWidth = img.width
+        let targetHeight = img.height
 
-        const ctx = canvas.getContext('2d')
-        if (ctx) {
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-          canvas.toBlob((blob) => {
-            thumbnailBlob = blob || undefined
-            URL.revokeObjectURL(url)
-            resolve()
-          }, 'image/jpeg', 0.8)
-        } else {
-          URL.revokeObjectURL(url)
-          resolve()
+        if (img.width > maxWidth) {
+          const scale = maxWidth / img.width
+          targetWidth = maxWidth
+          targetHeight = img.height * scale
         }
+
+        highQualityCanvas.width = targetWidth
+        highQualityCanvas.height = targetHeight
+        const hqCtx = highQualityCanvas.getContext('2d')
+
+        if (hqCtx) {
+          hqCtx.drawImage(img, 0, 0, targetWidth, targetHeight)
+          compressedImageBlob = await new Promise<Blob | undefined>((r) =>
+            highQualityCanvas.toBlob((b) => r(b || undefined), 'image/jpeg', 0.9)
+          )
+        }
+
+        // 2️⃣ 生成缩略图（600×200px，20%质量，用于列表）
+        const thumbCanvas = document.createElement('canvas')
+        const targetRatio = 3 / 1
+        let srcWidth = img.width
+        let srcHeight = img.height
+        let srcX = 0
+        let srcY = 0
+
+        const imgRatio = img.width / img.height
+        if (imgRatio > targetRatio) {
+          srcWidth = img.height * targetRatio
+          srcX = (img.width - srcWidth) / 2
+        } else {
+          srcHeight = img.width / targetRatio
+          srcY = (img.height - srcHeight) / 2
+        }
+
+        thumbCanvas.width = 600
+        thumbCanvas.height = 200
+        const thumbCtx = thumbCanvas.getContext('2d')
+
+        if (thumbCtx) {
+          thumbCtx.drawImage(img, srcX, srcY, srcWidth, srcHeight, 0, 0, 600, 200)
+          thumbnailBlob = await new Promise<Blob | undefined>((r) =>
+            thumbCanvas.toBlob((b) => r(b || undefined), 'image/jpeg', 0.2)
+          )
+        }
+
+        URL.revokeObjectURL(url)
+        resolve()
       }
       img.onerror = () => {
         URL.revokeObjectURL(url)
         resolve()
       }
     })
+
+    // 打印压缩结果
+    if (compressedImageBlob) {
+      console.log(`[压缩] 原图: ${(file.size / 1024).toFixed(0)}KB → 高保真: ${(compressedImageBlob.size / 1024).toFixed(0)}KB`)
+    }
+    if (thumbnailBlob) {
+      console.log(`[压缩] 缩略图: ${(thumbnailBlob.size / 1024).toFixed(0)}KB`)
+    }
+
+    // 使用压缩后的图片
+    const imageToUpload = compressedImageBlob
+      ? new File([compressedImageBlob], file.name, { type: 'image/jpeg' })
+      : file
+
+    reportStore.setCurrentImages([imageToUpload])
   } catch (e) {
-    console.warn('缩略图生成失败:', e)
+    console.warn('图片压缩失败，使用原图:', e)
+    reportStore.setCurrentImages([file])
   }
 
   // 后台分析图片
   imageAnalyzing.value = true
   try {
-    imageAnalysis.value = await reportStore.analyzeImage(file, thumbnailBlob)
+    const imageToAnalyze = compressedImageBlob
+      ? new File([compressedImageBlob], file.name, { type: 'image/jpeg' })
+      : file
+
+    imageAnalysis.value = await reportStore.analyzeImage(imageToAnalyze, thumbnailBlob)
   } catch (e: any) {
     imageAnalysisError.value = e.message || '图片分析失败'
     console.error('图片分析失败:', e)
@@ -263,6 +363,7 @@ const errorMessage = ref('')
 // 录音相关
 const isRecording = ref(false)
 const recordingTime = ref(0)
+const recordingCompleted = ref(false)  // 新增：标记录音是否已完成
 let mediaRecorder: MediaRecorder | null = null
 let audioChunks: Blob[] = []
 let recordingTimer: number | null = null
@@ -277,6 +378,8 @@ const formatRecordingTime = (seconds: number) => {
 const MAX_RECORDING_SECONDS = 300 // 5分钟
 
 const startRecording = async () => {
+  recordingCompleted.value = false  // 新增：重置录音完成状态
+
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     errorMessage.value = '您的浏览器不支持录音功能'
     return
@@ -314,6 +417,7 @@ const startRecording = async () => {
       const audioFile = new File([audioBlob], fileName, { type: mimeType })
       reportStore.setCurrentAudio(audioFile)
       stream.getTracks().forEach(track => track.stop())
+      recordingCompleted.value = true  // 新增：标记录音完成
       errorMessage.value = ''
     }
 
@@ -470,6 +574,7 @@ onUnmounted(() => {
   if (recordingTimer) clearInterval(recordingTimer)
   if (isRecording.value) stopRecording()
   if (selectedImageUrl.value) URL.revokeObjectURL(selectedImageUrl.value)
+  _createdObjectURLs.forEach(url => URL.revokeObjectURL(url))
 })
 
 watch(() => authStore.isLoggedIn, (val) => {
@@ -487,6 +592,17 @@ watch(() => authStore.isLoggedIn, (val) => {
       <div class="bg-blur-mask"></div>
     </div>
 
+    <!-- 首次缩略图处理遮罩 -->
+    <Transition name="fade-overlay">
+      <div v-if="isCachingThumbnails" class="thumb-processing-overlay">
+        <div class="thumb-processing-card">
+          <div class="thumb-spinner"></div>
+          <p class="thumb-processing-text">正在处理图片...</p>
+          <p class="thumb-processing-sub">完成后下次打开无需等待</p>
+        </div>
+      </div>
+    </Transition>
+
     <div class="main-content-scroll-area">
       
       <header class="top-nav-bar">
@@ -500,9 +616,10 @@ watch(() => authStore.isLoggedIn, (val) => {
              <svg v-if="themeStore.isDark" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M2 12h2M20 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
              <svg v-else class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
           </button>
-          <div class="user-menu-wrapper">
+          <!-- 已登录：显示头像菜单 -->
+          <div v-if="authStore.isLoggedIn" class="user-menu-wrapper">
              <button @click="showUserMenu = !showUserMenu" class="circle-btn user-avatar-btn">
-               {{ authStore.user?.username?.charAt(0)?.toUpperCase() || 'U' }}
+               {{ authStore.user?.username?.charAt(0)?.toUpperCase() || '?' }}
              </button>
              <div v-if="showUserMenu" class="user-dropdown-card" @click="showUserMenu = false">
                 <div class="username-label">{{ authStore.user?.username }}</div>
@@ -511,6 +628,10 @@ watch(() => authStore.isLoggedIn, (val) => {
                 <button @click="authStore.logout()" class="dropdown-link logout-text">退出登录</button>
              </div>
           </div>
+          <!-- 未登录：显示登录按钮 -->
+          <button v-else @click="showAuthPanel = true" class="circle-btn login-btn">
+            登录
+          </button>
         </div>
       </header>
 
@@ -595,11 +716,13 @@ watch(() => authStore.isLoggedIn, (val) => {
               placeholder="此刻在想什么？写点碎碎念吧..." class="seamless-textarea"></textarea>
             
             <div v-if="inputMode === 'record'" class="audio-record-ui">
-              <button @click="isRecording ? stopRecording() : startRecording()" 
-                :class="{ 'recording': isRecording }" class="record-trigger-btn">
-                <svg class="w-8 h-8" fill="currentColor" viewBox="0 0 24 24"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"/></svg>
+              <button @click="isRecording ? stopRecording() : startRecording()"
+                :class="{ 'recording': isRecording, 'completed': recordingCompleted }" class="record-trigger-btn">
+                <span class="record-inner-circle"></span>
               </button>
-              <div class="timer-text">{{ isRecording ? formatRecordingTime(recordingTime) : '点击开始' }}</div>
+              <div class="timer-text">
+                {{ isRecording ? formatRecordingTime(recordingTime) : recordingCompleted ? '录音完成 ✓' : '点击开始录音' }}
+              </div>
             </div>
 
             <div v-if="inputMode === 'upload'" class="audio-upload-ui">
@@ -611,8 +734,20 @@ watch(() => authStore.isLoggedIn, (val) => {
           <div class="editor-footer-options">
             <span class="label">文字润色</span>
             <div class="style-btns">
-              <button class="style-pill active">家书风</button>
-              <button class="style-pill disabled" disabled>文艺纪录片风 <small>即将</small></button>
+              <button
+                class="style-pill"
+                :class="{ active: reportStore.selectedStyle === '家书' }"
+                @click="() => { reportStore.selectedStyle = '家书'; console.log('[风格选择] 家书风') }"
+              >
+                家书风
+              </button>
+              <button
+                class="style-pill"
+                :class="{ active: reportStore.selectedStyle === '独白' }"
+                @click="() => { reportStore.selectedStyle = '独白'; console.log('[风格选择] 独白风') }"
+              >
+                独白风
+              </button>
             </div>
           </div>
         </div>
@@ -626,6 +761,22 @@ watch(() => authStore.isLoggedIn, (val) => {
         </footer>
       </main>
 
+    </div>
+
+    <!-- 登录/注册面板 -->
+    <div v-if="showAuthPanel" class="auth-overlay" @click.self="showAuthPanel = false">
+      <div class="auth-panel" :class="themeStore.isDark ? 'is-dark' : 'is-light'">
+        <div class="auth-tabs">
+          <button :class="{ active: !authIsRegister }" @click="authIsRegister = false; authError = ''">登录</button>
+          <button :class="{ active: authIsRegister }" @click="authIsRegister = true; authError = ''">注册</button>
+        </div>
+        <input v-model="authUsername" type="text" placeholder="用户名" class="auth-input" @keyup.enter="handleQuickAuth" />
+        <input v-model="authPassword" type="password" placeholder="密码" class="auth-input" @keyup.enter="handleQuickAuth" />
+        <p v-if="authError" class="auth-error">{{ authError }}</p>
+        <button @click="handleQuickAuth" :disabled="authLoading" class="auth-submit-btn">
+          {{ authLoading ? '处理中...' : (authIsRegister ? '注册' : '登录') }}
+        </button>
+      </div>
     </div>
   </div>
 </template>
@@ -821,7 +972,7 @@ watch(() => authStore.isLoggedIn, (val) => {
   overflow: hidden;
   box-shadow: 0 10px 30px rgba(0,0,0,0.2);
 }
-.full-img { width: 100%; height: 100%; object-cover: cover; }
+.full-img { width: 100%; height: 100%; object-fit: contain; }
 
 .ai-interaction-area {
   margin: 1.5rem 0;
@@ -941,17 +1092,59 @@ watch(() => authStore.isLoggedIn, (val) => {
 
 
 .record-trigger-btn {
-  width: 64px;
-  height: 64px;
+  width: 80px;
+  height: 80px;
   border-radius: 50%;
-  background: rgba(125,125,125,0.2); /* 给予默认背景 */
+  background: transparent;
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: all 0.3s ease;
+  cursor: pointer;
+  border: 3px solid rgba(200, 200, 200, 0.5);
+  position: relative;
 }
+
+.record-inner-circle {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(200, 200, 200, 0.7);
+  transition: all 0.3s ease;
+}
+
+.record-trigger-btn:hover:not(.recording):not(.completed) {
+  border-color: rgba(200, 200, 200, 0.8);
+}
+
+.record-trigger-btn:hover:not(.recording):not(.completed) .record-inner-circle {
+  background: rgba(200, 200, 200, 0.9);
+  transform: scale(1.1);
+}
+
 .record-trigger-btn.recording {
-  background: #ff4d4f; /* 录音中变红 */
-  color: white;
+  border-color: #ff4d4f;
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+.record-trigger-btn.recording .record-inner-circle {
+  background: #ff4d4f;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+}
+
+.record-trigger-btn.completed {
+  border-color: #52c41a;
+}
+
+.record-trigger-btn.completed .record-inner-circle {
+  background: #52c41a;
+}
+
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 77, 79, 0.7); }
+  50% { box-shadow: 0 0 0 10px rgba(255, 77, 79, 0); }
 }
 
 /* 文字润色区域修复 */
@@ -1178,6 +1371,173 @@ watch(() => authStore.isLoggedIn, (val) => {
 }
 
 @keyframes blink { 50% { opacity: 1; } }
+
+/* 登录按钮 */
+.login-btn {
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0 0.75rem;
+  width: auto;
+  min-width: 40px;
+}
+.is-dark .login-btn { color: white; }
+.is-light .login-btn { color: #323232; }
+
+/* 认证面板遮罩 */
+/* 缩略图处理遮罩 */
+.thumb-processing-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+  backdrop-filter: blur(8px);
+}
+
+.thumb-processing-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 2rem 2.5rem;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.thumb-spinner {
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 3px solid rgba(255, 255, 255, 0.2);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.thumb-processing-text {
+  color: #ffffff;
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.thumb-processing-sub {
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 0.8rem;
+  margin: 0;
+}
+
+.fade-overlay-enter-active,
+.fade-overlay-leave-active {
+  transition: opacity 0.4s ease;
+}
+.fade-overlay-enter-from,
+.fade-overlay-leave-to {
+  opacity: 0;
+}
+
+.auth-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  backdrop-filter: blur(4px);
+}
+
+.auth-panel {
+  width: 320px;
+  border-radius: 20px;
+  padding: 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.auth-panel.is-dark {
+  background: rgba(30, 30, 30, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: white;
+}
+.auth-panel.is-light {
+  background: white;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+  color: #1a1a1a;
+}
+
+.auth-tabs {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+.auth-tabs button {
+  flex: 1;
+  padding: 0.6rem;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  opacity: 0.4;
+  transition: all 0.2s;
+}
+.auth-tabs button.active { opacity: 1; background: rgba(125, 125, 125, 0.15); }
+.auth-panel.is-dark .auth-tabs button { color: white; }
+.auth-panel.is-light .auth-tabs button { color: #333; }
+
+.auth-input {
+  width: 100%;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  border: 1px solid;
+  font-size: 0.95rem;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.2s;
+}
+.auth-panel.is-dark .auth-input {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: white;
+}
+.auth-panel.is-dark .auth-input::placeholder { color: rgba(255,255,255,0.3); }
+.auth-panel.is-dark .auth-input:focus { border-color: rgba(255, 255, 255, 0.3); }
+.auth-panel.is-light .auth-input {
+  background: #f7f7f7;
+  border-color: rgba(0, 0, 0, 0.1);
+  color: #1a1a1a;
+}
+.auth-panel.is-light .auth-input:focus { border-color: rgba(0, 0, 0, 0.3); }
+
+.auth-error {
+  font-size: 0.85rem;
+  color: #ff4d4f;
+  margin: 0;
+}
+
+.auth-submit-btn {
+  width: 100%;
+  padding: 0.9rem;
+  border-radius: 12px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  border: none;
+  cursor: pointer;
+  transition: opacity 0.2s;
+  margin-top: 0.25rem;
+}
+.auth-submit-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.auth-panel.is-dark .auth-submit-btn { background: white; color: black; }
+.auth-panel.is-light .auth-submit-btn { background: #111; color: white; }
 .user-menu-wrapper {
   position: relative;
 }

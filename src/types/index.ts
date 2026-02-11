@@ -18,6 +18,7 @@ export interface ImageAnalysis {
   visual_tags: string[]
   ocr_text: string
   image_url: string
+  thumbnail_url?: string  // 缩略图URL（用于列表展示）
 }
 
 // 单个轮次的原始数据
@@ -37,6 +38,7 @@ export interface Round {
   // 服务器端文件URL (接口A返回)
   audio_url?: string
   image_urls?: string[]
+  thumbnail_url?: string  // 缩略图URL（用于列表展示）
 }
 
 // Episode图片

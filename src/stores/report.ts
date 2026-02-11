@@ -32,6 +32,9 @@ export const useReportStore = defineStore('report', () => {
   // 是否正在处理中
   const isProcessing = ref(false)
 
+  // 文风选择（'家书' 或 '独白'）
+  const selectedStyle = ref<'家书' | '独白'>('家书')
+
   // API基础URL（可配置）
   const apiBaseUrl = ref<string>(import.meta.env.VITE_API_BASE_URL || '/api')
 
@@ -136,12 +139,14 @@ export const useReportStore = defineStore('report', () => {
         memory_questions: result.data.memory_questions,
         visual_tags: result.data.visual_tags,
         ocr_text: result.data.ocr_text,
-        image_url: result.data.image_url
+        image_url: result.data.image_url,
+        thumbnail_url: result.data.thumbnail_url  // 保存缩略图URL
       }
       if (currentRound.value) {
         currentRound.value.imageAnalysis = analysis
-        // 同时设置 image_urls 供后续使用
+        // 同时设置 image_urls 和 thumbnail_url 供后续使用
         currentRound.value.image_urls = [result.data.image_url]
+        currentRound.value.thumbnail_url = result.data.thumbnail_url
       }
       return analysis
     } else {
@@ -180,7 +185,7 @@ export const useReportStore = defineStore('report', () => {
       }
 
       // 如果图片已经通过 analyzeImage 上传过，不需要重复上传
-      if (currentRound.value!.image_urls?.length) {
+      if (currentRound.value!.image_urls?.length && currentRound.value!.image_urls[0]) {
         formData.append('image_already_uploaded', 'true')
         formData.append('image_url', currentRound.value!.image_urls[0])
       } else {
@@ -232,9 +237,13 @@ export const useReportStore = defineStore('report', () => {
     isProcessing.value = true
 
     try {
+      // 打印当前选择的文风
+      console.log(`[前端] 生成报告时选择的文风: ${selectedStyle.value}`)
+
       // 构建请求体 - 使用服务器URL而不是blob URL
       const requestBody = {
         session_id: sessionId.value,
+        style: selectedStyle.value,  // 新增: 传递文风选择
         rounds: rounds.value.map((round) => ({
           round_index: round.round_index,
           audio_url: round.audio_url || round.audioPreviewUrl || '',  // ✅ 优先使用服务器URL
@@ -296,12 +305,16 @@ export const useReportStore = defineStore('report', () => {
         headers['Authorization'] = `Bearer ${token}`
       }
 
+      // 获取封面缩略图（从第一个round）
+      const coverThumbnail = rounds.value[0]?.thumbnail_url
+
       const response = await fetch(`${apiBaseUrl.value}/save-share`, {
         method: 'POST',
         headers,
         body: JSON.stringify({
           session_id: sessionId.value,
-          report: reportData.value
+          report: reportData.value,
+          cover_thumbnail: coverThumbnail  // 传递缩略图URL
         })
       })
 
@@ -519,6 +532,7 @@ export const useReportStore = defineStore('report', () => {
     currentRound,
     reportData,
     isProcessing,
+    selectedStyle,  // 新增: 导出文风选择状态
     apiBaseUrl,
 
     // Computed

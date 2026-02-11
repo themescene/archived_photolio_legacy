@@ -53,15 +53,25 @@ defineProps<Props>()
   border-radius: 20px;
   overflow: hidden;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: all 0.25s ease;
+  border: 2px solid transparent;
 }
 
 .collection-card-root:hover {
-  transform: scale(1.01);
+  /* 去掉卡顿的 scale，改用边框和亮度 */
+  opacity: 0.85;
+}
+
+.is-dark .collection-card-root:hover {
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.is-light .collection-card-root:hover {
+  border-color: rgba(0, 0, 0, 0.1);
 }
 
 .collection-card-root:active {
-  transform: scale(0.98);
+  opacity: 0.7;
 }
 
 /* 背景图片容器 */
@@ -75,11 +85,7 @@ defineProps<Props>()
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.7s ease;
-}
-
-.collection-card-root:hover .card-bg-image img {
-  transform: scale(1.05);
+  /* 移除缩放动画以提升性能 */
 }
 
 /* fallback 背景色 */
@@ -142,6 +148,12 @@ defineProps<Props>()
   word-break: break-word;
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
   margin: 0;
+  transition: text-shadow 0.2s ease;
+}
+
+.collection-card-root:hover .card-title {
+  /* 去掉字号放大，改用阴影增强 */
+  text-shadow: 0 3px 6px rgba(0, 0, 0, 0.5);
 }
 
 .card-subtitle {

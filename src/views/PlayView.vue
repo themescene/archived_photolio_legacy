@@ -102,10 +102,9 @@ const downloadLinkFile = () => {
 
 // 返回上传页面
 const goBack = () => {
-  if (confirm('确定要返回吗？当前播放进度将丢失。')) {
-    reportStore.reset()
-    router.push('/')
-  }
+  // 内容已保存，无需提示
+  reportStore.reset()
+  router.push('/')
 }
 
 onMounted(() => {
