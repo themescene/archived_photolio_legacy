@@ -737,14 +737,14 @@ watch(() => authStore.isLoggedIn, (val) => {
               <button
                 class="style-pill"
                 :class="{ active: reportStore.selectedStyle === '家书' }"
-                @click="() => { reportStore.selectedStyle = '家书'; console.log('[风格选择] 家书风') }"
+                @click="() => { reportStore.selectedStyle = '家书'; console.log('[风格选择] 给爸妈') }"
               >
                 家书风
               </button>
               <button
                 class="style-pill"
                 :class="{ active: reportStore.selectedStyle === '独白' }"
-                @click="() => { reportStore.selectedStyle = '独白'; console.log('[风格选择] 独白风') }"
+                @click="() => { reportStore.selectedStyle = '独白'; console.log('[风格选择] 给自己') }"
               >
                 独白风
               </button>

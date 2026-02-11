@@ -213,16 +213,16 @@ onMounted(() => {
 
         <div class="control-buttons">
           <button @click="previousEpisode" class="control-btn nav-btn" :disabled="currentEpisodeIndex === 0">
-            ⏮ 上一章
+            上一章
           </button>
 
           <button @click="togglePlay" class="control-btn play-pause-btn">
-            <span v-if="isPlaying">⏸ 暂停</span>
+            <span v-if="isPlaying">暂停</span>
             <span v-else>▶ 播放</span>
           </button>
 
           <button @click="nextEpisode" class="control-btn nav-btn" :disabled="currentEpisodeIndex === totalEpisodes - 1">
-            下一章 ⏭
+            下一章
           </button>
         </div>
 

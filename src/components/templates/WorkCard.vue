@@ -68,7 +68,7 @@ onUnmounted(() => {
 
 <style scoped>
 /* 社畜风/现代杂志 - 生存报告 */
-@import url('https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Roboto+Condensed:wght@700;900&display=swap');
+/* 字体已移至 index.html 统一加载 */
 
 .card {
   width: 100%;

@@ -64,7 +64,7 @@ onUnmounted(() => {
 
 <style scoped>
 /* 感想/感慨 - 独白时刻 */
-@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400&family=ZCOOL+QingKe+HuangYou&display=swap');
+/* 字体已移至 index.html 统一加载 */
 
 .card {
   width: 100%;

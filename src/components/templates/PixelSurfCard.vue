@@ -95,7 +95,7 @@ const comments = [
 
 <style scoped>
 /* 论坛 / 帖子风格 */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap');
+/* 字体已移至 index.html 统一加载 */
 
 .card {
   width: 100%;

@@ -77,7 +77,7 @@ onUnmounted(() => {
 
 <style scoped>
 /* 运动风/潮流 - 多巴胺 */
-@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@700&family=Bebas+Neue&display=swap');
+/* 字体已移至 index.html 统一加载 */
 
 .card {
   width: 100%;

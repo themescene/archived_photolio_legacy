@@ -67,7 +67,7 @@ onUnmounted(() => {
 
 <style scoped>
 /* 中国风治愈系 - 烟火食记 */
-@import url('https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Zhi+Mang+Xing&display=swap');
+/* 字体已移至 index.html 统一加载 */
 
 .card {
   width: 100%;
