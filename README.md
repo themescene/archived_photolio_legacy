@@ -1,98 +1,228 @@
+# 片语 — 前端
 
+基于 Vue 3 + Vite 构建的年度回忆生成器前端。用户拍一张图、说几句话，AI 把它变成一段有温度的文字，最终生成可分享的年度故事。
 
-🎉 完成的修复总结
-1. 缩略图性能优化 ✅ （核心问题已解决）
-问题：主页卡片加载6.3MB原图，导致极度卡顿
+---
 
-解决方案：
+## 目录结构
 
-✅ 前端生成两个版本：
-高保真版（1920px，90%质量）→ 500-800KB，用于AI分析和播放
-缩略图版（600×200px，20%质量，3:1横条）→ 20-50KB，用于列表展示
-✅ 后端接收并保存两个版本（app.py:632-693）
-✅ 分享列表优先使用缩略图（share_manager.py:182-191）
-性能提升：6300KB → 30KB = 99.5%减少，预计主页加载速度提升100倍+
+```
+annualreport/
+├── src/
+│   ├── main.ts                   # 应用入口，挂载 Vue + Pinia + Router
+│   ├── App.vue                   # 根组件，包含路由出口和全局加载遮罩
+│   │
+│   ├── views/                    # 页面级组件（路由直接映射）
+│   │   ├── UploadView.vue        # ★ 主页面（HOME / UPLOAD / COMPOSE 三状态机）
+│   │   ├── PlayView.vue          # 年度报告播放器页面
+│   │   ├── SharePlayView.vue     # 分享链接对应的只读播放页
+│   │   └── MySharesView.vue      # 我的片语集列表页（已登录时）
+│   │
+│   ├── components/
+│   │   ├── CollectionCard.vue    # ★ 片语集卡片（带背景图、标题、副标题）
+│   │   ├── templates/            # 播放器模板卡片（7种主题）
+│   │   │   ├── FoodCard.vue      # 美食主题
+│   │   │   ├── WorkCard.vue      # 工作主题
+│   │   │   ├── SportsCard.vue    # 运动主题
+│   │   │   ├── EntertainmentCard.vue  # 娱乐主题
+│   │   │   ├── HobbyCard.vue     # 爱好主题
+│   │   │   ├── ReflectionCard.vue    # 反思主题
+│   │   │   └── PixelSurfCard.vue     # 像素冲浪主题
+│   │   └── icons/                # SVG 图标组件（IconMicrophone 等）
+│   │
+│   ├── stores/                   # Pinia 状态管理
+│   │   ├── report.ts             # ★ 核心：多轮次数据、API 调用、缓存
+│   │   ├── auth.ts               # 用户认证（注册/登录/Token）
+│   │   ├── theme.ts              # 亮色/暗色主题切换
+│   │   └── loading.ts            # 全局加载状态
+│   │
+│   ├── composables/
+│   │   └── usePlayer.ts          # 播放器逻辑（音频时间轴、图片切换）
+│   │
+│   ├── router/
+│   │   └── index.ts              # 路由配置（/, /play, /share/:id, /my-shares）
+│   │
+│   ├── types/
+│   │   └── index.ts              # ★ 全局 TypeScript 类型定义
+│   │
+│   └── assets/
+│       ├── bg1.jpg / bg2.jpg / bg3.jpg   # 主页背景图轮播
+│       ├── main.css              # 全局基础样式
+│       └── base.css              # CSS 变量和 Reset
+│
+├── public/                       # 静态资源（直接复制，不经 Vite 处理）
+├── index.html                    # HTML 入口模板
+├── vite.config.ts                # Vite 配置（代理 /api → 后端 5000 端口）
+├── tsconfig.json                 # TypeScript 配置
+└── package.json                  # 依赖和脚本
+```
 
-2. 录音按钮UI改进 ✅
-改进：
+---
 
-✅ 添加内部实心小圆（UploadView.vue:654）
-✅ 录音时小圆变方形红色（更明显的视觉反馈）
-✅ 完成时变绿色
-3. PlayView离开提示修复 ✅
-问题：内容已自动保存，但仍提示"离开后不会保存"
+## 核心页面说明
 
-修复：移除冗余的 confirm 提示（PlayView.vue:104-107）
+### UploadView.vue — 主入口（最重要的文件）
 
-4. 风格选择调试 ✅
-添加：
+内部用一个状态机管理三个视图，无路由跳转，只改 `currentView`：
 
-✅ 前端点击时打印日志（UploadView.vue:679-691）
-✅ 生成报告时打印当前风格（report.ts:240）
-✅ 后端已有日志（app.py:374）
-测试方法：
+| 状态 | 说明 |
+|------|------|
+| `HOME` | 主页，展示打字机标语 + "新建片语"按钮 + 片语集卡片列表 |
+| `UPLOAD` | 图片选择页，点击区域触发文件选择 |
+| `COMPOSE` | 创作页，显示图片预览 + AI 评论 + 引导问题 + 录音/打字输入 |
 
-在编辑界面选择"家书风"→ 控制台应显示 [风格选择] 家书风
-点击"完成"→ 控制台应显示 [前端] 生成报告时选择的文风: 家书
-查看后端日志→ 应显示 [DEBUG] 接收到的文风参数: 家书
-🚀 如何测试
-重启前后端服务
-清除浏览器缓存（Ctrl+Shift+Delete）
-测试缩略图：
-上传一张大图（>5MB）
-查看控制台：应显示 [压缩] 原图: XXXkb → 高保真: ~700KB 和 [压缩] 缩略图: ~30KB
-完成生成后，回到主页，打开开发者工具Network面板
-刷新页面，检查卡片加载的图片大小（应该是30KB左右的 thumb_xxx.jpg）
-测试风格：
-选择"家书风"，查看控制台日志
-完成生成，检查前后端日志是否一致
-需要我帮你测试或进一步优化吗？
+关键逻辑位置：
+- `handleImageSelect`（L193）：选图后压缩为双版本（高保真 + 缩略图）
+- `fetchShares`（L217）：拉取片语集，Phase 1 读 IndexedDB 缓存，Phase 2 后台压缩
+- `_cacheShareThumbnails`（L169）：后台下载 → 压缩 → 存 IndexedDB → 更新卡片
+- `startNewPianyu`（L501）：开始新创作，重置 store
 
-# annualreport
+### PlayView.vue — 播放器
 
-This template should help get you started developing with Vue 3 in Vite.
+读取 `reportStore.reportData`，按时间轴依次播放 Episode，每个 Episode 对应一张模板卡片。
 
-## Recommended IDE Setup
+### SharePlayView.vue — 分享页
 
-[VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
+无需登录可访问 `/share/:id`，从后端拉取分享数据后渲染，逻辑与 PlayView 基本相同。
 
-## Recommended Browser Setup
+---
 
-- Chromium-based browsers (Chrome, Edge, Brave, etc.):
-  - [Vue.js devtools](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd)
-  - [Turn on Custom Object Formatter in Chrome DevTools](http://bit.ly/object-formatters)
-- Firefox:
-  - [Vue.js devtools](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/)
-  - [Turn on Custom Object Formatter in Firefox DevTools](https://fxdx.dev/firefox-devtools-custom-object-formatters/)
+## 状态管理（Stores）
 
-## Type Support for `.vue` Imports in TS
+### report.ts — 核心 Store
 
-TypeScript cannot handle type information for `.vue` imports by default, so we replace the `tsc` CLI with `vue-tsc` for type checking. In editors, we need [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) to make the TypeScript language service aware of `.vue` types.
+管理整个创作流程的数据：
 
-## Customize configuration
+```
+sessionId        # 会话 ID，关联后端上传的文件
+rounds[]         # 多轮次数据（每轮 = 一张图 + 一段录音/文字）
+currentRound     # 当前正在编辑的轮次
+reportData       # 最终生成的年度报告数据
+selectedStyle    # 文风选择：'家书' | '独白'
+```
 
-See [Vite Configuration Reference](https://vite.dev/config/).
+主要 API 调用：
+- `analyzeImage(file, thumbnailBlob)` → `POST /api/analyze-image`
+- `processCurrentRound()` → `POST /api/process-round`
+- `generateReport()` → `POST /api/generate-report`
+- `saveShare()` → `POST /api/save-share`
 
-## Project Setup
+### auth.ts
+
+Token 存 localStorage，`fetchMyShares()` 调用 `GET /api/user/shares`。
+
+---
+
+## 图片缩略图缓存机制
+
+### 流程图
+
+```
+用户选图
+  │
+  ├─ 前端生成双版本（Canvas）
+  │   ├─ 高保真版（最宽 1920px，质量 90%）→ 上传后端，用于 AI 分析
+  │   └─ 缩略图（600×200px，3:1横条，质量 20%）→ 上传后端，用于卡片背景
+  │
+  └─ 后端保存 analyze_xxx.jpg + thumb_xxx.jpg
+       └─ 超过 800KB 的自动用 Pillow 压缩（质量 80→40 逐步降低）
+
+加载片语集卡片
+  │
+  ├─ Phase 1（同步，毫秒级）
+  │   └─ 读 IndexedDB → 命中？→ 直接用 blob: URL，零网络请求
+  │
+  └─ Phase 2（后台异步，仅首次）
+      └─ 拉取封面图 → > 200KB 则压缩成 600×200 缩略图
+          └─ 存入 IndexedDB（7天有效）→ 更新卡片显示
+              （显示"正在处理图片..."全屏遮罩，完成后淡出）
+```
+
+### IndexedDB 缓存
+
+- 数据库名：`pianyu_thumbs_v1`，存储名：`thumbs`
+- 键：`share_id`，值：`{ data: ArrayBuffer, expiry: timestamp }`
+- 有效期：7 天，过期自动失效（下次后台重新缓存）
+- 组件销毁时（`onUnmounted`）统一释放所有 `createObjectURL` 创建的内存 URL
+
+---
+
+## 模板卡片（7种主题）
+
+播放器中每个 Episode 会渲染对应主题的卡片，由后端 AI 决定分配哪个主题：
+
+| 模板 ID | 文件 | 风格 |
+|---------|------|------|
+| `food` | FoodCard.vue | 暖橙色，美食纹理 |
+| `work` | WorkCard.vue | 深蓝商务风 |
+| `sports` | SportsCard.vue | 活力绿动感 |
+| `entertainment` | EntertainmentCard.vue | 霓虹娱乐风 |
+| `hobby` | HobbyCard.vue | 柔和兴趣风 |
+| `reflection` | ReflectionCard.vue | 灰白克制风 |
+| `pixel_surf` | PixelSurfCard.vue | 像素艺术风 |
+
+---
+
+## 类型定义（types/index.ts）
+
+核心类型：
+
+| 类型 | 说明 |
+|------|------|
+| `Round` | 单轮次：图片文件、音频文件、预览 URL、ASR 结果、服务器 URL |
+| `Episode` | 播放单元：模板 ID、图片列表、文案（h1/h2/body）、音频时间轴 |
+| `AnnualReportData` | 完整报告：标题、总时长、Episode 数组 |
+| `ShareListItem` | 分享列表项：share_id、标题、创建时间、封面图 URL |
+| `ImageAnalysis` | AI 分析结果：描述、评论、引导问题、视觉标签、OCR 文字 |
+
+---
+
+## 环境配置
+
+### 开发环境
 
 ```sh
 npm install
-```
-
-### Compile and Hot-Reload for Development
-
-```sh
 npm run dev
 ```
 
-### Type-Check, Compile and Minify for Production
+默认在 `http://localhost:5173` 启动，`/api` 请求代理到 `http://localhost:5000`（后端）。
+
+代理配置见 [vite.config.ts](vite.config.ts)。
+
+### 生产构建
 
 ```sh
-npm run build
+npm run build    # 输出到 dist/
+npm run preview  # 本地预览构建结果
 ```
 
-### Lint with [ESLint](https://eslint.org/)
+### 代码检查
 
 ```sh
 npm run lint
 ```
+
+---
+
+## 推荐开发环境
+
+- **编辑器**：VS Code + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) 扩展（禁用 Vetur）
+- **浏览器**：Chrome/Edge，安装 [Vue.js devtools](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd)，在 DevTools 中开启 Custom Object Formatter
+
+---
+
+## 与后端的接口约定
+
+后端地址通过 `.env` 中的 `VITE_API_BASE_URL` 配置（默认 `/api`，由 Vite 代理转发）。
+
+| 接口 | 方法 | 调用方 | 说明 |
+|------|------|--------|------|
+| `/api/analyze-image` | POST | report.ts | 上传图片+缩略图，返回 AI 分析和文件 URL |
+| `/api/process-round` | POST | report.ts | 上传音频，触发 ASR + 图片标签分析 |
+| `/api/generate-report` | POST | report.ts | 根据所有轮次数据生成完整年度报告 |
+| `/api/save-share` | POST | report.ts | 保存报告，返回分享链接 |
+| `/api/share/:id` | GET | SharePlayView | 读取已保存的分享数据 |
+| `/api/user/shares` | GET | auth.ts | 获取当前用户所有分享（需 Bearer Token） |
+| `/api/auth/register` | POST | UploadView | 注册 |
+| `/api/auth/login` | POST | UploadView | 登录，返回 Token |
