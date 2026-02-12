@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { useLightbox } from '@/composables/useLightbox'
 
 interface Props {
   h1: string
@@ -7,276 +8,260 @@ interface Props {
   body?: string
   images?: string[]
   currentImageIndex?: number
-  // 向后兼容
   h3?: string
   imageUrl?: string
 }
 
 const props = defineProps<Props>()
 
-// 计算当前显示的图片
-const currentImage = computed(() => {
-  if (props.images && props.images.length > 0) {
-    const index = props.currentImageIndex ?? 0
-    return props.images[index] || props.images[0]
+const currentImage = computed<string>(() => {
+  if (props.images?.length) {
+    const idx = props.currentImageIndex ?? 0
+    return props.images[idx] ?? props.images[0] ?? ''
   }
-  return props.imageUrl || ''
+  return props.imageUrl ?? ''
 })
 
-// 计算副标题（向后兼容）
 const subtitle = computed(() => props.h2 || props.h3 || '')
 
-// 检测横竖屏
-const isLandscape = ref(window.innerWidth / window.innerHeight >= 1)
+const isLandscape = ref(window.innerWidth > window.innerHeight)
+const handleResize = () => { isLandscape.value = window.innerWidth > window.innerHeight }
+onMounted(() => window.addEventListener('resize', handleResize))
+onUnmounted(() => window.removeEventListener('resize', handleResize))
 
-const handleResize = () => {
-  isLandscape.value = window.innerWidth / window.innerHeight >= 1
-}
-
-onMounted(() => {
-  window.addEventListener('resize', handleResize)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('resize', handleResize)
-})
+const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: closeLb, onWheel: lbWheel, onTouchStart: lbTouchStart, onTouchMove: lbTouchMove, onTouchEnd: lbTouchEnd, onDblClick: lbDblClick } = useLightbox()
 </script>
 
 <template>
-  <div class="card food-card" :class="{ landscape: isLandscape, portrait: !isLandscape }">
-    <!-- 图片区域 - 非对称布局，横屏占据左侧 60%，竖屏占据上方 60% -->
-    <div class="image-section">
-      <div class="background-image" :style="{ backgroundImage: `url(${currentImage})` }"></div>
-      <div class="image-overlay"></div>
+  <div class="card food-card" :class="isLandscape ? 'landscape' : 'portrait'">
+    <!-- 图片区域 -->
+    <div class="image-section" @click="openLb(currentImage)">
+      <img :src="currentImage" class="card-img" alt="" loading="lazy" />
+      <div class="zoom-hint">🔍</div>
     </div>
 
-    <!-- 文字区域 - 横屏占据右侧 40%，竖屏占据下方 40% -->
+    <!-- 文字区域 -->
     <div class="text-section">
       <div class="paper-texture"></div>
       <div class="content">
         <div class="icon">🍜</div>
         <h1 class="main-title">{{ h1 }}</h1>
         <div class="divider-line"></div>
-        <p class="subtitle-text">{{ subtitle }}</p>
+        <p v-if="subtitle" class="subtitle-text">{{ subtitle }}</p>
         <p v-if="body" class="body-text">{{ body }}</p>
-        <div class="seal">食</div>
       </div>
+      <div class="seal">食</div>
+      <slot name="controls" />
     </div>
   </div>
+
+  <!-- 灯箱 -->
+  <Teleport to="body">
+    <div v-if="lbOpen" class="lightbox"
+      @click.self="closeLb()"
+      @wheel.prevent="lbWheel"
+      @touchstart.prevent="lbTouchStart"
+      @touchmove.prevent="lbTouchMove"
+      @touchend="lbTouchEnd">
+      <img :src="lbSrc" class="lb-img" :style="lbStyle" @dblclick="lbDblClick" />
+      <button class="lb-close" @click="closeLb()">✕</button>
+    </div>
+  </Teleport>
 </template>
 
 <style scoped>
-/* 中国风治愈系 - 烟火食记 */
-/* 字体已移至 index.html 统一加载 */
-
+/* ====== 公共布局 ====== */
 .card {
   width: 100%;
-  height: 100%;
-  position: relative;
-  overflow: hidden;
   background: #f5f1e8;
-}
-
-/* 横屏布局：左右分屏 */
-.landscape {
-  display: flex;
-  flex-direction: row;
-}
-
-.landscape .image-section {
   position: relative;
-  width: 60%;
-  height: 100%;
-  overflow: hidden;
 }
 
-.landscape .text-section {
-  position: relative;
-  width: 40%;
-  height: 100%;
-}
-
-/* 竖屏布局：上下分屏 */
+/* 竖屏：上下堆叠 */
 .portrait {
   display: flex;
   flex-direction: column;
 }
-
 .portrait .image-section {
-  position: relative;
   width: 100%;
-  height: 60%;
-  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  flex-shrink: 0;
 }
-
 .portrait .text-section {
-  position: relative;
   width: 100%;
-  height: 40%;
 }
 
-/* 图片区域 */
+/* 横屏：左右分屏 */
+.landscape {
+  display: flex;
+  flex-direction: row;
+  height: 100%;
+}
+.landscape .image-section {
+  flex: 0 0 58%;
+  height: 100%;
+}
+.landscape .text-section {
+  flex: 1;
+  height: 100%;
+  overflow-y: auto;
+}
+
+/* ====== 图片区域 ====== */
 .image-section {
   position: relative;
   overflow: hidden;
+  cursor: pointer;
 }
-
-.background-image {
+.card-img {
   width: 100%;
   height: 100%;
-  background-size: cover;
-  background-position: center;
-  animation: slowZoom 20s infinite alternate;
+  object-fit: cover;
+  display: block;
 }
-
-.image-overlay {
+.zoom-hint {
   position: absolute;
-  inset: 0;
-  background: linear-gradient(to right, transparent 0%, rgba(245, 241, 232, 0.3) 100%);
-}
-
-/* 文字区域 */
-.text-section {
+  bottom: 0.5rem;
+  right: 0.5rem;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
   display: flex;
   align-items: center;
   justify-content: center;
+  font-size: 0.75rem;
+  opacity: 0.7;
+  transition: opacity 0.2s;
+}
+.image-section:hover .zoom-hint { opacity: 1; }
+
+/* ====== 文字区域 ====== */
+.text-section {
+  position: relative;
   background: linear-gradient(135deg, #fff8f0 0%, #f5f1e8 100%);
+  display: flex;
+  flex-direction: column;
 }
 
 .paper-texture {
   position: absolute;
   inset: 0;
-  background-image:
-    repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(139, 69, 19, 0.03) 2px, rgba(139, 69, 19, 0.03) 4px);
+  background-image: repeating-linear-gradient(
+    0deg, transparent, transparent 2px,
+    rgba(139, 69, 19, 0.03) 2px, rgba(139, 69, 19, 0.03) 4px
+  );
   opacity: 0.5;
+  pointer-events: none;
 }
 
 .content {
   position: relative;
   z-index: 2;
   text-align: center;
-  padding: 3rem 2rem;
-  max-width: 100%;
+  padding: 1.5rem 1.2rem 1rem;
+  flex: 1;
 }
 
 .icon {
-  font-size: 3.5rem;
-  margin-bottom: 1.5rem;
+  font-size: 2.5rem;
+  margin-bottom: 0.8rem;
   animation: gentleBounce 3s infinite;
-  filter: drop-shadow(0 4px 8px rgba(139, 69, 19, 0.2));
 }
 
 .main-title {
   font-family: 'Ma Shan Zheng', 'Zhi Mang Xing', cursive, serif;
-  font-size: 2.8rem;
+  font-size: 2rem;
   font-weight: 400;
   color: #8b4513;
-  margin-bottom: 1.5rem;
+  margin-bottom: 1rem;
   line-height: 1.4;
-  letter-spacing: 0.15em;
-  writing-mode: horizontal-tb;
-  text-shadow: 2px 2px 4px rgba(139, 69, 19, 0.1);
+  letter-spacing: 0.1em;
 }
 
 .divider-line {
-  width: 60px;
+  width: 50px;
   height: 2px;
   background: linear-gradient(to right, transparent, #d4a574, transparent);
-  margin: 1.5rem auto;
+  margin: 0.8rem auto;
 }
 
 .subtitle-text {
   font-family: 'Ma Shan Zheng', serif;
-  font-size: 1.1rem;
+  font-size: 1rem;
   color: #a0826d;
   line-height: 1.8;
-  font-weight: 400;
-  letter-spacing: 0.08em;
-  padding: 0 1rem;
+  letter-spacing: 0.06em;
+  padding: 0 0.5rem;
 }
 
 .body-text {
   font-family: 'Ma Shan Zheng', serif;
-  font-size: 1rem;
+  font-size: 0.92rem;
   color: #b8997f;
   line-height: 1.8;
-  font-weight: 400;
-  letter-spacing: 0.06em;
-  padding: 0 1rem;
-  margin-top: 1rem;
+  letter-spacing: 0.04em;
+  padding: 0 0.5rem;
+  margin-top: 0.8rem;
 }
 
 .seal {
-  position: fixed;
-  bottom: 2rem;
-  right: 2rem;
-  width: 50px;
-  height: 50px;
+  position: relative;
+  z-index: 2;
+  align-self: flex-end;
+  margin: 0.5rem 1rem 1rem;
+  width: 40px;
+  height: 40px;
   background: #c13939;
   color: #fff8f0;
   font-family: 'Ma Shan Zheng', serif;
-  font-size: 1.8rem;
+  font-size: 1.4rem;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 4px;
   box-shadow: 0 4px 12px rgba(193, 57, 57, 0.3);
-  animation: fadeIn 1s ease-out 1s backwards;
-  z-index: 10;
-}
-
-@keyframes slowZoom {
-  0% {
-    transform: scale(1);
-  }
-  100% {
-    transform: scale(1.05);
-  }
 }
 
 @keyframes gentleBounce {
-  0%, 100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-8px);
-  }
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
 }
 
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: scale(0.8);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
+/* ====== 灯箱 ====== */
+.lightbox {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.92);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
 }
-
-@media (max-width: 768px) {
-  .main-title {
-    font-size: 2rem;
-  }
-
-  .subtitle-text {
-    font-size: 1rem;
-  }
-
-  .body-text {
-    font-size: 0.9rem;
-  }
-
-  .seal {
-    width: 40px;
-    height: 40px;
-    font-size: 1.5rem;
-    bottom: 1rem;
-    right: 1rem;
-  }
-
-  .content {
-    padding: 2rem 1.5rem;
-  }
+.lb-img {
+  object-fit: contain;
+  max-width: 95vw;
+  max-height: 95vh;
+  display: block;
 }
+.lb-close {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  width: 36px;
+  height: 36px;
+  background: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  color: #fff;
+  border-radius: 50%;
+  font-size: 1rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+}
+.lb-close:hover { background: rgba(255, 255, 255, 0.25); }
 </style>

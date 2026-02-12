@@ -1,235 +1,95 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { useLightbox } from '@/composables/useLightbox'
 
 interface Props {
-  h1: string
-  h2?: string
-  body?: string
-  images?: string[]
-  currentImageIndex?: number
-  // 向后兼容
-  h3?: string
-  imageUrl?: string
+  h1: string; h2?: string; body?: string; images?: string[]
+  currentImageIndex?: number; h3?: string; imageUrl?: string
 }
-
 const props = defineProps<Props>()
-
-// 计算当前显示的图片
-const currentImage = computed(() => {
-  if (props.images && props.images.length > 0) {
-    const index = props.currentImageIndex ?? 0
-    return props.images[index] || props.images[0]
-  }
-  return props.imageUrl || ''
+const currentImage = computed<string>(() => {
+  if (props.images?.length) return props.images[props.currentImageIndex ?? 0] ?? props.images[0] ?? ''
+  return props.imageUrl ?? ''
 })
-
-// 计算副标题（向后兼容）
 const subtitle = computed(() => props.h2 || props.h3 || '')
-
-// 检测横竖屏
-const isLandscape = ref(window.innerWidth / window.innerHeight >= 1)
-
-const handleResize = () => {
-  isLandscape.value = window.innerWidth / window.innerHeight >= 1
-}
-
-onMounted(() => {
-  window.addEventListener('resize', handleResize)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('resize', handleResize)
-})
+const isLandscape = ref(window.innerWidth > window.innerHeight)
+const handleResize = () => { isLandscape.value = window.innerWidth > window.innerHeight }
+onMounted(() => window.addEventListener('resize', handleResize))
+onUnmounted(() => window.removeEventListener('resize', handleResize))
+const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: closeLb, onWheel: lbWheel, onTouchStart: lbTouchStart, onTouchMove: lbTouchMove, onTouchEnd: lbTouchEnd, onDblClick: lbDblClick } = useLightbox()
 </script>
 
 <template>
-  <div class="card reflection-card" :class="{ landscape: isLandscape, portrait: !isLandscape }">
-    <!-- 背景图片填充整张卡片 -->
-    <div class="mini-image" :style="{ backgroundImage: `url(${currentImage})` }"></div>
-
-    <!-- 呼吸感的背景渐变 -->
-    <div class="breathing-gradient"></div>
-
-    <!-- 留白较多的文字区域 -->
-    <div class="content">
-      <div class="quote-mark">"</div>
-      <h1 class="main-title">{{ h1 }}</h1>
-      <div class="breath-space"></div>
-      <p class="subtitle-text">{{ subtitle }}</p>
-      <p v-if="body" class="body-text">{{ body }}</p>
-      <div class="signature">—</div>
+  <div class="card reflection-card" :class="isLandscape ? 'landscape' : 'portrait'">
+    <div class="image-section" @click="openLb(currentImage)">
+      <img :src="currentImage" class="card-img" alt="" loading="lazy" />
+      <div class="zoom-hint">🔍</div>
+    </div>
+    <div class="text-section">
+      <div class="content">
+        <div class="quote-mark">"</div>
+        <h1 class="main-title">{{ h1 }}</h1>
+        <div class="breath-space"></div>
+        <p v-if="subtitle" class="subtitle-text">{{ subtitle }}</p>
+        <p v-if="body" class="body-text">{{ body }}</p>
+        <div class="signature">—</div>
+      </div>
+      <slot name="controls" />
     </div>
   </div>
+
+  <Teleport to="body">
+    <div v-if="lbOpen" class="lightbox" @click.self="closeLb()" @wheel.prevent="lbWheel"
+      @touchstart.prevent="lbTouchStart" @touchmove.prevent="lbTouchMove" @touchend="lbTouchEnd">
+      <img :src="lbSrc" class="lb-img" :style="lbStyle" @dblclick="lbDblClick" />
+      <button class="lb-close" @click="closeLb()">✕</button>
+    </div>
+  </Teleport>
 </template>
 
 <style scoped>
-/* 感想/感慨 - 独白时刻 */
-/* 字体已移至 index.html 统一加载 */
+.card { width: 100%; background: #f8f9fa; }
+.portrait { display: flex; flex-direction: column; }
+.portrait .image-section { width: 100%; aspect-ratio: 4 / 3; flex-shrink: 0; }
+.portrait .text-section { width: 100%; }
+.landscape { display: flex; flex-direction: row; height: 100%; }
+.landscape .image-section { flex: 0 0 58%; height: 100%; }
+.landscape .text-section { flex: 1; height: 100%; overflow-y: auto; }
 
-.card {
-  width: 100%;
-  height: 100%;
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
+.image-section { position: relative; overflow: hidden; cursor: pointer; }
+.card-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.zoom-hint {
+  position: absolute; bottom: 0.5rem; right: 0.5rem;
+  background: rgba(100,100,100,0.35); color: #444; border-radius: 50%;
+  width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
+  font-size: 0.75rem; opacity: 0.6; transition: opacity 0.2s;
+}
+.image-section:hover .zoom-hint { opacity: 1; }
+
+.text-section {
   background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+  display: flex;
+  flex-direction: column;
 }
 
-/* 背景图片：填充整张卡片，适应缩放（cover） */
-.mini-image {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  border-radius: 0;
-  opacity: 1;
-  filter: none;
-  box-shadow: none;
-  z-index: 0;
-}
+.content { text-align: center; padding: 2rem 1.5rem 1rem; flex: 1; }
 
-/* 渐变叠层：从上到下为 95% / 80% / 40% 不透明度（半透明叠层在图片上） */
-.breathing-gradient {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background: linear-gradient(
-    to bottom,
-    rgba(255, 255, 255, 0.95) 0%,
-    rgba(255, 255, 255, 0.892) 60%,
-    rgba(255, 255, 255, 0.4) 100%
-  );
-}
-
-/* 内容区域 - 大量留白 */
-.content {
-  position: relative;
-  z-index: 2;
-  text-align: center;
-  padding: 4rem 3rem;
-  max-width: 70%;
-}
-
-.quote-mark {
-  font-family: Georgia, serif;
-  font-size: 6rem;
-  color: rgba(139, 92, 246, 0.15);
-  line-height: 0.5;
-  margin-bottom: 2rem;
-  animation: fadeIn 2s ease-out;
-}
-
+.quote-mark { font-family: Georgia, serif; font-size: 4rem; color: rgba(139,92,246,0.15); line-height: 0.5; margin-bottom: 1.5rem; animation: fadeIn 2s ease-out; }
 .main-title {
   font-family: 'Noto Serif SC', 'ZCOOL QingKe HuangYou', serif;
-  font-size: 2.2rem;
-  font-weight: 300;
-  color: #374151;
-  line-height: 1.8;
-  letter-spacing: 0.1em;
-  margin-bottom: 0;
-  animation: slowFadeIn 3s ease-out;
+  font-size: 1.8rem; font-weight: 300; color: #374151;
+  line-height: 1.8; letter-spacing: 0.1em; animation: slowFadeIn 3s ease-out;
 }
+.breath-space { height: 1.5rem; }
+.subtitle-text { font-family: 'Noto Serif SC', serif; font-size: 0.95rem; color: #6b7280; line-height: 2; font-weight: 300; letter-spacing: 0.08em; animation: slowFadeIn 3s ease-out 0.5s backwards; }
+.body-text { font-family: 'Noto Serif SC', serif; font-size: 0.88rem; color: #0d1015; line-height: 2; font-weight: 300; letter-spacing: 0.06em; margin-top: 1rem; animation: slowFadeIn 3s ease-out 1s backwards; }
+.signature { font-family: 'Noto Serif SC', serif; font-size: 1.5rem; color: #9ca3af; margin-top: 1.5rem; animation: fadeIn 2s ease-out 1s backwards; }
 
-.breath-space {
-  height: 3rem;
-}
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes slowFadeIn { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
 
-.subtitle-text {
-  font-family: 'Noto Serif SC', serif;
-  font-size: 1.1rem;
-  color: #6b7280;
-  line-height: 2;
-  font-weight: 300;
-  letter-spacing: 0.08em;
-  max-width: 90%;
-  margin: 0 auto;
-  animation: slowFadeIn 3s ease-out 0.5s backwards;
-}
-
-.body-text {
-  font-family: 'Noto Serif SC', serif;
-  font-size: 1rem;
-  color: #9ca3af;
-  line-height: 2;
-  font-weight: 300;
-  letter-spacing: 0.06em;
-  max-width: 90%;
-  margin: 1.5rem auto 0;
-  animation: slowFadeIn 3s ease-out 1s backwards;
-}
-
-.signature {
-  font-family: 'Noto Serif SC', serif;
-  font-size: 2rem;
-  color: #9ca3af;
-  margin-top: 3rem;
-  animation: fadeIn 2s ease-out 1s backwards;
-}
-
-@keyframes gentleFloat {
-  0%, 100% {
-    transform: translateY(0) scale(1);
-  }
-  50% {
-    transform: translateY(-15px) scale(1.05);
-  }
-}
-
-@keyframes breathe {
-  0% {
-    opacity: 0.5;
-  }
-  100% {
-    opacity: 1;
-  }
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes slowFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@media (max-width: 768px) {
-  .content {
-    max-width: 90%;
-    padding: 3rem 2rem;
-  }
-
-  .main-title {
-    font-size: 1.8rem;
-  }
-
-  .subtitle-text {
-    font-size: 1rem;
-  }
-
-  .body-text {
-    font-size: 0.9rem;
-  }
-
-  .quote-mark {
-    font-size: 4rem;
-  }
-}
+.lightbox { position: fixed; inset: 0; background: rgba(0,0,0,0.92); z-index: 9999; display: flex; align-items: center; justify-content: center; touch-action: none; }
+.lb-img { object-fit: contain; max-width: 95vw; max-height: 95vh; display: block; }
+.lb-close { position: fixed; top: 1rem; right: 1rem; width: 36px; height: 36px; background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); color: #fff; border-radius: 50%; font-size: 1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 10000; }
+.lb-close:hover { background: rgba(255,255,255,0.25); }
 </style>

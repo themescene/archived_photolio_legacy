@@ -100,26 +100,32 @@ export function usePlayer(reportData: Ref<AnnualReportData | null>) {
 
     if (audioRef.value) {
       audioRef.value.pause()
+      audioRef.value = null
     }
 
-    const audio = new Audio(currentEpisode.value.audio_url)
-    audioRef.value = audio
-
+    const audioUrl = currentEpisode.value.audio_url
     startImageRotation()
 
-    audio.play()
-    isPlaying.value = true
+    if (audioUrl) {
+      const audio = new Audio(audioUrl)
+      audioRef.value = audio
 
-    audio.onended = () => {
-      stopImageRotation()
-      isPlaying.value = false
+      audio.play().catch(() => {})
+      isPlaying.value = true
 
-      if (currentEpisodeIndex.value < totalEpisodes.value - 1) {
-        setTimeout(() => {
-          currentEpisodeIndex.value++
-          playCurrentEpisode()
-        }, 500)
+      audio.onended = () => {
+        stopImageRotation()
+        isPlaying.value = false
+
+        if (currentEpisodeIndex.value < totalEpisodes.value - 1) {
+          setTimeout(() => {
+            currentEpisodeIndex.value++
+            playCurrentEpisode()
+          }, 500)
+        }
       }
+    } else {
+      isPlaying.value = false
     }
   }
 

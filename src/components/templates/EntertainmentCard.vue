@@ -1,249 +1,116 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { useLightbox } from '@/composables/useLightbox'
 
 interface Props {
-  h1: string
-  h2?: string
-  body?: string
-  images?: string[]
-  currentImageIndex?: number
-  // 向后兼容
-  h3?: string
-  imageUrl?: string
+  h1: string; h2?: string; body?: string; images?: string[]
+  currentImageIndex?: number; h3?: string; imageUrl?: string
 }
-
 const props = defineProps<Props>()
-
-// 计算当前显示的图片
-const currentImage = computed(() => {
-  if (props.images && props.images.length > 0) {
-    const index = props.currentImageIndex ?? 0
-    return props.images[index] || props.images[0]
-  }
-  return props.imageUrl || ''
+const currentImage = computed<string>(() => {
+  if (props.images?.length) return props.images[props.currentImageIndex ?? 0] ?? props.images[0] ?? ''
+  return props.imageUrl ?? ''
 })
-
-// 计算副标题（向后兼容）
 const subtitle = computed(() => props.h2 || props.h3 || '')
-
-// 检测横竖屏
-const isLandscape = ref(window.innerWidth / window.innerHeight >= 1)
-
-const handleResize = () => {
-  isLandscape.value = window.innerWidth / window.innerHeight >= 1
-}
-
-onMounted(() => {
-  window.addEventListener('resize', handleResize)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('resize', handleResize)
-})
+const isLandscape = ref(window.innerWidth > window.innerHeight)
+const handleResize = () => { isLandscape.value = window.innerWidth > window.innerHeight }
+onMounted(() => window.addEventListener('resize', handleResize))
+onUnmounted(() => window.removeEventListener('resize', handleResize))
+const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: closeLb, onWheel: lbWheel, onTouchStart: lbTouchStart, onTouchMove: lbTouchMove, onTouchEnd: lbTouchEnd, onDblClick: lbDblClick } = useLightbox()
 </script>
 
 <template>
-  <div class="card entertainment-card" :class="{ landscape: isLandscape, portrait: !isLandscape }">
-    <div class="background-image" :style="{ backgroundImage: `url(${currentImage})` }"></div>
-    <div class="overlay"></div>
-    <div class="floating-shapes">
-      <div class="shape shape-1"></div>
-      <div class="shape shape-2"></div>
-      <div class="shape shape-3"></div>
+  <div class="card entertainment-card" :class="isLandscape ? 'landscape' : 'portrait'">
+    <div class="image-section" @click="openLb(currentImage)">
+      <img :src="currentImage" class="card-img" alt="" loading="lazy" />
+      <div class="zoom-hint">🔍</div>
     </div>
-    <div class="content">
-      <div class="icon">🎉</div>
-      <h1 class="main-title">{{ h1 }}</h1>
-      <p class="subtitle-text">{{ subtitle }}</p>
-      <p v-if="body" class="body-text">{{ body }}</p>
+    <div class="text-section">
+      <div class="color-overlay"></div>
+      <div class="ribbons">
+        <div class="ribbon r1"></div>
+        <div class="ribbon r2"></div>
+      </div>
+      <div class="content">
+        <div class="icon">🎉</div>
+        <h1 class="main-title">{{ h1 }}</h1>
+        <p v-if="subtitle" class="subtitle-text">{{ subtitle }}</p>
+        <p v-if="body" class="body-text">{{ body }}</p>
+      </div>
+      <slot name="controls" />
     </div>
   </div>
+
+  <Teleport to="body">
+    <div v-if="lbOpen" class="lightbox" @click.self="closeLb()" @wheel.prevent="lbWheel"
+      @touchstart.prevent="lbTouchStart" @touchmove.prevent="lbTouchMove" @touchend="lbTouchEnd">
+      <img :src="lbSrc" class="lb-img" :style="lbStyle" @dblclick="lbDblClick" />
+      <button class="lb-close" @click="closeLb()">✕</button>
+    </div>
+  </Teleport>
 </template>
 
 <style scoped>
-.card {
-  width: 100%;
-  height: 100%;
+.card { width: 100%; }
+.portrait { display: flex; flex-direction: column; }
+.portrait .image-section { width: 100%; aspect-ratio: 4 / 3; flex-shrink: 0; }
+.portrait .text-section { width: 100%; }
+.landscape { display: flex; flex-direction: row; height: 100%; }
+.landscape .image-section { flex: 0 0 58%; height: 100%; }
+.landscape .text-section { flex: 1; height: 100%; overflow-y: auto; }
+
+.image-section { position: relative; overflow: hidden; cursor: pointer; }
+.card-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.zoom-hint {
+  position: absolute; bottom: 0.5rem; right: 0.5rem;
+  background: rgba(236,72,153,0.4); color: #fff; border-radius: 50%;
+  width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
+  font-size: 0.75rem; opacity: 0.7; transition: opacity 0.2s;
+}
+.image-section:hover .zoom-hint { opacity: 1; }
+
+.text-section {
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  background: #1a0030;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
-.background-image {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background-size: cover;
-  background-position: center;
-  filter: blur(2px) brightness(0.5) saturate(1.4);
-  transform: scale(1.05);
-}
-
-.overlay {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(135deg,
-    rgba(236, 72, 153, 0.4) 0%,    /* 粉色 */
-    rgba(251, 191, 36, 0.35) 50%,   /* 黄色 */
-    rgba(168, 85, 247, 0.4) 100%);  /* 紫色 */
+.color-overlay {
+  position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(135deg, rgba(236,72,153,0.35) 0%, rgba(251,191,36,0.3) 50%, rgba(168,85,247,0.35) 100%);
   animation: colorShift 8s ease-in-out infinite alternate;
 }
+@keyframes colorShift { 0% { opacity: 0.8; } 100% { opacity: 1; } }
 
-@keyframes colorShift {
-  0% { opacity: 0.8; }
-  50% { opacity: 1; }
-  100% { opacity: 0.8; }
-}
-
-.floating-shapes {
+.ribbons { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.ribbon {
   position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
+  background: linear-gradient(45deg, rgba(255,215,0,0.5), rgba(236,72,153,0.5), rgba(168,85,247,0.5));
+  backdrop-filter: blur(4px); border-radius: 20px;
+}
+.r1 { width: 120px; height: 28px; top: 12%; left: -20px; transform: rotate(-20deg); animation: rf 7s infinite ease-in-out; }
+.r2 { width: 100px; height: 24px; bottom: 15%; right: -10px; transform: rotate(25deg); animation: rf 9s infinite ease-in-out 2s; }
+@keyframes rf {
+  0%,100% { transform: translateY(0) rotate(-20deg); }
+  50% { transform: translateY(-20px) rotate(-15deg); }
 }
 
-/* 彩带效果 */
-.shape {
-  position: absolute;
-  background: linear-gradient(45deg,
-    rgba(255, 215, 0, 0.6),    /* 金色 */
-    rgba(236, 72, 153, 0.6),   /* 粉色 */
-    rgba(168, 85, 247, 0.6));  /* 紫色 */
-  backdrop-filter: blur(8px);
-  box-shadow: 0 8px 32px rgba(255, 215, 0, 0.3);
-}
+.content { position: relative; z-index: 2; text-align: center; padding: 1.5rem 1.2rem 1rem; flex: 1; }
 
-.shape-1 {
-  width: 180px;
-  height: 40px;
-  top: 15%;
-  left: -20%;
-  border-radius: 20px;
-  transform: rotate(-25deg);
-  animation: ribbonFloat 7s infinite ease-in-out;
-}
-
-.shape-2 {
-  width: 200px;
-  height: 50px;
-  bottom: 20%;
-  right: -30%;
-  border-radius: 25px;
-  transform: rotate(35deg);
-  animation: ribbonFloat 9s infinite ease-in-out 1.5s;
-}
-
-.shape-3 {
-  width: 120px;
-  height: 30px;
-  top: 50%;
-  right: 5%;
-  border-radius: 15px;
-  transform: rotate(-15deg);
-  animation: ribbonFloat 6s infinite ease-in-out 3s;
-}
-
-@keyframes ribbonFloat {
-  0%, 100% {
-    transform: translateY(0) translateX(0) rotate(-25deg);
-  }
-  25% {
-    transform: translateY(-40px) translateX(30px) rotate(-20deg);
-  }
-  50% {
-    transform: translateY(-60px) translateX(60px) rotate(-30deg);
-  }
-  75% {
-    transform: translateY(-30px) translateX(40px) rotate(-15deg);
-  }
-}
-
-.content {
-  position: relative;
-  z-index: 2;
-  text-align: center;
-  padding: 2rem;
-  max-width: 80%;
-}
-
-.icon {
-  font-size: 4rem;
-  margin-bottom: 1.5rem;
-  animation: partyBounce 1.5s infinite ease-in-out;
-  filter: drop-shadow(0 8px 16px rgba(255, 215, 0, 0.4));
-}
-
+.icon { font-size: 3rem; margin-bottom: 0.8rem; animation: partyBounce 1.5s infinite ease-in-out; filter: drop-shadow(0 6px 12px rgba(255,215,0,0.4)); }
 @keyframes partyBounce {
-  0%, 100% {
-    transform: scale(1) rotate(0deg);
-  }
-  25% {
-    transform: scale(1.1) rotate(-10deg);
-  }
-  50% {
-    transform: scale(1.2) rotate(0deg);
-  }
-  75% {
-    transform: scale(1.1) rotate(10deg);
-  }
+  0%,100% { transform: scale(1) rotate(0); }
+  25% { transform: scale(1.1) rotate(-8deg); }
+  75% { transform: scale(1.1) rotate(8deg); }
 }
+.main-title { font-size: 2.2rem; font-weight: 800; color: #fff; margin-bottom: 0.8rem; text-shadow: 0 3px 10px rgba(0,0,0,0.3); letter-spacing: 0.05em; font-style: italic; }
+.subtitle-text { font-size: 1rem; color: rgba(255,255,255,0.95); line-height: 1.6; text-shadow: 0 2px 6px rgba(0,0,0,0.2); font-weight: 500; }
+.body-text { font-size: 0.9rem; color: rgba(255,255,255,0.85); line-height: 1.6; text-shadow: 0 2px 6px rgba(0,0,0,0.2); margin-top: 0.8rem; }
 
-.main-title {
-  font-size: 3.5rem;
-  font-weight: 800;
-  color: white;
-  margin-bottom: 1rem;
-  text-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-  letter-spacing: 0.05em;
-  font-style: italic;
-}
-
-.subtitle-text {
-  font-size: 1.5rem;
-  color: rgba(255, 255, 255, 0.95);
-  line-height: 1.6;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-  font-weight: 500;
-}
-
-.body-text {
-  font-size: 1.2rem;
-  color: rgba(255, 255, 255, 0.85);
-  line-height: 1.6;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-  font-weight: 400;
-  margin-top: 1rem;
-}
-
-
-@media (max-width: 768px) {
-  .main-title {
-    font-size: 2.5rem;
-  }
-
-  .subtitle-text {
-    font-size: 1.2rem;
-  }
-
-  .body-text {
-    font-size: 1rem;
-  }
-
-  .icon {
-    font-size: 3rem;
-  }
-
-  .shape {
-    display: none;
-  }
-}
+.lightbox { position: fixed; inset: 0; background: rgba(0,0,0,0.92); z-index: 9999; display: flex; align-items: center; justify-content: center; touch-action: none; }
+.lb-img { object-fit: contain; max-width: 95vw; max-height: 95vh; display: block; }
+.lb-close { position: fixed; top: 1rem; right: 1rem; width: 36px; height: 36px; background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); color: #fff; border-radius: 50%; font-size: 1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 10000; }
+.lb-close:hover { background: rgba(255,255,255,0.25); }
 </style>
