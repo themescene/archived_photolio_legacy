@@ -356,7 +356,7 @@ const handleImageSelect = async (event: Event) => {
 
 // ==================== 编辑区 ====================
 type InputMode = 'text' | 'record' | 'upload'
-const inputMode = ref<InputMode>('text')
+const inputMode = ref<InputMode>('record')
 const textContent = ref('')
 const selectedStyle = ref<'letter' | 'documentary'>('letter')
 const errorMessage = ref('')
@@ -737,21 +737,21 @@ watch(() => authStore.isLoggedIn, (val) => {
           </div>
 
           <div class="editor-footer-options">
-            <span class="label">文字润色</span>
+            <span class="label">想分享给谁？</span>
             <div class="style-btns">
               <button
                 class="style-pill"
                 :class="{ active: reportStore.selectedStyle === '家书' }"
                 @click="() => { reportStore.selectedStyle = '家书'; console.log('[风格选择] 给爸妈') }"
               >
-                家书风
+                给家人
               </button>
               <button
                 class="style-pill"
                 :class="{ active: reportStore.selectedStyle === '独白' }"
                 @click="() => { reportStore.selectedStyle = '独白'; console.log('[风格选择] 给自己') }"
               >
-                独白风
+                给自己
               </button>
             </div>
           </div>
