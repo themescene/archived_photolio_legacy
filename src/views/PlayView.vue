@@ -124,9 +124,6 @@ onMounted(() => {
         <div class="cover-overlay"></div>
         <div class="cover-content">
           <h1 class="cover-title">{{ reportStore.reportData?.report_title || '即将开始...' }}</h1>
-          <p class="cover-subtitle">
-            {{ totalEpisodes }} 个精彩瞬间 · {{ formatTime(reportStore.reportData?.total_duration || 0) }}
-          </p>
           <button @click="startPlay" class="start-button"
             :class="{ loading: reportStore.isProcessing }"
             :disabled="reportStore.isProcessing">
