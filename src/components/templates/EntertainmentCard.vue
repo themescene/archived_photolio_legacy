@@ -32,7 +32,6 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
         <div class="ribbon r2"></div>
       </div>
       <div class="content">
-        <div class="icon">🎉</div>
         <h1 class="main-title">{{ h1 }}</h1>
         <p v-if="subtitle" class="subtitle-text">{{ subtitle }}</p>
         <p v-if="body" class="body-text">{{ body }}</p>
@@ -43,18 +42,18 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
 
   <Teleport to="body">
     <div v-if="lbOpen" class="lightbox" @click.self="closeLb()" @wheel.prevent="lbWheel"
-      @touchstart.prevent="lbTouchStart" @touchmove.prevent="lbTouchMove" @touchend="lbTouchEnd">
+      @touchstart="lbTouchStart" @touchmove.prevent="lbTouchMove" @touchend="lbTouchEnd">
       <img :src="lbSrc" class="lb-img" :style="lbStyle" @dblclick="lbDblClick" />
-      <button class="lb-close" @click="closeLb()">✕</button>
+      <button class="lb-close" @click="closeLb()" @touchend.stop="closeLb()">✕</button>
     </div>
   </Teleport>
 </template>
 
 <style scoped>
 .card { width: 100%; }
-.portrait { display: flex; flex-direction: column; }
+.portrait { display: flex; flex-direction: column; min-height: 100vh; }
 .portrait .image-section { width: 100%; aspect-ratio: 4 / 3; flex-shrink: 0; }
-.portrait .text-section { width: 100%; }
+.portrait .text-section { width: 100%; flex: 1; }
 .landscape { display: flex; flex-direction: row; height: 100%; }
 .landscape .image-section { flex: 0 0 58%; height: 100%; }
 .landscape .text-section { flex: 1; height: 100%; overflow-y: auto; }
@@ -99,12 +98,6 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
 
 .content { position: relative; z-index: 2; text-align: center; padding: 1.5rem 1.2rem 1rem; flex: 1; }
 
-.icon { font-size: 3rem; margin-bottom: 0.8rem; animation: partyBounce 1.5s infinite ease-in-out; filter: drop-shadow(0 6px 12px rgba(255,215,0,0.4)); }
-@keyframes partyBounce {
-  0%,100% { transform: scale(1) rotate(0); }
-  25% { transform: scale(1.1) rotate(-8deg); }
-  75% { transform: scale(1.1) rotate(8deg); }
-}
 .main-title { font-size: 2.2rem; font-weight: 800; color: #fff; margin-bottom: 0.8rem; text-shadow: 0 3px 10px rgba(0,0,0,0.3); letter-spacing: 0.05em; font-style: italic; }
 .subtitle-text { font-size: 1rem; color: rgba(255,255,255,0.95); line-height: 1.6; text-shadow: 0 2px 6px rgba(0,0,0,0.2); font-weight: 500; }
 .body-text { font-size: 0.9rem; color: rgba(255,255,255,0.85); line-height: 1.6; text-shadow: 0 2px 6px rgba(0,0,0,0.2); margin-top: 0.8rem; }

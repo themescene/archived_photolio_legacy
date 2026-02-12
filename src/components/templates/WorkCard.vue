@@ -36,7 +36,6 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
         <div class="red-line"></div>
         <p v-if="subtitle" class="subtitle-text">{{ subtitle }}</p>
         <p v-if="body" class="body-text">{{ body }}</p>
-        <div class="icon">💼</div>
       </div>
       <div class="issue-number">#ISSUE 001</div>
       <slot name="controls" />
@@ -45,18 +44,18 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
 
   <Teleport to="body">
     <div v-if="lbOpen" class="lightbox" @click.self="closeLb()" @wheel.prevent="lbWheel"
-      @touchstart.prevent="lbTouchStart" @touchmove.prevent="lbTouchMove" @touchend="lbTouchEnd">
+      @touchstart="lbTouchStart" @touchmove.prevent="lbTouchMove" @touchend="lbTouchEnd">
       <img :src="lbSrc" class="lb-img" :style="lbStyle" @dblclick="lbDblClick" />
-      <button class="lb-close" @click="closeLb()">✕</button>
+      <button class="lb-close" @click="closeLb()" @touchend.stop="closeLb()">✕</button>
     </div>
   </Teleport>
 </template>
 
 <style scoped>
 .card { width: 100%; background: #000; }
-.portrait { display: flex; flex-direction: column; }
+.portrait { display: flex; flex-direction: column; min-height: 100vh; }
 .portrait .image-section { width: 100%; aspect-ratio: 4 / 3; flex-shrink: 0; }
-.portrait .text-section { width: 100%; }
+.portrait .text-section { width: 100%; flex: 1; }
 .landscape { display: flex; flex-direction: row; height: 100%; }
 .landscape .image-section { flex: 0 0 58%; height: 100%; }
 .landscape .text-section { flex: 1; height: 100%; overflow-y: auto; }

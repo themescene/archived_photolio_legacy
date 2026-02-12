@@ -115,9 +115,9 @@ const comments = [
 
   <Teleport to="body">
     <div v-if="lbOpen" class="lightbox" @click.self="closeLb()" @wheel.prevent="lbWheel"
-      @touchstart.prevent="lbTouchStart" @touchmove.prevent="lbTouchMove" @touchend="lbTouchEnd">
+      @touchstart="lbTouchStart" @touchmove.prevent="lbTouchMove" @touchend="lbTouchEnd">
       <img :src="lbSrc" class="lb-img" :style="lbStyle" @dblclick="lbDblClick" />
-      <button class="lb-close" @click="closeLb()">✕</button>
+      <button class="lb-close" @click="closeLb()" @touchend.stop="closeLb()">✕</button>
     </div>
   </Teleport>
 </template>
@@ -152,9 +152,10 @@ const comments = [
 }
 
 /* 竖屏 */
-.portrait { display: flex; flex-direction: column; }
+.portrait { display: flex; flex-direction: column; min-height: 100vh; }
 .post-portrait {
   background: #fff; border: 1px solid #e6e9ee; border-radius: 8px; margin: 0.75rem;
+  flex: 1;
   box-shadow: 0 4px 12px rgba(20,30,50,0.05);
   display: flex; gap: 0.75rem; padding: 0.75rem;
 }

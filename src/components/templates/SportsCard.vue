@@ -32,7 +32,6 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
       </div>
       <div class="bg-text">ENERGY</div>
       <div class="content">
-        <div class="icon">⚡</div>
         <h1 class="main-title">{{ h1 }}</h1>
         <div class="accent-bar"></div>
         <p v-if="subtitle" class="subtitle-text">{{ subtitle }}</p>
@@ -44,18 +43,18 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
 
   <Teleport to="body">
     <div v-if="lbOpen" class="lightbox" @click.self="closeLb()" @wheel.prevent="lbWheel"
-      @touchstart.prevent="lbTouchStart" @touchmove.prevent="lbTouchMove" @touchend="lbTouchEnd">
+      @touchstart="lbTouchStart" @touchmove.prevent="lbTouchMove" @touchend="lbTouchEnd">
       <img :src="lbSrc" class="lb-img" :style="lbStyle" @dblclick="lbDblClick" />
-      <button class="lb-close" @click="closeLb()">✕</button>
+      <button class="lb-close" @click="closeLb()" @touchend.stop="closeLb()">✕</button>
     </div>
   </Teleport>
 </template>
 
 <style scoped>
 .card { width: 100%; background: #0a0a0a; }
-.portrait { display: flex; flex-direction: column; }
+.portrait { display: flex; flex-direction: column; min-height: 100vh; }
 .portrait .image-section { width: 100%; aspect-ratio: 4 / 3; flex-shrink: 0; }
-.portrait .text-section { width: 100%; }
+.portrait .text-section { width: 100%; flex: 1; }
 .landscape { display: flex; flex-direction: row; height: 100%; }
 .landscape .image-section { flex: 0 0 58%; height: 100%; }
 .landscape .text-section { flex: 1; height: 100%; overflow-y: auto; }
@@ -91,7 +90,6 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
 
 .content { position: relative; z-index: 2; text-align: center; padding: 1.5rem 1.2rem 1rem; flex: 1; }
 
-.icon { font-size: 3rem; margin-bottom: 0.8rem; filter: drop-shadow(0 0 15px #00ff87); animation: iconPulse 2s infinite; }
 .main-title {
   font-family: 'Oswald', 'Bebas Neue', sans-serif; font-size: 2.5rem; font-weight: 700; color: #fff;
   line-height: 1; letter-spacing: 0.05em; margin-bottom: 1rem; transform: skewX(-5deg); font-style: italic;
@@ -105,7 +103,6 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
 .body-text { font-family: 'Oswald', sans-serif; font-size: 0.9rem; color: #c0c0c0; line-height: 1.6; text-shadow: 0 2px 8px rgba(0,0,0,0.8); margin-top: 0.8rem; }
 
 @keyframes colorShift { 0% { opacity: 0.6; transform: scale(1); } 100% { opacity: 0.9; transform: scale(1.2); } }
-@keyframes iconPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.15); } }
 @keyframes titleGlow {
   0% { text-shadow: 0 0 20px rgba(0,255,135,0.8), 3px 3px 0 rgba(0,0,0,0.5); }
   100% { text-shadow: 0 0 25px rgba(255,0,255,0.8), 3px 3px 0 rgba(0,0,0,0.5); }

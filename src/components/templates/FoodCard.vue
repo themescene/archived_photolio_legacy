@@ -60,11 +60,11 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
     <div v-if="lbOpen" class="lightbox"
       @click.self="closeLb()"
       @wheel.prevent="lbWheel"
-      @touchstart.prevent="lbTouchStart"
+      @touchstart="lbTouchStart"
       @touchmove.prevent="lbTouchMove"
       @touchend="lbTouchEnd">
       <img :src="lbSrc" class="lb-img" :style="lbStyle" @dblclick="lbDblClick" />
-      <button class="lb-close" @click="closeLb()">✕</button>
+      <button class="lb-close" @click="closeLb()" @touchend.stop="closeLb()">✕</button>
     </div>
   </Teleport>
 </template>
@@ -81,6 +81,7 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
 .portrait {
   display: flex;
   flex-direction: column;
+  min-height: 100vh;
 }
 .portrait .image-section {
   width: 100%;
@@ -89,6 +90,7 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
 }
 .portrait .text-section {
   width: 100%;
+  flex: 1;
 }
 
 /* 横屏：左右分屏 */

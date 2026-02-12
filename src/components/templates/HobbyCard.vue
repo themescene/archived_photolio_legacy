@@ -31,7 +31,6 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
         <div class="particle" v-for="i in 6" :key="i"></div>
       </div>
       <div class="content">
-        <div class="icon">🎨</div>
         <h1 class="main-title">{{ h1 }}</h1>
         <p v-if="subtitle" class="subtitle-text">{{ subtitle }}</p>
         <p v-if="body" class="body-text">{{ body }}</p>
@@ -42,18 +41,18 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
 
   <Teleport to="body">
     <div v-if="lbOpen" class="lightbox" @click.self="closeLb()" @wheel.prevent="lbWheel"
-      @touchstart.prevent="lbTouchStart" @touchmove.prevent="lbTouchMove" @touchend="lbTouchEnd">
+      @touchstart="lbTouchStart" @touchmove.prevent="lbTouchMove" @touchend="lbTouchEnd">
       <img :src="lbSrc" class="lb-img" :style="lbStyle" @dblclick="lbDblClick" />
-      <button class="lb-close" @click="closeLb()">✕</button>
+      <button class="lb-close" @click="closeLb()" @touchend.stop="closeLb()">✕</button>
     </div>
   </Teleport>
 </template>
 
 <style scoped>
 .card { width: 100%; }
-.portrait { display: flex; flex-direction: column; }
+.portrait { display: flex; flex-direction: column; min-height: 100vh; }
 .portrait .image-section { width: 100%; aspect-ratio: 4 / 3; flex-shrink: 0; }
-.portrait .text-section { width: 100%; }
+.portrait .text-section { width: 100%; flex: 1; }
 .landscape { display: flex; flex-direction: row; height: 100%; }
 .landscape .image-section { flex: 0 0 58%; height: 100%; }
 .landscape .text-section { flex: 1; height: 100%; overflow-y: auto; }
@@ -79,9 +78,7 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
 .kaleidoscope-bg {
   position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(circle at center, rgba(139,92,246,0.2) 0%, rgba(59,130,246,0.15) 35%, rgba(16,185,129,0.15) 60%, rgba(245,158,11,0.15) 80%);
-  animation: kaleidoscope 10s linear infinite;
 }
-@keyframes kaleidoscope { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
 
 .particles { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .particle { position: absolute; width: 0; height: 0; animation: floatP 8s infinite ease-in-out; }
@@ -101,11 +98,6 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
 
 .content { position: relative; z-index: 2; text-align: center; padding: 1.5rem 1.2rem 1rem; flex: 1; }
 
-.icon { font-size: 3rem; margin-bottom: 0.8rem; animation: rainbowPulse 3s infinite ease-in-out; filter: drop-shadow(0 0 15px rgba(139,92,246,0.6)); }
-@keyframes rainbowPulse {
-  0%,100% { transform: scale(1) rotate(0); filter: drop-shadow(0 0 15px rgba(139,92,246,0.6)); }
-  50% { transform: scale(1.08) rotate(5deg); filter: drop-shadow(0 0 20px rgba(16,185,129,0.6)); }
-}
 .main-title { font-size: 2.2rem; font-weight: 800; color: #fff; margin-bottom: 0.8rem; text-shadow: 0 3px 10px rgba(0,0,0,0.4); letter-spacing: 0.05em; }
 .subtitle-text { font-size: 1rem; color: rgba(255,255,255,0.92); line-height: 1.6; text-shadow: 0 2px 8px rgba(0,0,0,0.3); font-weight: 500; }
 .body-text { font-size: 0.9rem; color: rgba(255,255,255,0.8); line-height: 1.6; text-shadow: 0 2px 8px rgba(0,0,0,0.3); margin-top: 0.8rem; }

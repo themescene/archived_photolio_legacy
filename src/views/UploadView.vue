@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { useReportStore } from '@/stores/report'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
@@ -11,6 +11,7 @@ import bg3 from '@/assets/bg3.jpg'
 import CollectionCard from '@/components/CollectionCard.vue'
 
 const router = useRouter()
+const route = useRoute()
 const reportStore = useReportStore()
 const authStore = useAuthStore()
 const themeStore = useThemeStore()
@@ -565,6 +566,10 @@ onMounted(() => {
   if (authStore.isLoggedIn) {
     fetchShares()
   }
+
+  if (route.query.action === 'upload') {
+    currentView.value = 'UPLOAD'
+  }
 })
 
 onUnmounted(() => {
@@ -1063,7 +1068,7 @@ watch(() => authStore.isLoggedIn, (val) => {
 
 .upload-dropzone {
   width: 100%;
-  min-height: 50rem;
+  min-height: 30rem;
   display: flex;
   flex-direction: column;
   align-items: center;

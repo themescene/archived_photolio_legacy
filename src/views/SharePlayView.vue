@@ -184,7 +184,8 @@ onMounted(async () => {
 
           <!-- 底部功能行 -->
           <div class="ctrl-footer">
-            <a href="/" class="ctrl-btn create-btn">创建我的回忆</a>
+            <a href="/" class="ctrl-btn back-btn">返回</a>
+            <a href="/?action=upload" class="ctrl-btn create-btn">创建我的回忆</a>
           </div>
         </div>
       </div>
@@ -288,6 +289,7 @@ onMounted(async () => {
 .ctrl-btn:disabled { opacity: 0.3; cursor: not-allowed; }
 .play-btn { font-size: 0.88rem; padding: 0.45rem 1.1rem; background: rgba(102,126,234,0.6); border-color: rgba(102,126,234,0.8); }
 .play-btn:hover:not(:disabled) { background: rgba(102,126,234,0.8); }
+.back-btn { font-size: 0.78rem; padding: 0.35rem 0.75rem; }
 .create-btn { font-size: 0.78rem; padding: 0.35rem 0.75rem; background: rgba(102,126,234,0.35); border-color: rgba(102,126,234,0.5); }
 
 /* 过渡 */
