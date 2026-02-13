@@ -2,11 +2,13 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useReportStore } from '@/stores/report'
+import { useAuthStore } from '@/stores/auth'
 import { usePlayer } from '@/composables/usePlayer'
 import type { ShareInfo } from '@/types'
 
 const router = useRouter()
 const reportStore = useReportStore()
+const authStore = useAuthStore()
 
 const reportData = ref(reportStore.reportData)
 const {
@@ -41,6 +43,48 @@ onUnmounted(() => window.removeEventListener('resize', onResize))
 
 // 是否有音频
 const hasAudio = computed(() => Boolean(currentEpisode.value?.audio_url))
+
+// 登录提示弹窗
+const showLoginPrompt = ref(false)
+
+const linkCopiedForPrompt = ref(false)
+
+const handleStartPlay = async () => {
+  if (!authStore.isLoggedIn) {
+    linkCopiedForPrompt.value = false
+    if (fullShareUrl.value) {
+      try {
+        await navigator.clipboard.writeText(fullShareUrl.value)
+        linkCopiedForPrompt.value = true
+      } catch {
+        try {
+          const input = document.createElement('input')
+          input.value = fullShareUrl.value
+          document.body.appendChild(input)
+          input.select()
+          document.execCommand('copy')
+          document.body.removeChild(input)
+          linkCopiedForPrompt.value = true
+        } catch { /* ignore */ }
+      }
+    }
+    showLoginPrompt.value = true
+    return
+  }
+  startPlay()
+}
+
+const goLoginFromPrompt = () => {
+  // 将 session_id 存到 localStorage，让登录后自动关联到账号
+  localStorage.setItem('pianyu_pending_session', reportStore.sessionId)
+  showLoginPrompt.value = false
+  router.push('/?action=login')
+}
+
+const continueWatchFromPrompt = () => {
+  showLoginPrompt.value = false
+  startPlay()
+}
 
 // 分享相关
 const shareInfo = ref<ShareInfo | null>(null)
@@ -85,18 +129,6 @@ const copyLink = async () => {
   }
 }
 
-const downloadLinkFile = () => {
-  if (!fullShareUrl.value) return
-  const blob = new Blob([fullShareUrl.value], { type: 'text/plain;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `分享链接_${shareInfo.value?.share_id || 'report'}.txt`
-  document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
-  URL.revokeObjectURL(url)
-}
 
 const goBack = () => {
   reportStore.reset()
@@ -124,7 +156,7 @@ onMounted(() => {
         <div class="cover-overlay"></div>
         <div class="cover-content">
           <h1 class="cover-title">{{ reportStore.reportData?.report_title || '即将开始...' }}</h1>
-          <button @click="startPlay" class="start-button"
+          <button @click="handleStartPlay" class="start-button"
             :class="{ loading: reportStore.isProcessing }"
             :disabled="reportStore.isProcessing">
             <span v-if="!reportStore.isProcessing" class="play-icon">▶</span>
@@ -136,7 +168,6 @@ onMounted(() => {
               <input class="share-input" readonly :value="fullShareUrl"
                 @click="($event.target as HTMLInputElement)?.select()" />
               <button @click="copyLink" class="share-btn">{{ copySuccess ? '已复制!' : '复制链接' }}</button>
-              <button @click="downloadLinkFile" class="share-btn share-btn-secondary">下载.txt</button>
             </div>
           </div>
           <div class="share-section" v-else-if="isSaving">
@@ -231,6 +262,20 @@ onMounted(() => {
         </div>
       </div>
     </div>
+
+    <!-- 未登录提示弹窗 -->
+    <Transition name="fade">
+      <div v-if="showLoginPrompt" class="login-prompt-overlay">
+        <div class="login-prompt-card">
+          <p class="login-prompt-title">登录以保存回忆</p>
+          <p class="login-prompt-sub">{{ linkCopiedForPrompt ? '分享链接已复制到剪切板，' : '' }}登录后可永久保存到片语集</p>
+          <div class="login-prompt-actions">
+            <button @click="goLoginFromPrompt" class="prompt-btn prompt-btn-primary">去登录</button>
+            <button @click="continueWatchFromPrompt" class="prompt-btn prompt-btn-secondary">继续观看</button>
+          </div>
+        </div>
+      </div>
+    </Transition>
   </div>
 </template>
 
@@ -453,6 +498,60 @@ onMounted(() => {
 
 .back-btn { font-size: 0.78rem; padding: 0.35rem 0.75rem; background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.1); }
 .share-btn-inline { font-size: 0.78rem; padding: 0.35rem 0.75rem; background: rgba(102,126,234,0.35); border-color: rgba(102,126,234,0.5); }
+.login-hint-btn { font-size: 0.78rem; padding: 0.35rem 0.75rem; background: rgba(255,180,0,0.25); border-color: rgba(255,180,0,0.45); color: rgba(255,220,80,0.95); }
+.login-hint-btn:hover:not(:disabled) { background: rgba(255,180,0,0.4); }
+
+/* ====== 登录提示弹窗 ====== */
+.login-prompt-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.7);
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+}
+.login-prompt-card {
+  background: rgba(30,30,30,0.96);
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 16px;
+  padding: 2rem 1.75rem;
+  max-width: 340px;
+  width: 100%;
+  text-align: center;
+  backdrop-filter: blur(16px);
+}
+.login-prompt-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: white;
+  margin-bottom: 0.6rem;
+}
+.login-prompt-sub {
+  font-size: 0.82rem;
+  color: rgba(255,255,255,0.55);
+  margin-bottom: 1.5rem;
+  line-height: 1.6;
+}
+.login-prompt-actions {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: center;
+}
+.prompt-btn {
+  flex: 1;
+  padding: 0.65rem 1rem;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  transition: opacity 0.2s;
+}
+.prompt-btn:hover { opacity: 0.85; }
+.prompt-btn-primary { background: rgba(102,126,234,0.85); color: white; }
+.prompt-btn-secondary { background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.8); border: 1px solid rgba(255,255,255,0.2); }
 
 /* ====== 过渡动画 ====== */
 .fade-enter-active, .fade-leave-active { transition: opacity 0.5s ease; }

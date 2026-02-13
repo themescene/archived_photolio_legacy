@@ -72,10 +72,13 @@ const authUsername = ref('')
 const authPassword = ref('')
 const authError = ref('')
 const authLoading = ref(false)
+const isSavingMemory = ref(false) // 登录后"正在保存您的回忆"遮罩
 
 const handleQuickAuth = async () => {
   authError.value = ''
   authLoading.value = true
+  // 登录前检测是否有待保存的回忆
+  const hasPendingSession = !!localStorage.getItem('pianyu_pending_session')
   try {
     if (authIsRegister.value) {
       await authStore.register(authUsername.value, authPassword.value)
@@ -85,8 +88,11 @@ const handleQuickAuth = async () => {
     showAuthPanel.value = false
     authUsername.value = ''
     authPassword.value = ''
-    // 登录后保存 pending session
-    localStorage.setItem('pianyu_pending_session', reportStore.sessionId)
+    // 若有新回忆待保存，显示遮罩后刷新页面
+    if (hasPendingSession) {
+      isSavingMemory.value = true
+      setTimeout(() => { window.location.reload() }, 1200)
+    }
   } catch (error: any) {
     authError.value = error.message || '操作失败'
   } finally {
@@ -167,15 +173,15 @@ const _compressToCardThumb = (blob: Blob): Promise<Blob | null> =>
 // 已创建的 ObjectURL，组件销毁时统一释放
 const _createdObjectURLs: string[] = []
 
-// 后台逐一下载并压缩无缓存的缩略图，完成后更新列表显示
+// 并行下载并压缩无缓存的缩略图（最多 3 个并发），完成后逐一更新列表
 const _cacheShareThumbnails = async (shares: ShareListItem[]) => {
-  for (const share of shares) {
-    if (!share.cover_image) continue
+  const CONCURRENCY = 3
+  const process = async (share: ShareListItem) => {
+    if (!share.cover_image) return
     try {
       const resp = await fetch(share.cover_image)
-      if (!resp.ok) continue
+      if (!resp.ok) return
       const blob = await resp.blob()
-      // 超过 200KB 的都压缩成卡片缩略图
       const toCache = blob.size > 200 * 1024 ? (await _compressToCardThumb(blob) ?? blob) : blob
       await _setThumb(share.share_id, toCache)
       const localUrl = URL.createObjectURL(toCache)
@@ -183,6 +189,10 @@ const _cacheShareThumbnails = async (shares: ShareListItem[]) => {
       const idx = myShares.value.findIndex(s => s.share_id === share.share_id)
       if (idx >= 0) myShares.value[idx] = { ...myShares.value[idx], cover_image: localUrl } as ShareListItem
     } catch { /* 保留原始 URL，不影响显示 */ }
+  }
+  // 分批并发：每批 CONCURRENCY 个，批间不等待完成直接更新 UI
+  for (let i = 0; i < shares.length; i += CONCURRENCY) {
+    await Promise.all(shares.slice(i, i + CONCURRENCY).map(process))
   }
 }
 
@@ -520,11 +530,6 @@ const handleFinish = async () => {
     // 生成报告
     await reportStore.generateReport()
 
-    // 保存 pending session for login association
-    if (!authStore.isLoggedIn) {
-      localStorage.setItem('pianyu_pending_session', reportStore.sessionId)
-    }
-
     // 跳转到播放页
     router.push('/play')
   } catch (error: any) {
@@ -570,6 +575,14 @@ onMounted(() => {
   if (route.query.action === 'upload') {
     currentView.value = 'UPLOAD'
   }
+  // 从播放页跳回来要求登录，自动打开登录面板（已登录则跳过，防止刷新后重复弹出）
+  if (route.query.action === 'login') {
+    if (!authStore.isLoggedIn) {
+      showAuthPanel.value = true
+    }
+    // 无论是否登录，都清掉 URL 中的 ?action=login，避免刷新后重复触发
+    history.replaceState(null, '', window.location.pathname)
+  }
 })
 
 onUnmounted(() => {
@@ -608,6 +621,17 @@ watch(() => authStore.isLoggedIn, (val) => {
       </div>
     </Transition>
 
+    <!-- 登录后保存回忆遮罩 -->
+    <Transition name="fade-overlay">
+      <div v-if="isSavingMemory" class="thumb-processing-overlay">
+        <div class="thumb-processing-card">
+          <div class="thumb-spinner"></div>
+          <p class="thumb-processing-text">正在保存您的回忆...</p>
+          <p class="thumb-processing-sub">马上就好</p>
+        </div>
+      </div>
+    </Transition>
+
     <div class="main-content-scroll-area">
       
       <header class="top-nav-bar">
@@ -629,7 +653,11 @@ watch(() => authStore.isLoggedIn, (val) => {
              <div v-if="showUserMenu" class="user-dropdown-card" @click="showUserMenu = false">
                 <div class="username-label">{{ authStore.user?.username }}</div>
                 <div class="dropdown-divider"></div>
-                <a @click.prevent="router.push('/my-shares')" class="dropdown-link">片语集</a>
+                <button
+                  class="dropdown-link"
+                  @click.stop="showUserMenu = false; router.push('/my-shares')"
+                  @touchend.stop.prevent="showUserMenu = false; router.push('/my-shares')"
+                >片语集</button>
                 <button @click="authStore.logout()" class="dropdown-link logout-text">退出登录</button>
              </div>
           </div>
@@ -662,6 +690,17 @@ watch(() => authStore.isLoggedIn, (val) => {
         </div>
 
         <div class="shares-list-flow">
+          <!-- 未登录时，显示刚生成的回忆预览 -->
+          <div v-if="!authStore.isLoggedIn && reportStore.reportData"
+            class="pending-preview-card"
+            @click="router.push('/play')">
+            <div class="pending-preview-inner">
+              <div class="pending-badge">未保存</div>
+              <div class="pending-title">{{ reportStore.reportData.report_title || '新回忆' }}</div>
+              <div class="pending-hint">点击预览 · 登录后永久保存</div>
+            </div>
+          </div>
+
           <template v-if="authStore.isLoggedIn && myShares.length > 0">
             <CollectionCard
               v-for="share in myShares"
@@ -673,7 +712,7 @@ watch(() => authStore.isLoggedIn, (val) => {
               class="item-card"
             />
           </template>
-          <div v-else class="empty-placeholder-list">
+          <div v-else-if="!reportStore.reportData" class="empty-placeholder-list">
              <div class="dummy-card"></div>
              <div class="dummy-card"></div>
           </div>
@@ -1621,6 +1660,55 @@ watch(() => authStore.isLoggedIn, (val) => {
 .dropdown-link.logout-text {
   color: #ff4d4f;
 }
+
+/* 未登录预览卡片 */
+.pending-preview-card {
+  width: 100%;
+  border-radius: 16px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.2s;
+  border: 1.5px dashed;
+}
+.is-dark .pending-preview-card {
+  background: rgba(255,255,255,0.04);
+  border-color: rgba(255,255,255,0.18);
+}
+.is-light .pending-preview-card {
+  background: rgba(0,0,0,0.02);
+  border-color: rgba(0,0,0,0.15);
+  box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+}
+.pending-preview-card:hover { transform: translateY(-2px); }
+.pending-preview-inner {
+  padding: 1.25rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.pending-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.2rem 0.6rem;
+  border-radius: 99px;
+  display: inline-block;
+  align-self: flex-start;
+  background: rgba(255,180,0,0.2);
+  color: #e09900;
+  border: 1px solid rgba(255,180,0,0.3);
+}
+.pending-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+.is-dark .pending-title { color: #fff; }
+.is-light .pending-title { color: #1a1a1a; }
+.pending-hint {
+  font-size: 0.82rem;
+  opacity: 0.5;
+}
+.is-dark .pending-hint { color: #fff; }
+.is-light .pending-hint { color: #333; }
 
 /* 修复片语集卡片左右边距 */
 .shares-list-flow {
