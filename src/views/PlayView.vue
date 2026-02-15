@@ -237,17 +237,19 @@ onMounted(() => {
         @touchmove="handleTouchMove"
         @touchend="handleTouchEnd">
         <Transition name="slide" mode="out-in">
-          <component
-            v-if="currentTemplateComponent && currentEpisode"
-            :is="currentTemplateComponent"
+          <div v-if="currentTemplateComponent && currentEpisode"
             :key="currentEpisodeIndex"
-            :h1="currentEpisode.copywriting.h1"
-            :h3="currentEpisode.copywriting.h2"
-            :body="currentEpisode.copywriting.body"
-            :imageUrl="currentImageUrl"
-            :images="currentImages"
-            :currentImageIndex="currentImageIndex"
-          />
+            class="episode-slide-wrapper">
+            <component
+              :is="currentTemplateComponent"
+              :h1="currentEpisode.copywriting.h1"
+              :h3="currentEpisode.copywriting.h2"
+              :body="currentEpisode.copywriting.body"
+              :imageUrl="currentImageUrl"
+              :images="currentImages"
+              :currentImageIndex="currentImageIndex"
+            />
+          </div>
         </Transition>
 
         <!-- 多图切换按钮 -->
@@ -491,6 +493,7 @@ onMounted(() => {
 .portrait .card-container {
   /* 自然高度 */
 }
+.episode-slide-wrapper { display: contents; }
 
 /* 多图切换按钮 */
 .image-nav-buttons {

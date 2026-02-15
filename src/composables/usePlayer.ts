@@ -106,7 +106,10 @@ export function usePlayer(reportData: Ref<AnnualReportData | null>) {
     const audioUrl = currentEpisode.value.audio_url
     startImageRotation()
 
-    if (audioUrl) {
+    // blob: URL 只在创建它的会话里有效，跨会话加载时已失效，跳过音频播放
+    const isValidAudioUrl = audioUrl && !audioUrl.startsWith('blob:')
+
+    if (isValidAudioUrl) {
       const audio = new Audio(audioUrl)
       audioRef.value = audio
 

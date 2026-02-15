@@ -10,6 +10,15 @@ const router = useRouter()
 const authStore = useAuthStore()
 const themeStore = useThemeStore()
 
+// UUID 生成函数
+const generateUUID = () => {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0
+    const v = c === 'x' ? r : (r & 0x3) | 0x8
+    return v.toString(16)
+  })
+}
+
 // 登录表单
 const isRegisterMode = ref(false)
 const username = ref('')
@@ -164,7 +173,7 @@ const mergeShares = async () => {
           if (!res.ok) throw new Error(`获取报告失败: ${id}`)
           return res.json()
         })
-        .then(data => data.data as AnnualReportData)
+        .then(data => data.data.report as AnnualReportData)
     )
 
     const reports = await Promise.all(reportPromises)
@@ -209,7 +218,10 @@ const mergeShares = async () => {
         'Content-Type': 'application/json',
         ...(authStore.token && { 'Authorization': `Bearer ${authStore.token}` })
       },
-      body: JSON.stringify(mergedReport)
+      body: JSON.stringify({
+        session_id: generateUUID(),
+        report: mergedReport
+      })
     })
 
     if (!response.ok) {
