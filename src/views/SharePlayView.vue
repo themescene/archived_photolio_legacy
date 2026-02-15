@@ -33,6 +33,7 @@ const {
   togglePlay,
   previousEpisode,
   nextEpisode,
+  jumpToEpisode,
   previousImage,
   nextImage,
   handleTouchStart,
@@ -40,6 +41,27 @@ const {
   handleTouchEnd,
   formatTime
 } = usePlayer(reportData)
+
+// 目录面板
+const showChapterPanel = ref(false)
+
+const currentChapterIndex = computed(() => {
+  if (!reportData.value?.chapters) return -1
+  for (let i = reportData.value.chapters.length - 1; i >= 0; i--) {
+    if (currentEpisodeIndex.value >= reportData.value.chapters[i].start_index) {
+      return i
+    }
+  }
+  return -1
+})
+
+const onChapterSelect = (chapterIndex: number) => {
+  const chapter = reportData.value?.chapters?.[chapterIndex]
+  if (chapter) {
+    jumpToEpisode(chapter.start_index)
+    showChapterPanel.value = false
+  }
+}
 
 // 横竖屏检测
 const isLandscape = ref(window.innerWidth > window.innerHeight)
@@ -170,6 +192,18 @@ onMounted(async () => {
 
       <!-- 播放主内容 -->
       <div v-if="hasStarted" class="main-content" :class="isLandscape ? 'landscape' : 'portrait'">
+        <!-- 目录按钮（仅当有 chapters 时显示） -->
+        <button v-if="reportData?.chapters" @click="showChapterPanel = true" class="chapter-btn" aria-label="打开目录">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="8" y1="6" x2="21" y2="6"></line>
+            <line x1="8" y1="12" x2="21" y2="12"></line>
+            <line x1="8" y1="18" x2="21" y2="18"></line>
+            <line x1="3" y1="6" x2="3.01" y2="6"></line>
+            <line x1="3" y1="12" x2="3.01" y2="12"></line>
+            <line x1="3" y1="18" x2="3.01" y2="18"></line>
+          </svg>
+        </button>
+
         <!-- 卡片容器 -->
         <div class="card-container"
           @touchstart="handleTouchStart"
@@ -247,6 +281,35 @@ onMounted(async () => {
           </div>
         </div>
       </div>
+
+      <!-- 目录面板 -->
+      <Transition name="slide-up">
+        <div v-if="showChapterPanel && reportData?.chapters" class="chapter-panel-overlay" @click.self="showChapterPanel = false">
+          <div class="chapter-panel">
+            <div class="chapter-panel-header">
+              <h3>目录</h3>
+              <button @click="showChapterPanel = false" class="chapter-close-btn">✕</button>
+            </div>
+            <div class="chapter-list">
+              <div
+                v-for="(chapter, idx) in reportData.chapters"
+                :key="idx"
+                class="chapter-item"
+                :class="{ 'is-current': currentChapterIndex === idx }"
+                @click="onChapterSelect(idx)"
+              >
+                <div v-if="chapter.cover_image" class="chapter-cover">
+                  <img :src="chapter.cover_image" :alt="chapter.title" />
+                </div>
+                <div class="chapter-info">
+                  <h4 class="chapter-title">{{ chapter.title }}</h4>
+                  <p class="chapter-meta">共 {{ chapter.episode_count }} 章</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </Transition>
     </template>
   </div>
 </template>
@@ -380,4 +443,188 @@ onMounted(async () => {
 }
 .fade-enter-active, .fade-leave-active { transition: opacity 0.3s; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
+
+/* ====== 目录按钮 ====== */
+.chapter-btn {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 150;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  color: white;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  backdrop-filter: blur(4px);
+}
+.chapter-btn:hover {
+  background: rgba(0, 0, 0, 0.7);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+/* ====== 目录面板 ====== */
+.chapter-panel-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 200;
+  backdrop-filter: blur(4px);
+}
+
+.chapter-panel {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  max-height: 70vh;
+  background: rgba(20, 20, 20, 0.98);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px 16px 0 0;
+  display: flex;
+  flex-direction: column;
+  backdrop-filter: blur(10px);
+}
+
+.chapter-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.25rem 1.5rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.chapter-panel-header h3 {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: white;
+  margin: 0;
+}
+
+.chapter-close-btn {
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 1.2rem;
+  cursor: pointer;
+  padding: 0.25rem 0.5rem;
+  transition: color 0.2s;
+}
+
+.chapter-close-btn:hover {
+  color: white;
+}
+
+.chapter-list {
+  overflow-y: auto;
+  flex: 1;
+  padding: 0.75rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.chapter-item {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.chapter-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+.chapter-item.is-current {
+  background: rgba(102, 126, 234, 0.2);
+  border-color: rgba(102, 126, 234, 0.4);
+}
+
+.chapter-cover {
+  flex-shrink: 0;
+  width: 60px;
+  height: 60px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.chapter-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.chapter-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.chapter-title {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: white;
+  margin: 0 0 0.25rem 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chapter-meta {
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.5);
+  margin: 0;
+}
+
+/* 目录面板动画 */
+.slide-up-enter-active, .slide-up-leave-active {
+  transition: all 0.3s ease;
+}
+
+.slide-up-enter-from {
+  opacity: 0;
+}
+
+.slide-up-enter-from .chapter-panel {
+  transform: translateY(100%);
+}
+
+.slide-up-leave-to {
+  opacity: 0;
+}
+
+.slide-up-leave-to .chapter-panel {
+  transform: translateY(100%);
+}
+
+/* 移动设备适配 */
+@media (max-width: 600px) {
+  .chapter-panel {
+    max-height: 80vh;
+  }
+
+  .chapter-item {
+    gap: 0.75rem;
+  }
+
+  .chapter-cover {
+    width: 50px;
+    height: 50px;
+  }
+
+  .chapter-title {
+    font-size: 0.9rem;
+  }
+}
 </style>

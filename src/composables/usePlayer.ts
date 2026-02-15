@@ -196,6 +196,14 @@ export function usePlayer(reportData: Ref<AnnualReportData | null>) {
     }
   }
 
+  const jumpToEpisode = (index: number) => {
+    if (index < 0 || index >= totalEpisodes.value) return
+    stopImageRotation()
+    if (audioRef.value) audioRef.value.pause()
+    currentEpisodeIndex.value = index
+    playCurrentEpisode()
+  }
+
   const previousImage = () => {
     if (!currentEpisode.value || currentEpisode.value.images.length <= 1) return
     const imageCount = currentEpisode.value.images.length
@@ -281,6 +289,7 @@ export function usePlayer(reportData: Ref<AnnualReportData | null>) {
     togglePlay,
     previousEpisode,
     nextEpisode,
+    jumpToEpisode,
     previousImage,
     nextImage,
 

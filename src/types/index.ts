@@ -106,11 +106,20 @@ export interface Episode {
   copywriting: Copywriting
 }
 
+// 目录章节（仅合并报告有此字段）
+export interface Chapter {
+  title: string          // 原始片语集标题
+  start_index: number    // 该章节第一个 episode 在 episodes[] 中的下标
+  episode_count: number  // 该章节包含的 episode 数量
+  cover_image?: string   // 封面图 URL（取原始报告第一个 episode 的第一张图）
+}
+
 // 完整报告数据（接口B返回）
 export interface AnnualReportData {
   report_title: string
   total_duration: number
   episodes: Episode[]
+  chapters?: Chapter[]   // 新增，普通单报告无此字段，合并报告有
 }
 
 // ==================== 旧架构（保留用于兼容性） ====================
