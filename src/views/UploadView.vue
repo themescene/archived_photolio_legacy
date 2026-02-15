@@ -1,15 +1,26 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useReportStore } from '@/stores/report'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
 import type { ImageAnalysis, ShareListItem } from '@/types'
 type StyleKey = '家书' | '独白' | '给兄弟' | '给闺蜜'
+type TemplateId = 'food' | 'work' | 'entertainment' | 'sports' | 'hobby' | 'reflection' | 'pixel_surf'
+const TEMPLATES: { id: TemplateId; label: string }[] = [
+  { id: 'food',          label: '美食' },
+  { id: 'work',          label: '工作' },
+  { id: 'entertainment', label: '娱乐' },
+  { id: 'sports',        label: '运动' },
+  { id: 'hobby',         label: '爱好' },
+  { id: 'reflection',    label: '感悟' },
+  { id: 'pixel_surf',    label: '像素风' },
+]
 import bg1 from '@/assets/bg1.jpg'
 import bg2 from '@/assets/bg2.jpg'
 import bg3 from '@/assets/bg3.jpg'
 import CollectionCard from '@/components/CollectionCard.vue'
+import ShareModal from '@/components/ShareModal.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -104,32 +115,11 @@ const handleQuickAuth = async () => {
 // ==================== 分享面板 ====================
 const showSharePanel = ref(false)
 const sharePanelItem = ref<ShareListItem | null>(null)
-const sharePanelCopied = ref(false)
 
 const openSharePanel = (share: ShareListItem, e: Event) => {
   e.stopPropagation()
   sharePanelItem.value = share
   showSharePanel.value = true
-  sharePanelCopied.value = false
-}
-
-const buildFullShareUrl = (shareUrl: string) => `${window.location.origin}${shareUrl}`
-
-const copyShareLink = async () => {
-  if (!sharePanelItem.value?.share_url) return
-  const url = buildFullShareUrl(sharePanelItem.value.share_url)
-  try {
-    await navigator.clipboard.writeText(url)
-  } catch {
-    const input = document.createElement('input')
-    input.value = url
-    document.body.appendChild(input)
-    input.select()
-    document.execCommand('copy')
-    document.body.removeChild(input)
-  }
-  sharePanelCopied.value = true
-  setTimeout(() => { sharePanelCopied.value = false }, 2500)
 }
 
 // ==================== 片语集 ====================
@@ -611,6 +601,13 @@ const startImmediateASR = async (audioFile: File) => {
     _asrAbort = null
   }
 }
+
+// ── 模板偏好 ──
+// null 表示"自动"（由 AI 决定），设置后传给后端 preferred_template
+const selectedTemplate = computed({
+  get: () => reportStore.preferredTemplate as TemplateId | null,
+  set: (val: TemplateId | null) => { reportStore.preferredTemplate = val }
+})
 
 // ── 文风转换 ──
 
@@ -1244,6 +1241,25 @@ watch(() => authStore.isLoggedIn, (val) => {
               </button>
             </div>
           </div>
+
+          <!-- ── 模板偏好 ── -->
+          <div class="template-section">
+            <span class="style-section-label">模板 <span class="template-hint">可选，留空则自动选择</span></span>
+            <div class="template-pill-row">
+              <button
+                class="template-pill"
+                :class="{ active: selectedTemplate === null }"
+                @click="selectedTemplate = null"
+              >自动</button>
+              <button
+                v-for="tpl in TEMPLATES"
+                :key="tpl.id"
+                class="template-pill"
+                :class="{ active: selectedTemplate === tpl.id }"
+                @click="selectedTemplate = tpl.id"
+              >{{ tpl.label }}</button>
+            </div>
+          </div>
         </div>
 
         <div v-if="errorMessage" class="error-toast">{{ errorMessage }}</div>
@@ -1273,34 +1289,14 @@ watch(() => authStore.isLoggedIn, (val) => {
       </div>
     </div>
 
-    <!-- 分享面板 -->
-    <div v-if="showSharePanel" class="auth-overlay" @click.self="showSharePanel = false">
-      <div class="auth-panel share-panel" :class="themeStore.isDark ? 'is-dark' : 'is-light'">
-        <div class="share-panel-header">
-          <span class="share-panel-title">分享片语</span>
-          <button class="orig-modal-close" @click="showSharePanel = false">✕</button>
-        </div>
-        <p class="share-panel-name">{{ sharePanelItem?.report_title }}</p>
-
-        <div class="share-option-block">
-          <div class="share-option-label">查看链接</div>
-          <div class="share-link-row">
-            <input class="share-link-input" readonly
-              :value="sharePanelItem ? buildFullShareUrl(sharePanelItem.share_url) : ''"
-              @click="($event.target as HTMLInputElement).select()" />
-            <button class="share-copy-btn" @click="copyShareLink">
-              {{ sharePanelCopied ? '✓ 已复制' : '复制' }}
-            </button>
-          </div>
-          <p class="share-option-hint">获得此链接的任何人均可查看</p>
-        </div>
-
-        <div class="share-option-block share-option-edit">
-          <div class="share-option-label">邀请共同回忆 <span class="coming-soon-badge">即将上线</span></div>
-          <p class="share-option-hint">生成专属邀请码，好友登录后可一起编辑此片语</p>
-        </div>
-      </div>
-    </div>
+    <!-- 分享面板 (ShareModal) -->
+    <ShareModal
+      v-if="showSharePanel && sharePanelItem"
+      :shareId="sharePanelItem.share_id"
+      :shareTitle="sharePanelItem.report_title"
+      @close="showSharePanel = false"
+      @updated="fetchShares"
+    />
 
   </div>
 </template>
@@ -1724,6 +1720,52 @@ watch(() => authStore.isLoggedIn, (val) => {
 }
 .is-dark .style-section-label { color: #fff; }
 .is-light .style-section-label { color: #333; }
+
+/* 模板偏好区 */
+.template-section {
+  margin-top: 1rem;
+  padding: 0 0.25rem;
+}
+.template-hint {
+  font-size: 0.72rem;
+  font-weight: 400;
+  opacity: 0.45;
+  margin-left: 0.4rem;
+}
+.template-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.5rem;
+}
+.template-pill {
+  padding: 0.3rem 0.7rem;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  border: 1px solid transparent;
+}
+.is-dark .template-pill {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.55);
+}
+.is-dark .template-pill.active {
+  background: rgba(102, 126, 234, 0.3);
+  border-color: rgba(102, 126, 234, 0.55);
+  color: rgba(255, 255, 255, 0.95);
+}
+.is-light .template-pill {
+  background: rgba(0, 0, 0, 0.04);
+  border-color: rgba(0, 0, 0, 0.1);
+  color: rgba(0, 0, 0, 0.5);
+}
+.is-light .template-pill.active {
+  background: rgba(102, 126, 234, 0.12);
+  border-color: rgba(102, 126, 234, 0.35);
+  color: rgba(102, 126, 234, 0.9);
+}
 
 .style-tab-bar {
   display: flex;

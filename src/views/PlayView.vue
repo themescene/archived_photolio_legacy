@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { useReportStore } from '@/stores/report'
 import { useAuthStore } from '@/stores/auth'
 import { usePlayer } from '@/composables/usePlayer'
+import ShareModal from '@/components/ShareModal.vue'
 import type { ShareInfo } from '@/types'
 
 const router = useRouter()
@@ -108,6 +109,15 @@ const continueWatchFromPrompt = () => {
   startPlay()
 }
 
+// 分享设置面板
+const showShareModal = ref(false)
+type TabKey = 'share' | 'edit' | 'history'
+const shareModalTab = ref<TabKey>('share')
+const openShareModal = (tab: TabKey = 'share') => {
+  shareModalTab.value = tab
+  showShareModal.value = true
+}
+
 // 分享相关
 const shareInfo = ref<ShareInfo | null>(null)
 const isSaving = ref(false)
@@ -190,6 +200,10 @@ onMounted(() => {
               <input class="share-input" readonly :value="fullShareUrl"
                 @click="($event.target as HTMLInputElement)?.select()" />
               <button @click="copyLink" class="share-btn">{{ copySuccess ? '已复制!' : '复制链接' }}</button>
+            </div>
+            <div class="share-action-row">
+              <button @click="openShareModal('edit')" class="share-btn share-btn-edit">编辑</button>
+              <button @click="openShareModal('share')" class="share-btn share-btn-secondary">分享设置</button>
             </div>
           </div>
           <div class="share-section" v-else-if="isSaving">
@@ -293,9 +307,21 @@ onMounted(() => {
           <button v-if="shareInfo" @click="copyLink" class="ctrl-btn share-btn-inline">
             {{ copySuccess ? '已复制!' : '分享链接' }}
           </button>
+          <button v-if="shareInfo" @click="openShareModal('edit')" class="ctrl-btn edit-btn">编辑</button>
+          <button v-if="shareInfo" @click="openShareModal('share')" class="ctrl-btn share-manage-btn">分享</button>
         </div>
       </div>
     </div>
+
+    <!-- 分享设置面板 -->
+    <ShareModal
+      v-if="showShareModal && shareInfo"
+      :shareId="shareInfo.share_id"
+      :shareTitle="reportStore.reportData?.report_title"
+      :initialTab="shareModalTab"
+      @close="showShareModal = false"
+      @updated="() => {}"
+    />
 
     <!-- 未登录提示弹窗 -->
     <Transition name="fade">
@@ -561,6 +587,11 @@ onMounted(() => {
 
 .back-btn { font-size: 0.78rem; padding: 0.35rem 0.75rem; background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.1); }
 .share-btn-inline { font-size: 0.78rem; padding: 0.35rem 0.75rem; background: rgba(102,126,234,0.35); border-color: rgba(102,126,234,0.5); }
+.edit-btn { font-size: 0.78rem; padding: 0.35rem 0.75rem; background: rgba(255,180,50,0.2); border-color: rgba(255,180,50,0.5); color: rgba(255,210,100,0.95); }
+.edit-btn:hover:not(:disabled) { background: rgba(255,180,50,0.35); }
+.share-manage-btn { font-size: 0.78rem; padding: 0.35rem 0.75rem; background: rgba(80,200,120,0.25); border-color: rgba(80,200,120,0.5); color: rgba(160,240,180,0.95); }
+.share-manage-btn:hover:not(:disabled) { background: rgba(80,200,120,0.4); }
+.share-action-row { display: flex; gap: 0.5rem; justify-content: center; margin-top: 0.5rem; }
 .login-hint-btn { font-size: 0.78rem; padding: 0.35rem 0.75rem; background: rgba(255,180,0,0.25); border-color: rgba(255,180,0,0.45); color: rgba(255,220,80,0.95); }
 .login-hint-btn:hover:not(:disabled) { background: rgba(255,180,0,0.4); }
 

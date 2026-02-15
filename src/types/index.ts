@@ -139,6 +139,14 @@ export interface UserUploadData {
   imageFiles: File[]
 }
 
+// ==================== 版本快照 ====================
+
+export interface VersionSnapshot {
+  version_id: string
+  created_at: string
+  report_title: string
+}
+
 // ==================== 分享相关类型 ====================
 
 // 保存分享后返回的信息

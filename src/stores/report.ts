@@ -35,6 +35,9 @@ export const useReportStore = defineStore('report', () => {
   // 文风选择（4 种，默认无选中）
   const selectedStyle = ref<StyleKey | null>(null)
 
+  // 模板偏好（null = 自动，由 AI 决定）
+  const preferredTemplate = ref<TemplateType | null>(null)
+
   // API基础URL（可配置）
   const apiBaseUrl = ref<string>(import.meta.env.VITE_API_BASE_URL || '/api')
 
@@ -240,9 +243,10 @@ export const useReportStore = defineStore('report', () => {
       // 构建请求体 - 使用服务器URL而不是blob URL
       // 如果用户没有选择文风，默认使用'独白'（最通用的风格）
       const reportStyle = selectedStyle.value ?? '独白'
-      const requestBody = {
+      const requestBody: Record<string, unknown> = {
         session_id: sessionId.value,
         style: reportStyle,
+        ...(preferredTemplate.value ? { preferred_template: preferredTemplate.value } : {}),
         rounds: rounds.value.map((round) => ({
           round_index: round.round_index,
           audio_url: round.audio_url || round.audioPreviewUrl || '',  // ✅ 优先使用服务器URL
@@ -491,6 +495,7 @@ export const useReportStore = defineStore('report', () => {
     currentRoundIndex.value = 0
     reportData.value = null
     isProcessing.value = false
+    preferredTemplate.value = null
     clearCache()
   }
 
@@ -531,7 +536,8 @@ export const useReportStore = defineStore('report', () => {
     currentRound,
     reportData,
     isProcessing,
-    selectedStyle,  // 文风选择（StyleKey | null）
+    selectedStyle,       // 文风选择（StyleKey | null）
+    preferredTemplate,   // 模板偏好（TemplateType | null，null = 自动）
     apiBaseUrl,
 
     // Computed

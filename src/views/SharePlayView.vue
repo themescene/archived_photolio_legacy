@@ -2,7 +2,11 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { usePlayer } from '@/composables/usePlayer'
 import { useAuthStore } from '@/stores/auth'
+import ShareModal from '@/components/ShareModal.vue'
 import type { AnnualReportData, EditPermissions } from '@/types'
+
+type StyleKey = '家书' | '独白' | '给兄弟' | '给闺蜜'
+type TabKey = 'share' | 'edit' | 'history'
 
 const props = defineProps<{
   shareId: string
@@ -72,6 +76,71 @@ onUnmounted(() => window.removeEventListener('resize', onResize))
 // 是否有音频
 const hasAudio = computed(() => Boolean(currentEpisode.value?.audio_url))
 
+// 分享设置面板
+const showShareModal = ref(false)
+const shareModalTab = ref<TabKey>('share')
+const openShareModal = (tab: TabKey = 'share') => {
+  shareModalTab.value = tab
+  showShareModal.value = true
+}
+
+// ── 登录弹窗（用于邀请码流程）──
+const showAuthModal = ref(false)
+const authIsRegister = ref(false)
+const authUsername = ref('')
+const authPassword = ref('')
+const authError = ref('')
+const authLoading = ref(false)
+
+const handleQuickAuth = async () => {
+  authError.value = ''
+  authLoading.value = true
+  try {
+    if (authIsRegister.value) {
+      await authStore.register(authUsername.value, authPassword.value)
+    } else {
+      await authStore.login(authUsername.value, authPassword.value)
+    }
+    showAuthModal.value = false
+    authUsername.value = ''
+    authPassword.value = ''
+    // 登录成功后重新尝试消费邀请码
+    if (props.inviteCode) await consumeInviteCode()
+  } catch (e: any) {
+    authError.value = e.message || '操作失败'
+  } finally {
+    authLoading.value = false
+  }
+}
+
+// 收藏到片语集（加入 editors，使分享出现在自己的列表里）
+const isSavingToCollection = ref(false)
+const savedToCollection = ref(false)
+const saveToCollectionError = ref('')
+
+const saveToCollection = async () => {
+  if (!authStore.isLoggedIn || isSavingToCollection.value) return
+  isSavingToCollection.value = true
+  saveToCollectionError.value = ''
+  const tok = localStorage.getItem('auth_token')
+  try {
+    const res = await fetch(`${apiBaseUrl}/share/${props.shareId}/save-to-collection`, {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${tok || ''}` }
+    })
+    const j = await res.json()
+    if (j.status === 'success') {
+      savedToCollection.value = true
+    } else {
+      saveToCollectionError.value = j.message || '保存失败'
+    }
+  } catch {
+    saveToCollectionError.value = '网络错误'
+  } finally {
+    isSavingToCollection.value = false
+  }
+}
+
 // ── 协同编辑权限 ──
 const editPerms = ref<EditPermissions | null>(null)
 const inviteJoinMsg = ref('')  // 邀请码使用结果提示
@@ -94,7 +163,7 @@ const fetchPerms = async () => {
 const consumeInviteCode = async () => {
   if (!props.inviteCode) return
   if (!authStore.isLoggedIn) {
-    inviteJoinMsg.value = '请先登录以接受编辑邀请'
+    showAuthModal.value = true
     return
   }
   const token = localStorage.getItem('auth_token')
@@ -277,6 +346,15 @@ onMounted(async () => {
           <!-- 底部功能行 -->
           <div class="ctrl-footer">
             <a href="/" class="ctrl-btn back-btn">返回</a>
+            <button v-if="editPerms?.can_edit" @click="openShareModal('edit')" class="ctrl-btn edit-btn">编辑</button>
+            <button v-if="editPerms?.can_edit" @click="openShareModal('share')" class="ctrl-btn share-manage-btn">分享</button>
+            <button
+              v-if="authStore.isLoggedIn && !editPerms?.is_owner && !savedToCollection"
+              @click="saveToCollection"
+              class="ctrl-btn collect-btn"
+              :disabled="isSavingToCollection"
+            >{{ isSavingToCollection ? '保存中...' : '加入片语集' }}</button>
+            <span v-if="savedToCollection" class="ctrl-saved-hint">已加入片语集</span>
             <a href="/?action=upload" class="ctrl-btn create-btn">创建我的回忆</a>
           </div>
         </div>
@@ -311,6 +389,35 @@ onMounted(async () => {
         </div>
       </Transition>
     </template>
+
+    <!-- 分享设置面板 -->
+    <ShareModal
+      v-if="showShareModal"
+      :shareId="shareId"
+      :shareTitle="reportData?.report_title"
+      :initialTab="shareModalTab"
+      @close="showShareModal = false"
+      @updated="() => {}"
+    />
+
+    <!-- 邀请码登录弹窗 -->
+    <Transition name="fade">
+      <div v-if="showAuthModal" class="auth-modal-overlay" @click.self="showAuthModal = false">
+        <div class="auth-modal-card">
+          <p class="auth-modal-title">登录以接受编辑邀请</p>
+          <div class="auth-modal-tabs">
+            <button :class="{ active: !authIsRegister }" @click="authIsRegister = false; authError = ''">登录</button>
+            <button :class="{ active: authIsRegister }" @click="authIsRegister = true; authError = ''">注册</button>
+          </div>
+          <input v-model="authUsername" type="text" placeholder="用户名" class="auth-modal-input" @keyup.enter="handleQuickAuth" />
+          <input v-model="authPassword" type="password" placeholder="密码" class="auth-modal-input" @keyup.enter="handleQuickAuth" />
+          <p v-if="authError" class="auth-modal-error">{{ authError }}</p>
+          <button @click="handleQuickAuth" :disabled="authLoading" class="auth-modal-submit">
+            {{ authLoading ? '处理中...' : (authIsRegister ? '注册并加入' : '登录并加入') }}
+          </button>
+        </div>
+      </div>
+    </Transition>
   </div>
 </template>
 
@@ -412,6 +519,45 @@ onMounted(async () => {
 .play-btn:hover:not(:disabled) { background: rgba(102,126,234,0.8); }
 .back-btn { font-size: 0.78rem; padding: 0.35rem 0.75rem; }
 .create-btn { font-size: 0.78rem; padding: 0.35rem 0.75rem; background: rgba(102,126,234,0.35); border-color: rgba(102,126,234,0.5); }
+.edit-btn { font-size: 0.78rem; padding: 0.35rem 0.75rem; background: rgba(255,180,50,0.2); border-color: rgba(255,180,50,0.5); color: rgba(255,210,100,0.95); }
+.edit-btn:hover:not(:disabled) { background: rgba(255,180,50,0.35); }
+.share-manage-btn { font-size: 0.78rem; padding: 0.35rem 0.75rem; background: rgba(80,200,120,0.25); border-color: rgba(80,200,120,0.5); color: rgba(160,240,180,0.95); }
+.share-manage-btn:hover:not(:disabled) { background: rgba(80,200,120,0.4); }
+.collect-btn { font-size: 0.78rem; padding: 0.35rem 0.75rem; background: rgba(200,120,255,0.2); border-color: rgba(200,120,255,0.45); color: rgba(220,170,255,0.95); }
+.collect-btn:hover:not(:disabled) { background: rgba(200,120,255,0.35); }
+.ctrl-saved-hint { font-size: 0.72rem; color: rgba(200,255,200,0.7); padding: 0 0.25rem; }
+
+/* ── 邀请码登录弹窗 ── */
+.auth-modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+  z-index: 500; display: flex; align-items: center; justify-content: center; padding: 1.5rem;
+}
+.auth-modal-card {
+  background: rgba(25,25,35,0.97); border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 16px; padding: 1.75rem 1.5rem; max-width: 320px; width: 100%;
+  backdrop-filter: blur(16px); display: flex; flex-direction: column; gap: 0.75rem;
+}
+.auth-modal-title { font-size: 1rem; font-weight: 700; color: white; text-align: center; margin: 0; }
+.auth-modal-tabs { display: flex; gap: 0.5rem; }
+.auth-modal-tabs button {
+  flex: 1; padding: 0.4rem; border-radius: 8px; border: 1px solid rgba(255,255,255,0.15);
+  background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.55); font-size: 0.88rem; cursor: pointer;
+}
+.auth-modal-tabs button.active { background: rgba(102,126,234,0.35); border-color: rgba(102,126,234,0.55); color: white; }
+.auth-modal-input {
+  padding: 0.65rem 0.9rem; border-radius: 8px; font-size: 0.95rem; outline: none;
+  background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); color: white;
+}
+.auth-modal-input:focus { border-color: rgba(102,126,234,0.6); }
+.auth-modal-input::placeholder { color: rgba(255,255,255,0.35); }
+.auth-modal-error { color: #ff6b6b; font-size: 0.82rem; margin: 0; }
+.auth-modal-submit {
+  padding: 0.7rem; border: none; border-radius: 10px;
+  background: rgba(102,126,234,0.75); color: white; font-size: 0.95rem;
+  font-weight: 600; cursor: pointer; transition: opacity 0.2s;
+}
+.auth-modal-submit:hover:not(:disabled) { opacity: 0.88; }
+.auth-modal-submit:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* 过渡 */
 .fade-enter-active, .fade-leave-active { transition: opacity 0.5s ease; }

@@ -3,6 +3,7 @@ import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
+import ShareModal from '@/components/ShareModal.vue'
 import type { ShareListItem, AnnualReportData, Chapter } from '@/types'
 
 const router = useRouter()
@@ -105,6 +106,21 @@ const formatDate = (isoString: string) => {
   }
 }
 
+// 分享面板
+const showShareModal = ref(false)
+const sharePanelId = ref('')
+const sharePanelTitle = ref('')
+type TabKey = 'share' | 'edit' | 'history'
+const shareModalTab = ref<TabKey>('share')
+
+const openShareModal = (share: ShareListItem, tab: TabKey, e: Event) => {
+  e.stopPropagation()
+  sharePanelId.value = share.share_id
+  sharePanelTitle.value = share.report_title
+  shareModalTab.value = tab
+  showShareModal.value = true
+}
+
 // 切换选择
 const toggleSelect = (shareId: string) => {
   if (selectedShareIds.value.has(shareId)) {
@@ -158,10 +174,7 @@ const mergeShares = async () => {
     const mergedEpisodes: any[] = []
     let totalDuration = 0
 
-    for (let i = 0; i < reports.length; i++) {
-      const report = reports[i]
-      const originalShare = shares.value.find(s => s.share_id === selectedIds[i])
-
+    for (const report of reports) {
       // 记录该章节的信息
       chapters.push({
         title: report.report_title,
@@ -171,7 +184,7 @@ const mergeShares = async () => {
       })
 
       // 拼接 episodes，重新编号 episode_id
-      report.episodes.forEach((ep, idx) => {
+      report.episodes.forEach((ep) => {
         mergedEpisodes.push({
           ...ep,
           episode_id: mergedEpisodes.length
@@ -194,7 +207,7 @@ const mergeShares = async () => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...(authStore.user?.token && { 'Authorization': `Bearer ${authStore.user.token}` })
+        ...(authStore.token && { 'Authorization': `Bearer ${authStore.token}` })
       },
       body: JSON.stringify(mergedReport)
     })
@@ -317,6 +330,8 @@ onMounted(() => {
             <button @click="copyLink(share.share_url, share.share_id)" class="action-btn copy-btn">
               {{ copySuccessId === share.share_id ? '已复制!' : '复制链接' }}
             </button>
+            <button @click="openShareModal(share, 'edit', $event)" class="action-btn edit-btn">编辑</button>
+            <button @click="openShareModal(share, 'share', $event)" class="action-btn share-manage-btn">分享</button>
           </div>
         </div>
       </div>
@@ -353,6 +368,16 @@ onMounted(() => {
         </div>
       </div>
     </div>
+
+    <!-- 分享设置面板 -->
+    <ShareModal
+      v-if="showShareModal && sharePanelId"
+      :shareId="sharePanelId"
+      :shareTitle="sharePanelTitle"
+      :initialTab="shareModalTab"
+      @close="showShareModal = false"
+      @updated="loadShares"
+    />
   </div>
 </template>
 
@@ -832,9 +857,9 @@ onMounted(() => {
   background: #e0e0e0;
 }
 
-.view-btn {
-  background: rgba(102, 126, 234, 0.3);
-}
+.view-btn { background: rgba(102, 126, 234, 0.3); }
+.is-dark .edit-btn { background: rgba(255,180,50,0.15); border-color: rgba(255,180,50,0.4); color: rgba(255,210,100,0.9); }
+.is-light .edit-btn { background: rgba(255,180,50,0.1); border-color: rgba(255,150,0,0.35); color: rgba(180,100,0,0.9); }
 
 .is-dark .view-btn {
   border-color: rgba(102, 126, 234, 0.5);
