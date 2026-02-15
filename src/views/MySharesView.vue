@@ -184,13 +184,27 @@ const mergeShares = async () => {
     let totalDuration = 0
 
     for (const report of reports) {
-      // 记录该章节的信息
-      chapters.push({
-        title: report.report_title,
-        start_index: mergedEpisodes.length,
-        episode_count: report.episodes.length,
-        cover_image: report.episodes[0]?.images[0]?.image_url
-      })
+      const offset = mergedEpisodes.length
+
+      if (report.chapters && report.chapters.length > 0) {
+        // 已是合并报告：展开其内部章节，调整 start_index 偏移，线性叠加
+        for (const ch of report.chapters) {
+          chapters.push({
+            title: ch.title,
+            start_index: offset + ch.start_index,
+            episode_count: ch.episode_count,
+            cover_image: ch.cover_image
+          })
+        }
+      } else {
+        // 普通单报告：整体作为一个章节
+        chapters.push({
+          title: report.report_title,
+          start_index: offset,
+          episode_count: report.episodes.length,
+          cover_image: report.episodes[0]?.images[0]?.image_url
+        })
+      }
 
       // 拼接 episodes，重新编号 episode_id
       report.episodes.forEach((ep) => {

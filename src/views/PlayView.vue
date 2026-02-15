@@ -360,7 +360,6 @@ onMounted(() => {
               </div>
               <div class="chapter-info">
                 <h4 class="chapter-title">{{ chapter.title }}</h4>
-                <p class="chapter-meta">共 {{ chapter.episode_count }} 章</p>
               </div>
             </div>
           </div>
