@@ -404,7 +404,7 @@ const textContent = ref('')
 const errorMessage = ref('')
 
 // ── 文风滤镜系统 ──
-// 各文风的颜色（浅色/深色主题各一套，用 CSS 变量实现）
+// 各文风的颜色（浅色/深色主题各一套）
 const STYLE_COLORS: Record<StyleKey | 'user', { light: string; dark: string }> = {
   user:   { light: '#333333', dark: '#e0e0e0' },
   家书:   { light: '#9c5a1a', dark: '#e8a87c' },
@@ -416,49 +416,59 @@ const STYLE_LABELS: Record<StyleKey, string> = {
   家书: '给家人', 独白: '给自己', 给兄弟: '给兄弟', 给闺蜜: '给闺蜜',
 }
 
-// 当前激活的文风（null = 未选择）
+// 当前激活的文风（null = 原文模式）
 const activeStyle = ref<StyleKey | null>(null)
-// 每个文风的转换结果缓存（避免重复请求）
-const styleCache = ref<Partial<Record<StyleKey, string>>>({})
-// 原始 ASR/用户输入文字（永久保留，切换文风时作为输入基准）
+// 原始 ASR/用户输入文字（永久基准）
 const originalText = ref('')
 // 是否正在应用文风（流式中）
 const styleLoading = ref(false)
 // 是否显示"查看原文"弹层
 const showOriginalTextModal = ref(false)
+// 用于中断正在进行的文风请求
+let _styleAbort: AbortController | null = null
 
-// ── 段落着色 (segments) ──
-// 将文字按段落切分，记录每段属于哪个文风，用于彩色预览
+// ── 段落着色系统 ──
+// 每段文字独立追踪原文和各文风缓存
 interface SegmentInfo {
   id: string
-  content: string           // 当前显示文字
-  originalContent: string   // 原始 ASR/用户文字
-  style: StyleKey | 'user'  // 当前文风归属
-  cache: Partial<Record<StyleKey, string>>
+  originalContent: string   // 该段原文（用户输入/ASR）
+  style: StyleKey | 'user'  // 当前显示的文风
+  cache: Partial<Record<StyleKey, string>>  // 各文风缓存
 }
 const segments = ref<SegmentInfo[]>([])
 
 // 编辑器 DOM ref（contenteditable div）
 const editorEl = ref<HTMLDivElement | null>(null)
-let _editorUpdating = false  // 防止递归更新
+let _editorUpdating = false
 
 const _segId = () => `s${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
 
-/** 从纯文本初始化 segments（每行一个段落） */
+/** 获取段落当前应显示的文字 */
+const getSegDisplay = (seg: SegmentInfo, style: StyleKey | null): string => {
+  if (!style) return seg.originalContent
+  return seg.cache[style] ?? seg.originalContent
+}
+
+/** 获取段落的显示文风（用于染色） */
+const getSegDisplayStyle = (seg: SegmentInfo, style: StyleKey | null): StyleKey | 'user' => {
+  if (!style) return 'user'
+  return seg.cache[style] ? style : 'user'
+}
+
+/** 从纯文本初始化 segments（每行一段，标记为 user） */
 const initSegmentsFromText = (text: string) => {
   const paras = text.split('\n')
   segments.value = paras.map(p => ({
-    id: _segId(), content: p, originalContent: p,
+    id: _segId(), originalContent: p,
     style: 'user' as const, cache: {},
   }))
 }
 
-/** 将 segments 渲染到 contenteditable，保留光标 */
+/** 将 segments 渲染到 contenteditable，染色显示 */
 const renderEditor = () => {
   if (!editorEl.value || _editorUpdating) return
   _editorUpdating = true
 
-  // 保存光标偏移
   const sel = window.getSelection()
   let savedRange: Range | null = null
   if (sel && sel.rangeCount > 0) {
@@ -466,29 +476,37 @@ const renderEditor = () => {
   }
 
   const isDark = themeStore.isDark
+  const curStyle = activeStyle.value
   const html = segments.value.map(seg => {
-    const col = isDark ? STYLE_COLORS[seg.style].dark : STYLE_COLORS[seg.style].light
-    const esc = seg.content.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    return `<span data-id="${seg.id}" data-style="${seg.style}" style="color:${col}">${esc}</span>`
+    const displayStyle = getSegDisplayStyle(seg, curStyle)
+    const col = isDark ? STYLE_COLORS[displayStyle].dark : STYLE_COLORS[displayStyle].light
+    const content = getSegDisplay(seg, curStyle)
+    const esc = content.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    return `<span data-id="${seg.id}" data-style="${displayStyle}" style="color:${col}">${esc}</span>`
   }).join('<br>')
   editorEl.value.innerHTML = html
 
-  // 恢复光标（尽力而为）
   if (savedRange && sel) {
     try { sel.removeAllRanges(); sel.addRange(savedRange) } catch { /* ignore */ }
   }
   _editorUpdating = false
 }
 
-/** contenteditable input 事件：解析改动，将变更段标为 'user' */
+/** 同步 textContent（用于提交时读取） */
+const syncTextContent = () => {
+  const curStyle = activeStyle.value
+  textContent.value = segments.value.map(s => getSegDisplay(s, curStyle)).join('\n')
+}
+
+/** contenteditable input 事件：检测用户编辑 */
 const onSegmentEditorInput = () => {
   if (_editorUpdating || !editorEl.value) return
   const spans = Array.from(editorEl.value.querySelectorAll<HTMLElement>('[data-id]'))
   if (!spans.length) {
-    // 用户清空了所有内容
     const txt = editorEl.value.textContent || ''
     textContent.value = txt
-    segments.value = txt ? [{ id: _segId(), content: txt, originalContent: txt, style: 'user', cache: {} }] : []
+    originalText.value = txt
+    segments.value = txt ? [{ id: _segId(), originalContent: txt, style: 'user', cache: {} }] : []
     return
   }
   const updated: SegmentInfo[] = []
@@ -497,19 +515,21 @@ const onSegmentEditorInput = () => {
     const newText = span.textContent ?? ''
     const existing = segments.value.find(s => s.id === id)
     if (existing) {
-      if (existing.content !== newText) {
-        // Changed → mark user-edited, preserve original and other-style caches
-        updated.push({ ...existing, content: newText, style: 'user' })
+      const curDisplay = getSegDisplay(existing, activeStyle.value)
+      if (curDisplay !== newText) {
+        // 用户编辑了内容 → 这段变成新的原文，清除所有缓存
+        updated.push({ ...existing, originalContent: newText, style: 'user', cache: {} })
       } else {
         updated.push(existing)
       }
     } else {
-      // New span inserted by browser (e.g. after Enter key split)
-      updated.push({ id, content: newText, originalContent: newText, style: 'user', cache: {} })
+      // 浏览器插入的新 span（如回车换行）
+      updated.push({ id, originalContent: newText, style: 'user', cache: {} })
     }
   })
   segments.value = updated
-  textContent.value = updated.map(s => s.content).join('\n')
+  originalText.value = updated.map(s => s.originalContent).join('\n')
+  syncTextContent()
 }
 
 /** paste: 剥除 HTML，只插入纯文字 */
@@ -531,7 +551,6 @@ const startImmediateASR = async (audioFile: File) => {
   textContent.value = ''
   segments.value = []
   originalText.value = ''
-  styleCache.value = {}
   activeStyle.value = null
   reportStore.selectedStyle = null
 
@@ -564,7 +583,6 @@ const startImmediateASR = async (audioFile: File) => {
           const msg = JSON.parse(raw)
           if (msg.type === 'text') {
             textContent.value += msg.text
-            // 流式转写：立即更新 segments 并渲染到编辑器，让文字逐字出现
             initSegmentsFromText(textContent.value)
             renderEditor()
           } else if (msg.type === 'done') {
@@ -580,7 +598,6 @@ const startImmediateASR = async (audioFile: File) => {
         } catch { /* skip malformed */ }
       }
     }
-    // 转写完成但没有文字 → 提示用户手动输入
     if (!textContent.value.trim()) {
       errorMessage.value = '未能识别语音内容，请手动输入文字，或重新录音。'
     }
@@ -596,64 +613,57 @@ const startImmediateASR = async (audioFile: File) => {
 }
 
 // ── 文风转换 ──
-/** 应用文风滤镜（流式，支持缓存和增量） */
+
+/** 切换到原文模式 */
+const switchToOriginal = () => {
+  if (_styleAbort) { _styleAbort.abort(); _styleAbort = null }
+  activeStyle.value = null
+  reportStore.selectedStyle = null
+  syncTextContent()
+  renderEditor()
+}
+
+/** 应用文风滤镜（流式，支持段落级缓存和增量处理）
+ *
+ * 逻辑：
+ * - 点击不同滤镜 → 切换到该滤镜，已缓存段落直接显示，未缓存段落发 LLM
+ * - 点击当前激活滤镜 → 检查是否有新未处理段落，有则增量处理，无则不操作
+ * - 点击"原文" → switchToOriginal()
+ */
 const applyStyleFilter = async (style: StyleKey) => {
-  if (styleLoading.value) return
+  if (styleLoading.value || isGenerating.value) return
 
-  // 同风格二次点击 → 取消/还原到原文
-  if (activeStyle.value === style) {
-    activeStyle.value = null
-    reportStore.selectedStyle = null
-    textContent.value = originalText.value
-    initSegmentsFromText(originalText.value)
-    renderEditor()
-    return
-  }
-
-  // 保存当前文风缓存
-  if (activeStyle.value) {
-    styleCache.value[activeStyle.value] = textContent.value
-  }
-
-  // 有缓存 → 直接应用
-  if (styleCache.value[style]) {
-    textContent.value = styleCache.value[style]!
-    activeStyle.value = style
-    reportStore.selectedStyle = style
-    // 标记 segments 全部为该文风
-    segments.value = segments.value.map(s => ({
-      ...s, content: s.cache[style] ?? s.content, style,
-    }))
-    renderEditor()
-    return
-  }
-
-  // 无缓存 → 增量处理
-  // 找出哪些段落还不是目标文风
-  const needConvert = segments.value.filter(s => !s.cache[style])
-  const alreadyDone = segments.value.filter(s => !!s.cache[style])
-  const context = alreadyDone.map(s => s.cache[style]).join('\n')
-  const textToConvert = needConvert.map(s => s.originalContent || s.content).join('\n')
-
-  if (!textToConvert.trim()) {
-    // All cached — patch missing pieces
-    textContent.value = segments.value.map(s => s.cache[style] ?? s.content).join('\n')
-    activeStyle.value = style
-    reportStore.selectedStyle = style
-    renderEditor()
-    return
-  }
-
-  styleLoading.value = true
+  // 切换到目标文风
   activeStyle.value = style
   reportStore.selectedStyle = style
 
-  // 将未转换段落的 content 清空用于流式填入
+  // 分析哪些段落需要处理
+  const needConvert = segments.value.filter(s => !s.cache[style] && s.originalContent.trim())
+  const alreadyDone = segments.value.filter(s => !!s.cache[style])
+
+  // 所有段落都已缓存 → 直接渲染，然后生成报告
+  if (needConvert.length === 0) {
+    syncTextContent()
+    renderEditor()
+    _setupRoundForGeneration()
+    void _generateReport()
+    return
+  }
+
+  // 同风格点击但有新内容 / 不同风格切换
+  // 先渲染已缓存部分（缓存段落立即显示，未缓存段落显示原文颜色）
+  renderEditor()
+
+  // 收集已缓存的文字作为上下文，待处理段落的原文
+  const context = alreadyDone.map(s => s.cache[style]!).join('\n')
+  const textToConvert = needConvert.map(s => s.originalContent).join('\n')
+
+  styleLoading.value = true
+  if (_styleAbort) _styleAbort.abort()
+  _styleAbort = new AbortController()
+
   let streamAccumulated = ''
-  const baseText = segments.value.map(s =>
-    s.cache[style] ? (s.cache[style] ?? '') : ''
-  ).join('\n')
-  textContent.value = baseText
+  let _styleHadError = false
 
   try {
     const resp = await fetch(`${reportStore.apiBaseUrl}/apply-style`, {
@@ -665,6 +675,7 @@ const applyStyleFilter = async (style: StyleKey) => {
         context,
         is_incremental: alreadyDone.length > 0,
       }),
+      signal: _styleAbort.signal,
     })
     if (!resp.ok) throw new Error(`风格转换失败 (${resp.status})`)
     if (!resp.body) throw new Error('响应体为空')
@@ -687,38 +698,96 @@ const applyStyleFilter = async (style: StyleKey) => {
           const msg = JSON.parse(raw)
           if (msg.type === 'token') {
             streamAccumulated += msg.text
-            // 拼接已转换部分 + 流式新内容
-            textContent.value = (alreadyDone.length > 0 ? context + '\n' : '') + streamAccumulated
+            // 流式更新：已缓存部分 + 正在生成的部分
+            const cachedPart = alreadyDone.map(s => s.cache[style]!).join('\n')
+            textContent.value = cachedPart + (cachedPart ? '\n' : '') + streamAccumulated
           } else if (msg.type === 'done') {
-            // 写入缓存、更新 segments
+            // LLM 完成 → 写入各段落的缓存
             const finalConverted = streamAccumulated
-            styleCache.value[style] = (context ? context + '\n' : '') + finalConverted
-            textContent.value = styleCache.value[style]!
-            // 更新各段落的 cache
             const newParagraphs = finalConverted.split('\n')
-            needConvert.forEach((seg, i) => {
-              seg.cache[style] = newParagraphs[i] ?? seg.content
-              seg.style = style
-            })
+            // 将结果按段落分配到 needConvert 的 cache 中
+            // 如果 LLM 输出段落数 !== needConvert 段落数，将整体作为最后一段的缓存
+            if (newParagraphs.length === needConvert.length) {
+              needConvert.forEach((seg, i) => {
+                seg.cache[style] = newParagraphs[i]!
+                seg.style = style
+              })
+            } else {
+              // LLM 可能合并/拆分了段落，将全部结果按比例分配
+              // 简单策略：全部赋给第一个待处理段落，其余置空字符串
+              needConvert.forEach((seg, i) => {
+                if (i === 0) {
+                  seg.cache[style] = finalConverted
+                } else {
+                  seg.cache[style] = ''
+                }
+                seg.style = style
+              })
+            }
             alreadyDone.forEach(seg => { seg.style = style })
-            segments.value = [...segments.value].map(s => ({ ...s, style }))
+            syncTextContent()
             renderEditor()
           } else if (msg.type === 'error') {
             console.warn('[Style]', msg.message)
+            _styleHadError = true
           }
         } catch { /* skip */ }
       }
     }
+    // 流式完成且无错误 → 用当前数据生成完整报告（一波完成，不再需要点"完成"按钮来触发）
+    if (!_styleHadError) {
+      _setupRoundForGeneration()
+      void _generateReport()
+    }
   } catch (e: any) {
+    if (e?.name === 'AbortError') return  // 被新请求中断，不回退
     console.warn('文风转换失败:', e)
-    // 回退
+    // 回退到原文
     activeStyle.value = null
     reportStore.selectedStyle = null
-    textContent.value = originalText.value
-    initSegmentsFromText(originalText.value)
+    syncTextContent()
     renderEditor()
   } finally {
     styleLoading.value = false
+    _styleAbort = null
+  }
+}
+
+// ── 报告生成辅助 ──
+
+/**
+ * 用当前已有信息（analyzeImage结果 + textContent）填充 currentRound，
+ * 为 generateReport 做准备，跳过冗余的 processCurrentRound（避免二次ASR）。
+ */
+const _setupRoundForGeneration = () => {
+  if (!reportStore.currentRound) return
+  // 将当前展示文字（可能已应用文风）作为 asr_text
+  reportStore.currentRound.asr_text = textContent.value
+  // 从 analyzeImage 的结果构造 image_tags（visual_tags + ocr_text）
+  if (imageAnalysis.value) {
+    reportStore.currentRound.image_tags = [{
+      image_index: 0,
+      ocr_text: imageAnalysis.value.ocr_text || '',
+      visual_tags: imageAnalysis.value.visual_tags || [],
+    }]
+  }
+}
+
+/**
+ * 生成完整报告（异步，管理 isGenerating 状态）。
+ * 调用方不 await，让它在后台运行；isGenerating 会在同步阶段立即置 true，
+ * 保证 styleLoading 置 false 前 tab 已锁定。
+ */
+const _generateReport = async () => {
+  if (isGenerating.value) return  // 已有生成任务在跑，忽略
+  isGenerating.value = true
+  errorMessage.value = ''
+  try {
+    await reportStore.generateReport()
+  } catch (e: any) {
+    errorMessage.value = `生成回忆失败：${(e as any).message || '请重试'}`
+  } finally {
+    isGenerating.value = false
   }
 }
 
@@ -727,6 +796,7 @@ const isRecording = ref(false)
 const recordingTime = ref(0)
 const recordingCompleted = ref(false)
 let mediaRecorder: MediaRecorder | null = null
+let mediaStream: MediaStream | null = null  // 保存 stream 引用以便释放麦克风
 let audioChunks: Blob[] = []
 let recordingTimer: number | null = null
 // audioInput 已移除（上传音频功能已注释）
@@ -759,6 +829,7 @@ const startRecording = async () => {
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
     })
+    mediaStream = stream  // 保存引用以便 stopRecording 时释放
 
     const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
       ? 'audio/webm;codecs=opus'
@@ -778,7 +849,11 @@ const startRecording = async () => {
       const fileName = `recording_${Date.now()}.${ext}`
       const audioFile = new File([audioBlob], fileName, { type: mimeType })
       reportStore.setCurrentAudio(audioFile)
-      stream.getTracks().forEach(track => track.stop())
+      // 立即释放麦克风，停止浏览器占用指示
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(track => track.stop())
+        mediaStream = null
+      }
       recordingCompleted.value = true
       errorMessage.value = ''
       // 录音停止后立即开始 ASR 转写，结果流式注入编辑框
@@ -815,6 +890,14 @@ const stopRecording = () => {
       clearInterval(recordingTimer)
       recordingTimer = null
     }
+    // 备用释放：如果 onstop 回调中未能释放（边缘情况保护）
+    // onstop 中会再次检查并置 null，这里延迟释放确保 onstop 优先处理
+    setTimeout(() => {
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(track => track.stop())
+        mediaStream = null
+      }
+    }, 3000)
   }
 }
 
@@ -834,34 +917,30 @@ const appendQuestion = (question: string) => {
 const isGenerating = ref(false)
 
 const handleFinish = async () => {
-  // 验证
-  const hasAudio = !!reportStore.currentRound?.audioFile
-  const hasText = !!textContent.value.trim()
+  // 正在生成中，按钮已被 disabled，此处保护性检查
+  if (isGenerating.value) return
 
-  if (!hasAudio && !hasText) {
-    errorMessage.value = '请输入文字或录制/上传音频'
+  // 报告已就绪 → 直接跳转（样式 tab 点击时已完成所有处理）
+  if (reportStore.reportData) {
+    router.push('/play')
+    return
+  }
+
+  // 兜底：用户直接打字/录音后未点任何文风 tab，触发一次生成
+  const hasText = !!textContent.value.trim()
+  if (!hasText) {
+    errorMessage.value = '请先录入内容，或选择一个文风'
     return
   }
 
   isGenerating.value = true
   errorMessage.value = ''
-
   try {
-    // 设置文字内容
-    if (hasText) {
-      reportStore.setCurrentText(textContent.value.trim())
-    }
-
-    // 处理当前轮次
-    await reportStore.processCurrentRound()
-
-    // 生成报告
+    _setupRoundForGeneration()
     await reportStore.generateReport()
-
-    // 跳转到播放页
     router.push('/play')
-  } catch (error: any) {
-    errorMessage.value = error.message || '生成失败，请重试'
+  } catch (e: any) {
+    errorMessage.value = e.message || '生成失败，请重试'
   } finally {
     isGenerating.value = false
   }
@@ -919,6 +998,11 @@ onUnmounted(() => {
   if (subtitleRotateTimer) clearInterval(subtitleRotateTimer)
   if (recordingTimer) clearInterval(recordingTimer)
   if (isRecording.value) stopRecording()
+  // 确保组件销毁时释放麦克风
+  if (mediaStream) {
+    mediaStream.getTracks().forEach(track => track.stop())
+    mediaStream = null
+  }
   if (selectedImageUrl.value) URL.revokeObjectURL(selectedImageUrl.value)
   _createdObjectURLs.forEach(url => URL.revokeObjectURL(url))
 })
@@ -1140,22 +1224,24 @@ watch(() => authStore.isLoggedIn, (val) => {
           <div class="style-section">
             <span class="style-section-label">文风</span>
             <div class="style-tab-bar">
+              <!-- 原文 tab -->
+              <button
+                class="style-tab style-tab--original"
+                :class="{ active: !activeStyle }"
+                :disabled="styleLoading || isGenerating"
+                @click="switchToOriginal"
+              >原文</button>
               <button
                 v-for="style in (['家书','独白','给兄弟','给闺蜜'] as StyleKey[])"
                 :key="style"
                 class="style-tab"
                 :class="[`style-tab--${style}`, { active: activeStyle === style, 'is-loading': styleLoading && activeStyle === style }]"
-                :disabled="styleLoading && activeStyle !== style"
+                :disabled="styleLoading || isGenerating"
                 @click="applyStyleFilter(style)"
               >
                 <span v-if="styleLoading && activeStyle === style" class="btn-spinner"></span>
                 {{ STYLE_LABELS[style] }}
               </button>
-              <button
-                v-if="activeStyle && originalText"
-                class="original-text-btn"
-                @click="showOriginalTextModal = true"
-              >查看原文</button>
             </div>
           </div>
         </div>
@@ -1163,8 +1249,8 @@ watch(() => authStore.isLoggedIn, (val) => {
         <div v-if="errorMessage" class="error-toast">{{ errorMessage }}</div>
 
         <footer class="compose-footer-actions">
-          <button @click="handleFinish" :disabled="isGenerating" class="submit-finish-btn">
-            {{ isGenerating ? '正在整理...' : '完成' }}
+          <button @click="handleFinish" :disabled="isGenerating || styleLoading" class="submit-finish-btn">
+            {{ styleLoading ? '文风处理中...' : isGenerating ? '生成中...' : '完成' }}
           </button>
         </footer>
       </main>
@@ -1216,18 +1302,6 @@ watch(() => authStore.isLoggedIn, (val) => {
       </div>
     </div>
 
-    <!-- 查看原文 弹层 -->
-    <div v-if="showOriginalTextModal" class="orig-modal-overlay" @click.self="showOriginalTextModal = false">
-      <div class="orig-modal" :class="themeStore.isDark ? 'is-dark' : 'is-light'">
-        <div class="orig-modal-header">
-          <span class="orig-modal-title">原始录音文字</span>
-          <button class="orig-modal-close" @click="showOriginalTextModal = false">✕</button>
-        </div>
-        <div class="orig-modal-body">
-          <p v-for="(line, i) in originalText.split('\n')" :key="i" class="orig-line">{{ line }}</p>
-        </div>
-      </div>
-    </div>
   </div>
 </template>
 
@@ -1623,7 +1697,7 @@ watch(() => authStore.isLoggedIn, (val) => {
 
 /* ── 录音前占位提示 ── */
 .record-hint-placeholder {
-  min-height: 80px;
+  min-height: 60px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1692,11 +1766,13 @@ watch(() => authStore.isLoggedIn, (val) => {
 .style-tab:disabled { opacity: 0.3; cursor: not-allowed; }
 
 /* 每个文风的颜色变量 —— 深色主题 */
+.style-tab--original { --sc: #e0e0e0; }
 .style-tab--家书   { --sc: #e8a87c; }
 .style-tab--独白   { --sc: #89b4d8; }
 .style-tab--给兄弟 { --sc: #82d4a3; }
 .style-tab--给闺蜜 { --sc: #f09cc4; }
 /* 浅色主题覆盖 */
+:root:not(.dark) .style-tab--original { --sc: #333333; }
 :root:not(.dark) .style-tab--家书   { --sc: #9c5a1a; }
 :root:not(.dark) .style-tab--独白   { --sc: #1a5a9c; }
 :root:not(.dark) .style-tab--给兄弟 { --sc: #1a7a3a; }
@@ -1741,10 +1817,9 @@ watch(() => authStore.isLoggedIn, (val) => {
 .is-light .submit-finish-btn { background: #111; color: white; }
 .submit-finish-btn:active { transform: scale(0.98); }
 
-/* 错字层次区 */
+/* 编辑区域 */
 .editor-body {
-  min-height: 180px;
-  margin-bottom: 1rem;
+  margin-bottom: 0.5rem;
 }
 
 /* .audio-record-ui / .timer-text 已移除（录音控制现在内联在标签栏） */
@@ -2170,7 +2245,7 @@ watch(() => authStore.isLoggedIn, (val) => {
 }
 
 .segment-editor {
-  min-height: 120px;
+  min-height: 80px;
   max-height: 320px;
   overflow-y: auto;
   padding: 12px 14px;
