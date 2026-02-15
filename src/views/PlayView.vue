@@ -78,13 +78,14 @@ const handleStartPlay = async () => {
   if (!authStore.isLoggedIn) {
     linkCopiedForPrompt.value = false
     if (fullShareUrl.value) {
+      const text = fullShareUrl.value + SHARE_MSG
       try {
-        await navigator.clipboard.writeText(fullShareUrl.value)
+        await navigator.clipboard.writeText(text)
         linkCopiedForPrompt.value = true
       } catch {
         try {
           const input = document.createElement('input')
-          input.value = fullShareUrl.value
+          input.value = text
           document.body.appendChild(input)
           input.select()
           document.execCommand('copy')
@@ -145,15 +146,18 @@ const autoSaveShare = async () => {
   }
 }
 
+const SHARE_MSG = `\n\n亲爱的朋友：\n\n新年快乐！好久不见，十分想念，不知道你近来如何？\n\n辞旧迎新之际，我把这一年的回忆做成了"记忆海报"分享给你 ，也想看看你这一年过得怎么样？\n\n看一看：点开链接，阅览由 AI 辅助生成的记忆描写，重温那些跃然纸上的时光 。`
+
 const copyLink = async () => {
   if (!fullShareUrl.value) return
+  const text = fullShareUrl.value + SHARE_MSG
   try {
-    await navigator.clipboard.writeText(fullShareUrl.value)
+    await navigator.clipboard.writeText(text)
     copySuccess.value = true
     setTimeout(() => { copySuccess.value = false }, 2000)
   } catch {
     const input = document.createElement('input')
-    input.value = fullShareUrl.value
+    input.value = text
     document.body.appendChild(input)
     input.select()
     document.execCommand('copy')

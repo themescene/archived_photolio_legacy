@@ -65,8 +65,11 @@ const copyText = async (text: string, onSuccess: () => void) => {
   onSuccess()
 }
 
+const SHARE_MSG = `\n\n亲爱的朋友：\n\n新年快乐！好久不见，十分想念，不知道你近来如何？\n\n辞旧迎新之际，我把这一年的回忆做成了"记忆海报"分享给你 ，也想看看你这一年过得怎么样？\n\n看一看：点开链接，阅览由 AI 辅助生成的记忆描写，重温那些跃然纸上的时光 。`
+const INVITE_EXTRA = `\n\n传一个：也期盼你分享你的瞬间，让我们共创一段专属的记忆 。`
+
 const copyViewLink = () => {
-  copyText(viewLink.value, () => {
+  copyText(viewLink.value + SHARE_MSG, () => {
     viewLinkCopied.value = true
     setTimeout(() => { viewLinkCopied.value = false }, 2500)
   })
@@ -103,7 +106,7 @@ const generateInviteLink = async () => {
 }
 
 const copyInviteLink = () => {
-  copyText(inviteLink.value, () => {
+  copyText(inviteLink.value + SHARE_MSG + INVITE_EXTRA, () => {
     inviteLinkCopied.value = true
     setTimeout(() => { inviteLinkCopied.value = false }, 2500)
   })
