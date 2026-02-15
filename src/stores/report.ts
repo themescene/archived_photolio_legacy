@@ -311,12 +311,16 @@ export const useReportStore = defineStore('report', () => {
       // 获取封面缩略图（从第一个round）
       const coverThumbnail = rounds.value[0]?.thumbnail_url
 
+      // 始终将文风写入 report（无选择时默认 '独白'），保证打开编辑时能正确回显
+      const styleToSave = selectedStyle.value ?? '独白'
+      const reportToSave = { ...reportData.value, report_style: styleToSave }
+
       const response = await fetch(`${apiBaseUrl.value}/save-share`, {
         method: 'POST',
         headers,
         body: JSON.stringify({
           session_id: sessionId.value,
-          report: reportData.value,
+          report: reportToSave,
           cover_thumbnail: coverThumbnail  // 传递缩略图URL
         })
       })

@@ -40,6 +40,40 @@ const mergeTitle = ref('')
 const isMerging = ref(false)
 const mergeError = ref('')
 
+// 删除确认
+const deleteConfirmId = ref<string | null>(null)
+const isDeleting = ref(false)
+
+const confirmDelete = (shareId: string, e: Event) => {
+  e.stopPropagation()
+  deleteConfirmId.value = shareId
+}
+
+const cancelDelete = () => {
+  deleteConfirmId.value = null
+}
+
+const executeDelete = async () => {
+  if (!deleteConfirmId.value) return
+  isDeleting.value = true
+  try {
+    const res = await fetch(`/api/share/${deleteConfirmId.value}`, {
+      method: 'DELETE',
+      headers: authStore.token ? { 'Authorization': `Bearer ${authStore.token}` } : {}
+    })
+    if (!res.ok) {
+      const data = await res.json()
+      throw new Error(data.message || '删除失败')
+    }
+    deleteConfirmId.value = null
+    await loadShares()
+  } catch (err: any) {
+    alert(err.message || '删除失败')
+  } finally {
+    isDeleting.value = false
+  }
+}
+
 // 计算默认的合并标题
 const defaultMergeTitle = computed(() => {
   return Array.from(selectedShareIds.value)
@@ -358,6 +392,7 @@ onMounted(() => {
             </button>
             <button @click="openShareModal(share, 'edit', $event)" class="action-btn edit-btn">编辑</button>
             <button @click="openShareModal(share, 'share', $event)" class="action-btn share-manage-btn">分享</button>
+            <button @click="confirmDelete(share.share_id, $event)" class="action-btn delete-btn">删除</button>
           </div>
         </div>
       </div>
@@ -391,6 +426,20 @@ onMounted(() => {
               {{ isMerging ? '合并中...' : '确认合并' }}
             </button>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 删除确认对话框 -->
+    <div v-if="deleteConfirmId" class="modal-overlay" @click.self="cancelDelete">
+      <div class="merge-dialog">
+        <h3>删除片语</h3>
+        <p class="merge-hint">确定要删除这条片语吗？此操作不可撤销。</p>
+        <div class="merge-dialog-actions">
+          <button @click="cancelDelete" class="merge-cancel-btn">取消</button>
+          <button @click="executeDelete" class="delete-confirm-btn" :disabled="isDeleting">
+            {{ isDeleting ? '删除中...' : '确认删除' }}
+          </button>
         </div>
       </div>
     </div>
@@ -886,6 +935,25 @@ onMounted(() => {
 .view-btn { background: rgba(102, 126, 234, 0.3); }
 .is-dark .edit-btn { background: rgba(255,180,50,0.15); border-color: rgba(255,180,50,0.4); color: rgba(255,210,100,0.9); }
 .is-light .edit-btn { background: rgba(255,180,50,0.1); border-color: rgba(255,150,0,0.35); color: rgba(180,100,0,0.9); }
+.is-dark .delete-btn { background: rgba(255,80,80,0.1); border-color: rgba(255,80,80,0.35); color: rgba(255,120,120,0.9); }
+.is-dark .delete-btn:hover { background: rgba(255,80,80,0.25); }
+.is-light .delete-btn { background: rgba(255,80,80,0.08); border-color: rgba(200,50,50,0.3); color: rgba(180,30,30,0.9); }
+.is-light .delete-btn:hover { background: rgba(255,80,80,0.18); }
+
+.delete-confirm-btn {
+  flex: 1;
+  padding: 0.75rem 1rem;
+  border: none;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  background: rgba(220, 50, 50, 0.8);
+  color: white;
+}
+.delete-confirm-btn:hover:not(:disabled) { background: rgba(220, 50, 50, 1); }
+.delete-confirm-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .is-dark .view-btn {
   border-color: rgba(102, 126, 234, 0.5);

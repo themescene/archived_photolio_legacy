@@ -167,6 +167,18 @@ const goBack = () => {
   router.push('/')
 }
 
+const refreshReportData = async () => {
+  if (!shareInfo.value) return
+  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || '/api'
+  try {
+    const res = await fetch(`${apiBaseUrl}/share/${shareInfo.value.share_id}`)
+    const j = await res.json()
+    if (j.status === 'success' && j.data?.report) {
+      reportData.value = j.data.report
+    }
+  } catch { /* silent */ }
+}
+
 onMounted(() => {
   if (!reportStore.reportData) {
     router.push('/')
@@ -186,6 +198,12 @@ onMounted(() => {
       <div v-if="!hasStarted" class="cover-page"
         :style="{ backgroundImage: coverBg ? `url(${coverBg})` : undefined }">
         <div class="cover-overlay"></div>
+        <!-- 返回按钮（从主页进入时显示） -->
+        <button @click="router.back()" class="cover-back-btn" aria-label="返回">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
         <div class="cover-content">
           <h1 class="cover-title">{{ reportStore.reportData?.report_title || '即将开始...' }}</h1>
           <button @click="handleStartPlay" class="start-button"
@@ -249,6 +267,9 @@ onMounted(() => {
               :images="currentImages"
               :currentImageIndex="currentImageIndex"
             />
+            <div v-if="currentEpisode.author_display_name" class="episode-author-badge">
+              ✍️ {{ currentEpisode.author_display_name }}
+            </div>
           </div>
         </Transition>
 
@@ -285,7 +306,9 @@ onMounted(() => {
             @click="previousEpisode"
             class="ctrl-btn nav-btn"
             :disabled="currentEpisodeIndex === 0">
-            ⏮ 上一章
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:middle;margin-right:3px">
+              <polygon points="19,5 9,12 19,19"/><rect x="5" y="5" width="2.5" height="14"/>
+            </svg>上一章
           </button>
 
           <button v-if="hasAudio"
@@ -299,7 +322,9 @@ onMounted(() => {
             @click="nextEpisode"
             class="ctrl-btn nav-btn"
             :disabled="currentEpisodeIndex === totalEpisodes - 1">
-            下一章 ⏭
+            下一章<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:middle;margin-left:3px">
+              <polygon points="5,5 15,12 5,19"/><rect x="16.5" y="5" width="2.5" height="14"/>
+            </svg>
           </button>
         </div>
 
@@ -321,8 +346,9 @@ onMounted(() => {
       :shareId="shareInfo.share_id"
       :shareTitle="reportStore.reportData?.report_title"
       :initialTab="shareModalTab"
+      :initialEpisodeIdx="currentEpisodeIndex"
       @close="showShareModal = false"
-      @updated="() => {}"
+      @updated="refreshReportData"
     />
 
     <!-- 未登录提示弹窗 -->
@@ -380,6 +406,24 @@ onMounted(() => {
   height: 100vh;
   overflow: hidden;
 }
+
+/* 封面返回按钮 */
+.cover-back-btn {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  z-index: 13;
+  width: 38px; height: 38px;
+  border-radius: 50%;
+  background: rgba(0,0,0,0.45);
+  border: 1px solid rgba(255,255,255,0.25);
+  color: white;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.2s ease;
+  backdrop-filter: blur(4px);
+}
+.cover-back-btn:hover { background: rgba(0,0,0,0.65); border-color: rgba(255,255,255,0.45); }
 
 /* ====== 封面页 ====== */
 .cover-page {
@@ -475,6 +519,7 @@ onMounted(() => {
 }
 .main-content.landscape {
   height: 100vh;
+  position: relative;
 }
 .main-content.portrait {
   /* 自然流动，整页滚动 */
@@ -488,11 +533,18 @@ onMounted(() => {
 .landscape .card-container {
   flex: 1;
   min-height: 0;
+  height: 100vh;
 }
 .portrait .card-container {
   /* 自然高度 */
 }
 .episode-slide-wrapper { display: contents; }
+.episode-author-badge {
+  position: absolute; bottom: 3.2rem; left: 50%; transform: translateX(-50%);
+  background: rgba(0,0,0,0.45); backdrop-filter: blur(6px);
+  color: rgba(255,255,255,0.88); font-size: 0.78rem; white-space: nowrap;
+  padding: 0.22rem 0.7rem; border-radius: 999px; pointer-events: none; z-index: 20;
+}
 
 /* 多图切换按钮 */
 .image-nav-buttons {
@@ -529,6 +581,32 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
+}
+
+/* 横屏：控制栏贴在文字列底部（右侧 42%）*/
+.landscape .controls {
+  position: absolute;
+  bottom: 0;
+  left: 58%;
+  right: 0;
+  z-index: 50;
+  padding: 0.4rem 0.75rem;
+  gap: 0.3rem;
+}
+.landscape .ctrl-btn {
+  padding: 0.28rem 0.55rem;
+  font-size: 0.75rem;
+}
+.landscape .play-btn {
+  padding: 0.32rem 0.85rem;
+  font-size: 0.8rem;
+}
+.landscape .ctrl-indicators {
+  gap: 0.5rem;
+}
+.landscape .episode-ind {
+  font-size: 0.72rem;
+  padding: 0.2rem 0.5rem;
 }
 
 .ctrl-indicators {

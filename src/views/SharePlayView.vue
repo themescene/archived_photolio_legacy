@@ -5,7 +5,6 @@ import { useAuthStore } from '@/stores/auth'
 import ShareModal from '@/components/ShareModal.vue'
 import type { AnnualReportData, EditPermissions } from '@/types'
 
-type StyleKey = '家书' | '独白' | '给兄弟' | '给闺蜜'
 type TabKey = 'share' | 'edit' | 'history'
 
 const props = defineProps<{
@@ -42,8 +41,7 @@ const {
   nextImage,
   handleTouchStart,
   handleTouchMove,
-  handleTouchEnd,
-  formatTime
+  handleTouchEnd
 } = usePlayer(reportData)
 
 // 目录面板
@@ -52,7 +50,7 @@ const showChapterPanel = ref(false)
 const currentChapterIndex = computed(() => {
   if (!reportData.value?.chapters) return -1
   for (let i = reportData.value.chapters.length - 1; i >= 0; i--) {
-    if (currentEpisodeIndex.value >= reportData.value.chapters[i].start_index) {
+    if (currentEpisodeIndex.value >= (reportData.value.chapters[i]?.start_index ?? 0)) {
       return i
     }
   }
@@ -184,7 +182,7 @@ const consumeInviteCode = async () => {
   }
 }
 
-onMounted(async () => {
+const loadReport = async () => {
   try {
     const response = await fetch(`${apiBaseUrl}/share/${props.shareId}`)
     if (!response.ok) {
@@ -194,13 +192,19 @@ onMounted(async () => {
     const result = await response.json()
     if (result.status === 'success' && result.data?.report) {
       reportData.value = result.data.report
-      startCoverRotation()
     } else {
       loadError.value = '数据格式错误'
     }
   } catch (error) {
     loadError.value = '网络错误，请检查连接'
     console.error('加载分享失败:', error)
+  }
+}
+
+onMounted(async () => {
+  try {
+    await loadReport()
+    if (reportData.value) startCoverRotation()
   } finally {
     isLoading.value = false
   }
@@ -248,7 +252,7 @@ onMounted(async () => {
           <div class="cover-content">
             <h1 class="cover-title">{{ reportData?.report_title || '年度回忆' }}</h1>
             <p class="cover-subtitle">
-              {{ totalEpisodes }} 个精彩瞬间 · {{ formatTime(reportData?.total_duration || 0) }}
+              {{ totalEpisodes }} 个精彩瞬间
             </p>
             <button @click="startPlay" class="start-button">
               <span class="play-icon">▶</span>
@@ -291,6 +295,9 @@ onMounted(async () => {
                 :images="currentImages"
                 :currentImageIndex="currentImageIndex"
               />
+              <div v-if="currentEpisode.author_display_name" class="episode-author-badge">
+                ✍️ {{ currentEpisode.author_display_name }}
+              </div>
             </div>
           </Transition>
 
@@ -397,8 +404,9 @@ onMounted(async () => {
       :shareId="shareId"
       :shareTitle="reportData?.report_title"
       :initialTab="shareModalTab"
+      :initialEpisodeIdx="currentEpisodeIndex"
       @close="showShareModal = false"
-      @updated="() => {}"
+      @updated="loadReport"
     />
 
     <!-- 邀请码登录弹窗 -->
@@ -477,12 +485,37 @@ onMounted(async () => {
 
 /* ====== 主内容 ====== */
 .main-content { width: 100%; display: flex; flex-direction: column; }
-.main-content.landscape { height: 100vh; }
+.main-content.landscape { height: 100vh; position: relative; }
+
+/* 横屏：控制栏贴在文字列底部（右侧 42%）*/
+.landscape .controls {
+  position: absolute;
+  bottom: 0;
+  left: 58%;
+  right: 0;
+  z-index: 50;
+  padding: 0.4rem 0.75rem;
+  gap: 0.3rem;
+}
+.landscape .ctrl-btn {
+  padding: 0.28rem 0.55rem;
+  font-size: 0.75rem;
+}
+.landscape .play-btn {
+  padding: 0.32rem 0.85rem;
+  font-size: 0.8rem;
+}
 
 /* ====== 卡片容器 ====== */
 .card-container { position: relative; overflow: hidden; }
 .landscape .card-container { flex: 1; min-height: 0; }
 .episode-slide-wrapper { display: contents; }
+.episode-author-badge {
+  position: absolute; bottom: 3.2rem; left: 50%; transform: translateX(-50%);
+  background: rgba(0,0,0,0.45); backdrop-filter: blur(6px);
+  color: rgba(255,255,255,0.88); font-size: 0.78rem; white-space: nowrap;
+  padding: 0.22rem 0.7rem; border-radius: 999px; pointer-events: none; z-index: 20;
+}
 
 /* 多图切换按钮 */
 .image-nav-buttons {

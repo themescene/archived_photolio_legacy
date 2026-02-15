@@ -226,3 +226,30 @@ npm run lint
 | `/api/user/shares` | GET | auth.ts | 获取当前用户所有分享（需 Bearer Token） |
 | `/api/auth/register` | POST | UploadView | 注册 |
 | `/api/auth/login` | POST | UploadView | 登录，返回 Token |
+
+改动总览
+根本原因（5 处）
+#	根因	文件
+1	CORS 缺 PUT/DELETE → saveEdit 的 PUT 请求被浏览器拦截，保存静默失败	app.py
+2	watch(editBody) 联动清 style → 任何异步操作（ASR 回填、加载）都会把 editStyle 置 null	ShareModal.vue
+3	original_body 从未写入后端 → populateEditFields 回退 body 当原文，style 和内容永久对不上	ShareModal.vue
+4	首次 save 时 original_body 为空，各 episode 无 style 字段	app.py, report.ts
+5	generate-report 不写 report_style（独白被跳过）	app.py
+新架构（一次性解决）
+数据模型：每个 episode 有唯一权威来源
+
+
+episode.copywriting.style  ← 与 body 同时读写，永不分离
+episode.author_id          ← 决定谁能改这个 episode
+episode.author_display_name← 协作者的署名
+文风逻辑：只有 3 个入口能改 editStyle
+
+populateEditFields() — 从 DB 读取时
+applyStyle(style) — 用户点文风按钮时（含增量检测）
+clearStyle() — 用户点"原文"时
+协同编辑
+
+非拥有者只读他人段落 + "追加我的段落"按钮
+POST /api/share/{id}/append-section 新增
+PUT /api/share/{id}/editor-profile 更新署名
+切换章节时若 ASR 进行中 → 按钮自动禁用

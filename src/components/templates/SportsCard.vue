@@ -45,7 +45,7 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
     <div v-if="lbOpen" class="lightbox" @click="closeLb()" @wheel.prevent="lbWheel"
       @touchstart="lbTouchStart" @touchmove.prevent="lbTouchMove" @touchend="lbTouchEnd">
       <img :src="lbSrc" class="lb-img" :style="lbStyle" @click.stop @touchend.stop @dblclick="lbDblClick" />
-      <button class="lb-close" style="pointer-events:none">✕</button>
+      <button class="lb-close" @click.stop="closeLb()">✕</button>
     </div>
   </Teleport>
 </template>

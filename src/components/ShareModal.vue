@@ -10,7 +10,7 @@
  * 用法：
  *   <ShareModal :shareId="xxx" :shareTitle="yyy" @close="..." @updated="..." />
  */
-import { ref, computed, watch, onUnmounted } from 'vue'
+import { ref, computed, watch, onUnmounted, type Ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
 import type { EditPermissions, VersionSnapshot, AnnualReportData, Episode } from '@/types'
@@ -23,6 +23,7 @@ const props = defineProps<{
   shareId: string
   shareTitle?: string
   initialTab?: TabKey
+  initialEpisodeIdx?: number
 }>()
 
 const emit = defineEmits<{
@@ -187,11 +188,80 @@ const selectedEpIdx = ref(0)
 const editTitle = ref('')       // report_title
 const editH1 = ref('')          // episode.copywriting.h1
 const editH2 = ref('')          // episode.copywriting.h2
-const editBody = ref('')        // episode.copywriting.body
+const editBody = ref('')        // episode.copywriting.body（当前显示内容）
 const editTemplate = ref<TemplateId>('food')
+const editAudioUrl = ref('')    // episode.audio_url（录音后更新）
+const editImages = ref<Array<{ image_url: string; display_order: number }>>([])
+const uploadingImage = ref(false)
+// AI 分析返回的引导问题（上传图片时获取，点击可插入正文）
+const editImageQuestions = ref<string[]>([])
+// editStyle 是当前 episode 的文风 tag，始终与 editBody 一起保存，两者必须同步。
+// 规则：只通过 applyStyle / clearStyle / populateEditFields 三处修改，不自动联动。
 const editStyle = ref<StyleKey | null>(null)
 const styleLoading = ref(false)
 let _styleAbort: AbortController | null = null
+
+// ── 协同编辑 ──
+const currentUserId = computed(() => authStore.user?.user_id || null)
+// 当前 episode 是否可被当前用户编辑：
+//   - author_id 未设置（历史数据）→ 有 can_edit 权限即可改
+//   - author_id 已设置 → 必须是本人
+const isCurrentEpEditable = computed(() => {
+  if (!authStore.isLoggedIn || !editPerms.value?.can_edit) return false
+  if (!currentEp.value) return false
+  const authorId = (currentEp.value as any).author_id
+  if (!authorId) return true
+  return authorId === currentUserId.value
+})
+// 有编辑权但不能改当前 episode → 可以追加自己的段落
+const canAddSection = computed(
+  () => authStore.isLoggedIn && !!editPerms.value?.can_edit && !isCurrentEpEditable.value
+)
+
+// 追加段落表单
+const appendShown = ref(false)
+const appendH1 = ref('')
+const appendH2 = ref('')
+const appendDisplayName = ref('')
+const appendSaving = ref(false)
+const appendError = ref('')
+
+const appendSection = async () => {
+  const tok = localStorage.getItem('auth_token')
+  if (!tok) return
+  appendSaving.value = true
+  appendError.value = ''
+  try {
+    const res = await fetch(`${apiBase}/share/${props.shareId}/append-section`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${tok}` },
+      body: JSON.stringify({
+        display_name: appendDisplayName.value,
+        copywriting: { h1: appendH1.value, h2: appendH2.value, body: '', style: null },
+        template_id: 'reflection',
+      }),
+    })
+    const j = await res.json()
+    if (j.status === 'success') {
+      appendShown.value = false
+      appendH1.value = ''; appendH2.value = ''
+      await loadReportForEdit()
+      // 追加完成后自动跳转到新增的最后一个 episode，让用户立刻能看到自己的段落
+      if (fullReport.value) {
+        selectedEpIdx.value = fullReport.value.episodes.length - 1
+      }
+      emit('updated')
+    } else {
+      appendError.value = j.message || '添加失败'
+    }
+  } catch { appendError.value = '网络错误' }
+  finally { appendSaving.value = false }
+}
+
+// 初始化时使用传入的 episode 索引（修复合并报告编辑时默认跳到第一章的问题）
+if (props.initialEpisodeIdx !== undefined && props.initialEpisodeIdx > 0) {
+  selectedEpIdx.value = props.initialEpisodeIdx
+}
 
 const TEMPLATES: { id: TemplateId; label: string }[] = [
   { id: 'food',          label: '美食'   },
@@ -240,13 +310,19 @@ const populateEditFields = () => {
     editH2.value = ep.copywriting.h2 || ''
     editBody.value = ep.copywriting.body || ''
     editTemplate.value = ep.template_id as TemplateId || 'food'
+    editAudioUrl.value = ep.audio_url || ''
+    editImages.value = [...(ep.images || [])].sort((a, b) => a.display_order - b.display_order)
   }
-  // 从报告元数据恢复文风（如果有）
-  const savedStyle = (fullReport.value as any).report_style as StyleKey | undefined
-  editStyle.value = savedStyle ?? null
+  editImageQuestions.value = []  // 切换章节时清空上一次的引导问题
+  // 文风来源优先级：per-episode style > report 顶层 report_style > null
+  const epStyle = ep ? (ep.copywriting as any).style as StyleKey | undefined : undefined
+  const reportStyle = (fullReport.value as any).report_style as StyleKey | undefined
+  editStyle.value = epStyle ?? reportStyle ?? null
 }
 
 watch(selectedEpIdx, populateEditFields)
+// 注意：不再 watch editBody 来自动清除 editStyle。
+// 文风 tag 只通过 applyStyle / clearStyle / populateEditFields 三处明确修改。
 
 const onTabChange = async (tab: TabKey) => {
   activeTab.value = tab
@@ -286,6 +362,7 @@ const saveEdit = async () => {
     const ep = currentEp.value
     const updates: Record<string, unknown> = {
       report_title: editTitle.value,
+      report_style: editStyle.value ?? null,  // 保持顶层兼容
     }
     if (ep) {
       updates.episode_patch = {
@@ -294,8 +371,11 @@ const saveEdit = async () => {
           h1: editH1.value,
           h2: editH2.value,
           body: editBody.value,
+          style: editStyle.value,  // ← 权威来源：per-episode style，与 body 同步
         },
         template_id: editTemplate.value,
+        audio_url: editAudioUrl.value,
+        images: editImages.value,
       }
     }
 
@@ -324,19 +404,36 @@ const saveEdit = async () => {
 }
 
 // ── 文风应用 ──
+/** 点"原文"：清除文风 tag，正文保持原样（用户自行决定内容）。*/
+const clearStyle = () => {
+  editStyle.value = null
+}
+
 const applyStyle = async (style: StyleKey) => {
+  if (editStyle.value === style) return  // 已是该文风，跳过
   if (styleLoading.value || !editBody.value.trim()) return
+
+  const currentText = editBody.value
+  // 增量检测：用户在已保存正文末尾追加了 10 字以上 → 只处理新增部分
+  const savedBody = currentEp.value?.copywriting?.body || ''
+  const isIncremental = !!savedBody &&
+    currentText.startsWith(savedBody) &&
+    currentText.length > savedBody.length + 10
+  const sendText = isIncremental ? currentText.slice(savedBody.length).trim() : currentText
+  const context  = isIncremental ? savedBody : ''
+
   if (_styleAbort) _styleAbort.abort()
   _styleAbort = new AbortController()
   editStyle.value = style
   styleLoading.value = true
-  const originalBody = editBody.value
+  // 增量时先展示已有部分，全量时清空等待流式填入
+  editBody.value = isIncremental ? savedBody : ''
 
   try {
     const res = await fetch(`${apiBase}/apply-style`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: originalBody, style, is_incremental: false }),
+      body: JSON.stringify({ text: sendText, style, context, is_incremental: isIncremental }),
       signal: _styleAbort.signal,
     })
     if (!res.ok || !res.body) throw new Error('请求失败')
@@ -345,10 +442,11 @@ const applyStyle = async (style: StyleKey) => {
     const dec = new TextDecoder()
     let buf = ''
     let accumulated = ''
+    let streamDone = false
 
     while (true) {
       const { done, value } = await reader.read()
-      if (done) break
+      if (done || streamDone) break
       buf += dec.decode(value, { stream: true })
       const lines = buf.split('\n')
       buf = lines.pop() ?? ''
@@ -358,16 +456,20 @@ const applyStyle = async (style: StyleKey) => {
         if (!raw) continue
         try {
           const msg = JSON.parse(raw)
-          if (msg.type === 'token') { accumulated += msg.text; editBody.value = accumulated }
-          else if (msg.type === 'done') { /* finished */ }
-          else if (msg.type === 'error') { editError.value = '文风应用失败'; editBody.value = originalBody }
+          if (msg.type === 'token') {
+            accumulated += msg.text
+            editBody.value = isIncremental ? (context + accumulated) : accumulated
+          }
+          else if (msg.type === 'done') { streamDone = true; break }
+          else if (msg.type === 'error') { editError.value = '文风应用失败'; editBody.value = currentText; editStyle.value = null }
         } catch { /* skip */ }
       }
     }
   } catch (e: any) {
     if (e?.name !== 'AbortError') {
       editError.value = '文风应用失败'
-      editBody.value = originalBody
+      editBody.value = currentText
+      editStyle.value = null
     }
   } finally {
     styleLoading.value = false
@@ -401,7 +503,7 @@ const startRecording = async () => {
       _mediaStream?.getTracks().forEach(t => t.stop())
       _mediaStream = null
       const blob = new Blob(_audioChunks, { type: mimeType })
-      runASR(new File([blob], `rec.${ext}`, { type: mimeType }))
+      runASR(new File([blob], `rec.${ext}`, { type: mimeType }), editBody, url => { editAudioUrl.value = url })
     }
     _mediaRecorder.start()
     isRecording.value = true
@@ -420,7 +522,7 @@ const stopRecording = () => {
   }
 }
 
-const runASR = async (audioFile: File) => {
+const runASR = async (audioFile: File, targetBody: Ref<string>, onAudioUrl?: (url: string) => void, onDone?: () => void) => {
   const sessionId = (window as any).__pianyu_session_id ||
     localStorage.getItem('pianyu_session_id') ||
     crypto.randomUUID()
@@ -449,14 +551,59 @@ const runASR = async (audioFile: File) => {
         if (!raw) continue
         try {
           const msg = JSON.parse(raw)
-          if (msg.type === 'text') { accumulated += msg.text; editBody.value = editBody.value + msg.text }
-          else if (msg.type === 'done') { if (msg.full_text) editBody.value = editBody.value.slice(0, editBody.value.length - accumulated.length) + msg.full_text }
+          if (msg.type === 'text') { accumulated += msg.text; targetBody.value = targetBody.value + msg.text }
+          else if (msg.type === 'done') {
+            if (msg.full_text) targetBody.value = targetBody.value.slice(0, targetBody.value.length - accumulated.length) + msg.full_text
+            // 后端在 done 事件里返回已保存的音频相对路径，拼成绝对 URL 供保存使用
+            if (msg.audio_url && onAudioUrl) {
+              const base = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/api$/, '') || window.location.origin.replace(/:\d+$/, ':5000')
+              onAudioUrl(msg.audio_url.startsWith('http') ? msg.audio_url : base + msg.audio_url)
+            }
+            if (onDone) onDone()
+          }
         } catch { /* skip */ }
       }
     }
   } catch { editError.value = '语音转写失败' }
   finally { asrLoading.value = false }
 }
+
+// ── 图片上传（编辑时更换图片）──
+const uploadEpisodeImage = async (
+  file: File,
+  targetImages: Ref<Array<{ image_url: string; display_order: number }>>,
+  targetQuestions: Ref<string[]>
+) => {
+  uploadingImage.value = true
+  editError.value = ''
+  try {
+    const form = new FormData()
+    form.append('image', file)
+    const sessionId = (window as any).__pianyu_session_id || localStorage.getItem('pianyu_session_id') || `edit_${props.shareId}`
+    form.append('session_id', sessionId)
+    form.append('analyze', '1')
+    const res = await fetch(`${apiBase}/upload-image`, { method: 'POST', body: form })
+    const j = await res.json()
+    if (j.status === 'success') {
+      const newOrder = targetImages.value.length
+      targetImages.value = [...targetImages.value, { image_url: j.data.image_url, display_order: newOrder }]
+      if (j.data.memory_questions?.length) {
+        targetQuestions.value = j.data.memory_questions
+      }
+    } else {
+      editError.value = j.message || '图片上传失败'
+    }
+  } catch { editError.value = '图片上传失败' }
+  finally { uploadingImage.value = false }
+}
+
+const removeImage = (idx: number, targetImages: Ref<Array<{ image_url: string; display_order: number }>>) => {
+  targetImages.value = targetImages.value.filter((_, i) => i !== idx).map((img, i) => ({ ...img, display_order: i }))
+}
+
+// 包装函数供模板调用（避免模板中 ref 自动解包导致的类型错误）
+const addEditImage = (file: File) => uploadEpisodeImage(file, editImages, editImageQuestions)
+const removeEditImage = (idx: number) => removeImage(idx, editImages)
 
 // ── 版本历史 ──
 const versions = ref<VersionSnapshot[]>([])
@@ -615,7 +762,7 @@ onUnmounted(async () => {
               <input class="sm-input" v-model="editTitle" placeholder="片语标题" maxlength="60" />
             </div>
 
-            <!-- 多 episode 时显示选择器 -->
+            <!-- 多 episode 时显示选择器；ASR 进行中禁止切换，防止结果写入错误的章节 -->
             <div v-if="fullReport.episodes.length > 1" class="sm-field">
               <label class="sm-label">选择章节</label>
               <div class="sm-ep-row">
@@ -624,94 +771,170 @@ onUnmounted(async () => {
                   :key="ep.episode_id"
                   class="sm-ep-btn"
                   :class="{ active: selectedEpIdx === idx }"
+                  :disabled="asrLoading && selectedEpIdx !== idx"
+                  :title="asrLoading && selectedEpIdx !== idx ? '语音转写中，请等待完成再切换' : ''"
                   @click="selectedEpIdx = idx"
-                >第 {{ idx + 1 }} 章</button>
-              </div>
-            </div>
-
-            <!-- h1 / h2 -->
-            <div class="sm-row2">
-              <div class="sm-field">
-                <label class="sm-label">主标题</label>
-                <input class="sm-input" v-model="editH1" placeholder="主标题（3-12字）" maxlength="20" />
-              </div>
-              <div class="sm-field">
-                <label class="sm-label">副标题</label>
-                <input class="sm-input" v-model="editH2" placeholder="副标题（5-17字）" maxlength="30" />
-              </div>
-            </div>
-
-            <!-- 正文 + 录音 -->
-            <div class="sm-field">
-              <div class="sm-label-row">
-                <label class="sm-label">正文</label>
-                <div class="sm-rec-row">
-                  <template v-if="isRecording">
-                    <span class="sm-rec-dot"></span>
-                    <span class="sm-rec-time">{{ formatRecTime(recordingTime) }}</span>
-                    <button class="sm-rec-btn" @click="stopRecording">停止</button>
-                  </template>
-                  <template v-else-if="asrLoading">
-                    <span class="sm-asr-pulse"></span>
-                    <span class="sm-rec-hint">转写中...</span>
-                  </template>
-                  <template v-else>
-                    <button class="sm-rec-btn" @click="startRecording">● 录音</button>
-                  </template>
-                </div>
-              </div>
-              <textarea
-                class="sm-textarea"
-                v-model="editBody"
-                :disabled="asrLoading || styleLoading"
-                placeholder="正文内容..."
-                rows="5"
-              ></textarea>
-            </div>
-
-            <!-- 文风滤镜 -->
-            <div class="sm-field">
-              <label class="sm-label">文风</label>
-              <div class="sm-style-row">
-                <button class="sm-style-btn" :class="{ active: !editStyle }" @click="editStyle = null">原文</button>
-                <button
-                  v-for="sk in (['家书','独白','给兄弟','给闺蜜'] as StyleKey[])"
-                  :key="sk"
-                  class="sm-style-btn"
-                  :class="{ active: editStyle === sk, loading: styleLoading && editStyle === sk }"
-                  :disabled="styleLoading"
-                  @click="applyStyle(sk)"
                 >
-                  <span v-if="styleLoading && editStyle === sk" class="sm-spinner-sm"></span>
-                  {{ STYLE_LABELS[sk] }}
+                  第 {{ idx + 1 }} 章
+                  <span v-if="(ep as any).author_display_name" class="sm-ep-author">· {{ (ep as any).author_display_name }}</span>
                 </button>
               </div>
+              <p v-if="asrLoading" class="sm-hint" style="color:#f0a500">⚠️ 语音转写中，章节切换已锁定</p>
             </div>
 
-            <!-- 模板选择 -->
-            <div class="sm-field">
-              <label class="sm-label">模板</label>
-              <div class="sm-template-grid">
-                <button
-                  v-for="tpl in TEMPLATES"
-                  :key="tpl.id"
-                  class="sm-tpl-btn"
-                  :class="{ active: editTemplate === tpl.id }"
-                  @click="editTemplate = tpl.id"
-                >{{ tpl.label }}</button>
+            <!-- 当前 episode 可编辑：显示完整表单 -->
+            <template v-if="isCurrentEpEditable">
+              <!-- h1 / h2 -->
+              <div class="sm-row2">
+                <div class="sm-field">
+                  <label class="sm-label">主标题</label>
+                  <input class="sm-input" v-model="editH1" placeholder="主标题（3-12字）" maxlength="20" />
+                </div>
+                <div class="sm-field">
+                  <label class="sm-label">副标题</label>
+                  <input class="sm-input" v-model="editH2" placeholder="副标题（5-17字）" maxlength="30" />
+                </div>
               </div>
-            </div>
 
-            <!-- 错误 / 成功 -->
-            <p v-if="editError" class="sm-error">{{ editError }}</p>
-            <p v-if="editSuccess" class="sm-success">✓ 已保存</p>
+              <!-- 正文 + 录音 -->
+              <div class="sm-field">
+                <div class="sm-label-row">
+                  <label class="sm-label">正文</label>
+                  <div class="sm-rec-row">
+                    <template v-if="isRecording">
+                      <span class="sm-rec-dot"></span>
+                      <span class="sm-rec-time">{{ formatRecTime(recordingTime) }}</span>
+                      <button class="sm-rec-btn" @click="stopRecording">停止</button>
+                    </template>
+                    <template v-else-if="asrLoading">
+                      <span class="sm-asr-pulse"></span>
+                      <span class="sm-rec-hint">转写中...</span>
+                    </template>
+                    <template v-else>
+                      <button class="sm-rec-btn" @click="startRecording">● 录音</button>
+                    </template>
+                  </div>
+                </div>
+                <textarea
+                  class="sm-textarea"
+                  v-model="editBody"
+                  :disabled="asrLoading || styleLoading"
+                  placeholder="正文内容..."
+                  rows="5"
+                ></textarea>
+                <!-- AI 引导问题（上传图片后出现，点击可追加到正文） -->
+                <div v-if="editImageQuestions.length" class="sm-questions">
+                  <p class="sm-questions-hint">💡 图片带来的回忆提示（点击追加到正文）</p>
+                  <button
+                    v-for="(q, i) in editImageQuestions"
+                    :key="i"
+                    class="sm-question-btn"
+                    @click="editBody += (editBody ? '\n' : '') + q"
+                  >{{ q }}</button>
+                </div>
+              </div>
 
-            <!-- 保存按钮 -->
-            <button
-              class="sm-save-btn"
-              @click="saveEdit"
-              :disabled="editSaving"
-            >{{ editSaving ? '保存中...' : '保存修改' }}</button>
+              <!-- 文风滤镜 -->
+              <div class="sm-field">
+                <label class="sm-label">文风</label>
+                <div class="sm-style-row">
+                  <button class="sm-style-btn" :class="{ active: !editStyle }" @click="clearStyle">原文</button>
+                  <button
+                    v-for="sk in (['家书','独白','给兄弟','给闺蜜'] as StyleKey[])"
+                    :key="sk"
+                    class="sm-style-btn"
+                    :class="{ active: editStyle === sk, loading: styleLoading && editStyle === sk }"
+                    :disabled="styleLoading"
+                    @click="applyStyle(sk)"
+                  >
+                    <span v-if="styleLoading && editStyle === sk" class="sm-spinner-sm"></span>
+                    {{ STYLE_LABELS[sk] }}
+                  </button>
+                </div>
+              </div>
+
+              <!-- 图片管理 -->
+              <div class="sm-field">
+                <div class="sm-label-row">
+                  <label class="sm-label">图片</label>
+                  <label class="sm-rec-btn" :class="{ disabled: uploadingImage }">
+                    {{ uploadingImage ? '上传中...' : '+ 添加图片' }}
+                    <input type="file" accept="image/*" style="display:none" :disabled="uploadingImage"
+                      @change="e => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) addEditImage(f); (e.target as HTMLInputElement).value = '' }" />
+                  </label>
+                </div>
+                <div v-if="editImages.length" class="sm-img-list">
+                  <div v-for="(img, idx) in editImages" :key="idx" class="sm-img-item">
+                    <img :src="img.image_url" class="sm-img-thumb" />
+                    <button class="sm-img-del" @click="removeEditImage(idx)" title="删除">✕</button>
+                  </div>
+                </div>
+                <p v-else class="sm-hint">暂无图片，点击"添加图片"上传</p>
+              </div>
+
+              <!-- 模板选择 -->
+              <div class="sm-field">
+                <label class="sm-label">模板</label>
+                <div class="sm-template-grid">
+                  <button
+                    v-for="tpl in TEMPLATES"
+                    :key="tpl.id"
+                    class="sm-tpl-btn"
+                    :class="{ active: editTemplate === tpl.id }"
+                    @click="editTemplate = tpl.id"
+                  >{{ tpl.label }}</button>
+                </div>
+              </div>
+
+              <!-- 错误 / 成功 -->
+              <p v-if="editError" class="sm-error">{{ editError }}</p>
+              <p v-if="editSuccess" class="sm-success">✓ 已保存</p>
+
+              <!-- 保存按钮 -->
+              <button
+                class="sm-save-btn"
+                @click="saveEdit"
+                :disabled="editSaving"
+              >{{ editSaving ? '保存中...' : '保存修改' }}</button>
+            </template>
+
+            <!-- 当前 episode 不可编辑（他人的段落）：只读提示 + 追加入口 -->
+            <template v-else>
+              <div class="sm-notice" style="padding:1rem 0">
+                <p>🔒 这是他人的回忆段落，无法修改。</p>
+                <p v-if="canAddSection" style="margin-top:.5rem;opacity:.7;font-size:.85rem">你可以在末尾追加属于自己的段落。</p>
+              </div>
+              <!-- 追加段落表单 -->
+              <div v-if="canAddSection" style="display:flex;flex-direction:column;gap:.75rem">
+                <button v-if="!appendShown" class="sm-save-btn" style="margin-top:0" @click="appendShown = true">+ 追加我的段落</button>
+                <template v-else>
+                  <div class="sm-field">
+                    <label class="sm-label">我的署名（可选）</label>
+                    <input class="sm-input" v-model="appendDisplayName" placeholder="显示给所有人看的名字" maxlength="20" />
+                  </div>
+                  <div class="sm-row2">
+                    <div class="sm-field">
+                      <label class="sm-label">主标题</label>
+                      <input class="sm-input" v-model="appendH1" maxlength="20" />
+                    </div>
+                    <div class="sm-field">
+                      <label class="sm-label">副标题</label>
+                      <input class="sm-input" v-model="appendH2" maxlength="30" />
+                    </div>
+                  </div>
+                  <p class="sm-append-who">
+                    ✍️ {{ appendDisplayName || authStore.user?.username || '我' }} 的回忆
+                  </p>
+                  <p v-if="appendError" class="sm-error">{{ appendError }}</p>
+                  <div style="display:flex;gap:.5rem">
+                    <button class="sm-save-btn" @click="appendSection" :disabled="appendSaving" style="flex:1">
+                      {{ appendSaving ? '保存中...' : '提交段落' }}
+                    </button>
+                    <button class="sm-restore-btn" @click="appendShown = false" style="flex-shrink:0">取消</button>
+                  </div>
+                </template>
+              </div>
+            </template>
           </template>
 
           <div v-else class="sm-notice"><p>{{ editError || '加载中...' }}</p></div>
@@ -987,6 +1210,7 @@ onUnmounted(async () => {
 
 /* Episode selector */
 .sm-ep-row { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.sm-ep-author { font-size: 0.72rem; opacity: 0.65; }
 .sm-ep-btn {
   padding: 0.35rem 0.7rem;
   border-radius: 6px;
@@ -1121,4 +1345,56 @@ onUnmounted(async () => {
   animation: spin 0.8s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* 图片列表 */
+.sm-img-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+}
+.sm-img-item {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  border-radius: 8px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.sm-img-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.sm-img-del {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(0,0,0,0.65);
+  color: white;
+  font-size: 0.65rem;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: background 0.15s;
+}
+.sm-img-del:hover { background: rgba(200,0,0,0.75); }
+.sm-rec-btn.disabled { opacity: 0.5; cursor: not-allowed; }
+.sm-append-who { font-size: .8rem; color: #aaa; margin: 0; }
+.sm-questions { margin-top: .4rem; display: flex; flex-direction: column; gap: .3rem; }
+.sm-questions-hint { font-size: .75rem; color: #f0a500; margin: 0 0 .15rem; }
+.sm-question-btn {
+  text-align: left; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.15);
+  border-radius: .4rem; padding: .3rem .55rem; font-size: .8rem; color: #ddd;
+  cursor: pointer; transition: background .15s;
+}
+.sm-question-btn:hover { background: rgba(255,255,255,.14); }
 </style>

@@ -90,7 +90,18 @@ export interface ImageTransition {
 export interface Copywriting {
   h1: string // 主标题（3-12字）
   h2: string // 副标题（5-17字）
-  body?: string // 简略正文（10-24字）
+  body?: string // 正文
+  /** 当前 body 使用的文风，null/undefined 表示无文风（原文）。
+   *  与 body 同时保存，是判断"当前显示的是哪个文风"的唯一权威来源。*/
+  style?: StyleKey | null
+}
+
+// 音频段（协同编辑时多人追加录音）
+export interface AudioSegment {
+  url: string
+  duration: number
+  author_id?: string
+  added_at?: string
 }
 
 // Episode（章节）- 接口B返回
@@ -104,6 +115,12 @@ export interface Episode {
   images: EpisodeImage[]
   image_transition: ImageTransition
   copywriting: Copywriting
+  /** 创建此 episode 的用户 ID；null/undefined 表示历史数据，不限制编辑权 */
+  author_id?: string | null
+  /** 作者选择的显示署名（可与用户名不同）*/
+  author_display_name?: string
+  /** 追加录音列表（按时间顺序播放）*/
+  audio_segments?: AudioSegment[]
 }
 
 // 目录章节（仅合并报告有此字段）

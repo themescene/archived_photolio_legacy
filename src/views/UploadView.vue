@@ -127,6 +127,40 @@ const myShares = ref<ShareListItem[]>([])
 const loadingShares = ref(false)
 const isCachingThumbnails = ref(false) // 首次后台压缩缓存时显示遮罩
 
+// 删除片语
+const deleteConfirmId = ref<string | null>(null)
+const isDeleting = ref(false)
+
+const confirmDeleteShare = (shareId: string, e: Event) => {
+  e.stopPropagation()
+  deleteConfirmId.value = shareId
+}
+
+const cancelDeleteShare = () => {
+  deleteConfirmId.value = null
+}
+
+const executeDeleteShare = async () => {
+  if (!deleteConfirmId.value) return
+  isDeleting.value = true
+  try {
+    const res = await fetch(`/api/share/${deleteConfirmId.value}`, {
+      method: 'DELETE',
+      headers: authStore.token ? { 'Authorization': `Bearer ${authStore.token}` } : {}
+    })
+    if (!res.ok) {
+      const data = await res.json()
+      throw new Error(data.message || '删除失败')
+    }
+    deleteConfirmId.value = null
+    await fetchShares()
+  } catch (err: any) {
+    alert(err.message || '删除失败')
+  } finally {
+    isDeleting.value = false
+  }
+}
+
 // ==================== IndexedDB 缩略图缓存 ====================
 // 存真实图片数据（ArrayBuffer），跨页面刷新有效，不受 5MB localStorage 限制
 const _DB_NAME = 'pianyu_thumbs_v1'
@@ -201,7 +235,10 @@ const _cacheShareThumbnails = async (shares: ShareListItem[]) => {
   const process = async (share: ShareListItem) => {
     if (!share.cover_image) return
     try {
-      const resp = await fetch(share.cover_image)
+      // 将绝对 URL 转为相对路径，通过 Vite 代理请求，避免 CORS 问题
+      let fetchUrl = share.cover_image
+      try { fetchUrl = new URL(share.cover_image).pathname } catch { /* 已经是相对路径 */ }
+      const resp = await fetch(fetchUrl)
       if (!resp.ok) return
       const blob = await resp.blob()
       const toCache = blob.size > 200 * 1024 ? (await _compressToCardThumb(blob) ?? blob) : blob
@@ -573,14 +610,26 @@ const startImmediateASR = async (audioFile: File) => {
           const msg = JSON.parse(raw)
           if (msg.type === 'text') {
             textContent.value += msg.text
-            initSegmentsFromText(textContent.value)
-            renderEditor()
+            // 流式转写：直接更新编辑器 innerHTML，无需重建 segments（更流畅）
+            if (editorEl.value && !_editorUpdating) {
+              _editorUpdating = true
+              editorEl.value.innerHTML = textContent.value
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/\n/g, '<br>')
+              _editorUpdating = false
+            }
           } else if (msg.type === 'done') {
             const full = msg.full_text || textContent.value
             textContent.value = full
             originalText.value = full
             initSegmentsFromText(full)
             renderEditor()
+            // 保存服务器端音频URL，替代 blob:URL，确保播放页能播放音频
+            if (msg.audio_url && reportStore.currentRound) {
+              reportStore.currentRound.audio_url = msg.audio_url
+            }
           } else if (msg.type === 'error') {
             console.warn('[ASR]', msg.message)
             errorMessage.value = `语音转写失败：${msg.message}。请手动输入内容。`
@@ -680,10 +729,11 @@ const applyStyleFilter = async (style: StyleKey) => {
     const reader = resp.body.getReader()
     const decoder = new TextDecoder()
     let buf = ''
+    let streamDone = false
 
     while (true) {
       const { done, value } = await reader.read()
-      if (done) break
+      if (done || streamDone) break
       buf += decoder.decode(value, { stream: true })
       const lines = buf.split('\n')
       buf = lines.pop() ?? ''
@@ -698,6 +748,16 @@ const applyStyleFilter = async (style: StyleKey) => {
             // 流式更新：已缓存部分 + 正在生成的部分
             const cachedPart = alreadyDone.map(s => s.cache[style]!).join('\n')
             textContent.value = cachedPart + (cachedPart ? '\n' : '') + streamAccumulated
+            // 实时显示：直接写 innerHTML，无需重建 segments
+            if (editorEl.value && !_editorUpdating) {
+              _editorUpdating = true
+              editorEl.value.innerHTML = textContent.value
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/\n/g, '<br>')
+              _editorUpdating = false
+            }
           } else if (msg.type === 'done') {
             // LLM 完成 → 写入各段落的缓存
             const finalConverted = streamAccumulated
@@ -724,6 +784,7 @@ const applyStyleFilter = async (style: StyleKey) => {
             alreadyDone.forEach(seg => { seg.style = style })
             syncTextContent()
             renderEditor()
+            streamDone = true; break
           } else if (msg.type === 'error') {
             console.warn('[Style]', msg.message)
             _styleHadError = true
@@ -779,8 +840,20 @@ const _generateReport = async () => {
   if (isGenerating.value) return  // 已有生成任务在跑，忽略
   isGenerating.value = true
   errorMessage.value = ''
+  // 捕获生成前的原始正文（未加文风的 ASR 录音原文），供 ShareModal 编辑时作为文风输入基准
+  const snapshotOriginalText = originalText.value
   try {
     await reportStore.generateReport()
+    // 将原始正文写入对应 episode 的 copywriting.original_body
+    if (reportStore.reportData && snapshotOriginalText) {
+      const roundIdx = reportStore.currentRound?.round_index ?? 0
+      for (const ep of reportStore.reportData.episodes) {
+        if ((ep as any).round_index === roundIdx) {
+          ;(ep.copywriting as any).original_body = snapshotOriginalText
+          break
+        }
+      }
+    }
   } catch (e: any) {
     errorMessage.value = `生成回忆失败：${(e as any).message || '请重试'}`
   } finally {
@@ -1125,6 +1198,11 @@ watch(() => authStore.isLoggedIn, (val) => {
                   <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
                 </svg>
               </button>
+              <button class="card-delete-icon-btn" @click="confirmDeleteShare(share.share_id, $event)" title="删除">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
+                </svg>
+              </button>
             </div>
           </template>
           <div v-else-if="!reportStore.reportData" class="empty-placeholder-list">
@@ -1297,6 +1375,20 @@ watch(() => authStore.isLoggedIn, (val) => {
       @close="showSharePanel = false"
       @updated="fetchShares"
     />
+
+    <!-- 删除确认对话框 -->
+    <div v-if="deleteConfirmId" class="delete-modal-overlay" @click.self="cancelDeleteShare">
+      <div class="delete-dialog">
+        <h3>删除片语</h3>
+        <p>确定要删除这条片语吗？此操作不可撤销。</p>
+        <div class="delete-dialog-actions">
+          <button @click="cancelDeleteShare" class="delete-cancel-btn">取消</button>
+          <button @click="executeDeleteShare" class="delete-confirm-btn" :disabled="isDeleting">
+            {{ isDeleting ? '删除中...' : '确认删除' }}
+          </button>
+        </div>
+      </div>
+    </div>
 
   </div>
 </template>
@@ -2486,6 +2578,74 @@ watch(() => authStore.isLoggedIn, (val) => {
 .card-wrapper:hover .card-share-icon-btn { opacity: 1; }
 .is-dark .card-share-icon-btn { background: rgba(0,0,0,0.5); color: #fff; }
 .is-light .card-share-icon-btn { background: rgba(255,255,255,0.8); color: #333; }
+
+.card-delete-icon-btn {
+  position: absolute;
+  top: 10px;
+  right: 48px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  cursor: pointer;
+  transition: opacity 0.15s, background 0.15s;
+  opacity: 0;
+  z-index: 5;
+}
+.card-wrapper:hover .card-delete-icon-btn { opacity: 1; }
+.is-dark .card-delete-icon-btn { background: rgba(0,0,0,0.5); color: #ff8080; }
+.is-dark .card-delete-icon-btn:hover { background: rgba(180,40,40,0.7); color: #fff; }
+.is-light .card-delete-icon-btn { background: rgba(255,255,255,0.8); color: #cc3333; }
+.is-light .card-delete-icon-btn:hover { background: rgba(220,50,50,0.15); }
+
+.delete-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+  padding: 1rem;
+}
+.delete-dialog {
+  background: #1a1a1a;
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 16px;
+  padding: 2rem;
+  max-width: 360px;
+  width: 100%;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+  color: white;
+}
+.is-light .delete-dialog {
+  background: white;
+  border-color: rgba(0,0,0,0.1);
+  color: #333;
+}
+.delete-dialog h3 { font-size: 1.2rem; font-weight: 600; margin-bottom: 0.5rem; }
+.delete-dialog p { font-size: 0.9rem; opacity: 0.7; margin-bottom: 1.5rem; }
+.delete-dialog-actions { display: flex; gap: 0.75rem; }
+.delete-cancel-btn, .delete-confirm-btn {
+  flex: 1;
+  padding: 0.7rem 1rem;
+  border: none;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.delete-cancel-btn { background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.8); border: 1px solid rgba(255,255,255,0.2); }
+.delete-cancel-btn:hover { background: rgba(255,255,255,0.18); color: white; }
+.is-light .delete-cancel-btn { background: #f0f0f0; color: #333; border-color: rgba(0,0,0,0.12); }
+.is-light .delete-cancel-btn:hover { background: #e0e0e0; }
+.delete-confirm-btn { background: rgba(220,50,50,0.8); color: white; }
+.delete-confirm-btn:hover:not(:disabled) { background: rgba(220,50,50,1); }
+.delete-confirm-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* ── 分享面板 ── */
 .share-panel {
