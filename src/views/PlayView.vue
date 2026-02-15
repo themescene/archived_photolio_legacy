@@ -42,8 +42,10 @@ const showChapterPanel = ref(false)
 
 const currentChapterIndex = computed(() => {
   if (!reportData.value?.chapters) return -1
-  for (let i = reportData.value.chapters.length - 1; i >= 0; i--) {
-    if (currentEpisodeIndex.value >= reportData.value.chapters[i].start_index) {
+  const chapters = reportData.value.chapters
+  for (let i = chapters.length - 1; i >= 0; i--) {
+    const chapter = chapters[i]
+    if (chapter && currentEpisodeIndex.value >= chapter.start_index) {
       return i
     }
   }
