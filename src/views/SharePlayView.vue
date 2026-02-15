@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { usePlayer } from '@/composables/usePlayer'
-import type { AnnualReportData } from '@/types'
+import { useAuthStore } from '@/stores/auth'
+import type { AnnualReportData, EditPermissions } from '@/types'
 
 const props = defineProps<{
   shareId: string
+  inviteCode?: string  // 可选，邀请编辑码（来自 /share/:shareId/:inviteCode）
 }>()
+
+const authStore = useAuthStore()
 
 const reportData = ref<AnnualReportData | null>(null)
 const isLoading = ref(true)
@@ -46,6 +50,49 @@ onUnmounted(() => window.removeEventListener('resize', onResize))
 // 是否有音频
 const hasAudio = computed(() => Boolean(currentEpisode.value?.audio_url))
 
+// ── 协同编辑权限 ──
+const editPerms = ref<EditPermissions | null>(null)
+const inviteJoinMsg = ref('')  // 邀请码使用结果提示
+
+/** 获取当前用户对该分享的权限 */
+const fetchPerms = async () => {
+  const token = localStorage.getItem('auth_token')
+  const headers: Record<string, string> = {}
+  if (token) headers['Authorization'] = `Bearer ${token}`
+  try {
+    const res = await fetch(`${apiBaseUrl}/share/${props.shareId}/permissions`, { headers })
+    if (res.ok) {
+      const j = await res.json()
+      if (j.status === 'success') editPerms.value = j.data
+    }
+  } catch { /* ignore */ }
+}
+
+/** 通过邀请码加入编辑（如果 URL 包含邀请码且用户已登录） */
+const consumeInviteCode = async () => {
+  if (!props.inviteCode) return
+  if (!authStore.isLoggedIn) {
+    inviteJoinMsg.value = '请先登录以接受编辑邀请'
+    return
+  }
+  const token = localStorage.getItem('auth_token')
+  try {
+    const res = await fetch(
+      `${apiBaseUrl}/share/${props.shareId}/join/${props.inviteCode}`,
+      { method: 'POST', headers: { Authorization: `Bearer ${token}` } }
+    )
+    const j = await res.json()
+    if (j.status === 'success') {
+      inviteJoinMsg.value = j.data?.already_editor ? '你已是该文档的编辑者' : '成功加入编辑！'
+      await fetchPerms()
+    } else {
+      inviteJoinMsg.value = j.message || '邀请码无效'
+    }
+  } catch {
+    inviteJoinMsg.value = '网络错误，请稍后重试'
+  }
+}
+
 onMounted(async () => {
   try {
     const response = await fetch(`${apiBaseUrl}/share/${props.shareId}`)
@@ -66,11 +113,22 @@ onMounted(async () => {
   } finally {
     isLoading.value = false
   }
+
+  // 并行：获取权限 + 处理邀请码
+  await fetchPerms()
+  if (props.inviteCode) await consumeInviteCode()
 })
 </script>
 
 <template>
   <div class="play-container" :class="{ 'full-height': !hasStarted || isLandscape }">
+
+    <!-- 邀请码处理结果 Toast -->
+    <Transition name="fade">
+      <div v-if="inviteJoinMsg" class="invite-toast" @click="inviteJoinMsg = ''">
+        {{ inviteJoinMsg }}
+      </div>
+    </Transition>
 
     <!-- 加载中 -->
     <div v-if="isLoading" class="loading-page">
@@ -302,4 +360,24 @@ onMounted(async () => {
 @keyframes fadeInDown { from { opacity: 0; transform: translateY(-25px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes fadeInUp { from { opacity: 0; transform: translateY(25px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+/* 邀请码 Toast */
+.invite-toast {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9999;
+  background: rgba(30,30,50,0.92);
+  color: #fff;
+  padding: 10px 20px;
+  border-radius: 24px;
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+  backdrop-filter: blur(8px);
+}
+.fade-enter-active, .fade-leave-active { transition: opacity 0.3s; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
 </style>

@@ -1,6 +1,39 @@
 // 模板类型
 export type TemplateType = 'food' | 'work' | 'entertainment' | 'sports' | 'hobby' | 'reflection' | 'pixel_surf'
 
+// 文风类型（4 种）
+export type StyleKey = '家书' | '独白' | '给兄弟' | '给闺蜜'
+
+// ==================== 文本段落（Compose 编辑器用） ====================
+
+/**
+ * 编辑器中的文本段落单元。
+ * - style: 当前段落的文风来源（'user' 表示用户输入/未经文风改写）
+ * - cache: 各文风改写结果的缓存，避免重复请求
+ */
+export interface TextSegment {
+  id: string
+  /** 当前显示文字 */
+  content: string
+  /** 原始 ASR / 用户输入文字，永久保留，供切换文风时作为基准 */
+  originalContent: string
+  /** 当前是哪个文风的结果（'user' 为未改写） */
+  style: StyleKey | 'user'
+  /** 各文风的改写缓存 */
+  cache: Partial<Record<StyleKey, string>>
+}
+
+// ==================== 协同编辑权限 ====================
+
+export interface EditPermissions {
+  can_view: boolean
+  can_edit: boolean
+  is_owner: boolean
+  editing_lock: { user_id: string; locked_at: string } | null
+  lock_is_mine: boolean
+  lock_is_stale: boolean
+}
+
 // ==================== 新架构：多轮次数据结构 ====================
 
 // 图片标签（接口A返回）

@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import type { Round, AnnualReportData, ProcessRoundResponse, GenerateReportResponse, TemplateType, ShareInfo, ImageAnalysis } from '@/types'
+import type { Round, AnnualReportData, ProcessRoundResponse, GenerateReportResponse, TemplateType, ShareInfo, ImageAnalysis, StyleKey } from '@/types'
 
 // 生成UUID
 const generateUUID = () => {
@@ -32,8 +32,8 @@ export const useReportStore = defineStore('report', () => {
   // 是否正在处理中
   const isProcessing = ref(false)
 
-  // 文风选择（'家书' 或 '独白'）
-  const selectedStyle = ref<'家书' | '独白'>('家书')
+  // 文风选择（4 种，默认无选中）
+  const selectedStyle = ref<StyleKey | null>(null)
 
   // API基础URL（可配置）
   const apiBaseUrl = ref<string>(import.meta.env.VITE_API_BASE_URL || '/api')
@@ -237,13 +237,12 @@ export const useReportStore = defineStore('report', () => {
     isProcessing.value = true
 
     try {
-      // 打印当前选择的文风
-      console.log(`[前端] 生成报告时选择的文风: ${selectedStyle.value}`)
-
       // 构建请求体 - 使用服务器URL而不是blob URL
+      // 如果用户没有选择文风，默认使用'独白'（最通用的风格）
+      const reportStyle = selectedStyle.value ?? '独白'
       const requestBody = {
         session_id: sessionId.value,
-        style: selectedStyle.value,  // 新增: 传递文风选择
+        style: reportStyle,
         rounds: rounds.value.map((round) => ({
           round_index: round.round_index,
           audio_url: round.audio_url || round.audioPreviewUrl || '',  // ✅ 优先使用服务器URL
@@ -532,7 +531,7 @@ export const useReportStore = defineStore('report', () => {
     currentRound,
     reportData,
     isProcessing,
-    selectedStyle,  // 新增: 导出文风选择状态
+    selectedStyle,  // 文风选择（StyleKey | null）
     apiBaseUrl,
 
     // Computed

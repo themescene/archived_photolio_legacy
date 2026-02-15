@@ -5,6 +5,7 @@ import { useReportStore } from '@/stores/report'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
 import type { ImageAnalysis, ShareListItem } from '@/types'
+type StyleKey = '家书' | '独白' | '给兄弟' | '给闺蜜'
 import bg1 from '@/assets/bg1.jpg'
 import bg2 from '@/assets/bg2.jpg'
 import bg3 from '@/assets/bg3.jpg'
@@ -98,6 +99,37 @@ const handleQuickAuth = async () => {
   } finally {
     authLoading.value = false
   }
+}
+
+// ==================== 分享面板 ====================
+const showSharePanel = ref(false)
+const sharePanelItem = ref<ShareListItem | null>(null)
+const sharePanelCopied = ref(false)
+
+const openSharePanel = (share: ShareListItem, e: Event) => {
+  e.stopPropagation()
+  sharePanelItem.value = share
+  showSharePanel.value = true
+  sharePanelCopied.value = false
+}
+
+const buildFullShareUrl = (shareUrl: string) => `${window.location.origin}${shareUrl}`
+
+const copyShareLink = async () => {
+  if (!sharePanelItem.value?.share_url) return
+  const url = buildFullShareUrl(sharePanelItem.value.share_url)
+  try {
+    await navigator.clipboard.writeText(url)
+  } catch {
+    const input = document.createElement('input')
+    input.value = url
+    document.body.appendChild(input)
+    input.select()
+    document.execCommand('copy')
+    document.body.removeChild(input)
+  }
+  sharePanelCopied.value = true
+  setTimeout(() => { sharePanelCopied.value = false }, 2500)
 }
 
 // ==================== 片语集 ====================
@@ -365,20 +397,339 @@ const handleImageSelect = async (event: Event) => {
 }
 
 // ==================== 编辑区 ====================
-type InputMode = 'text' | 'record' | 'upload'
+// 注意：已移除 'upload' 模式 — 用户均使用实时录音，无需上传音频文件
+type InputMode = 'text' | 'record'
 const inputMode = ref<InputMode>('record')
 const textContent = ref('')
-const selectedStyle = ref<'letter' | 'documentary'>('letter')
 const errorMessage = ref('')
+
+// ── 文风滤镜系统 ──
+// 各文风的颜色（浅色/深色主题各一套，用 CSS 变量实现）
+const STYLE_COLORS: Record<StyleKey | 'user', { light: string; dark: string }> = {
+  user:   { light: '#333333', dark: '#e0e0e0' },
+  家书:   { light: '#9c5a1a', dark: '#e8a87c' },
+  独白:   { light: '#1a5a9c', dark: '#89b4d8' },
+  给兄弟: { light: '#1a7a3a', dark: '#82d4a3' },
+  给闺蜜: { light: '#9c1a6a', dark: '#f09cc4' },
+}
+const STYLE_LABELS: Record<StyleKey, string> = {
+  家书: '给家人', 独白: '给自己', 给兄弟: '给兄弟', 给闺蜜: '给闺蜜',
+}
+
+// 当前激活的文风（null = 未选择）
+const activeStyle = ref<StyleKey | null>(null)
+// 每个文风的转换结果缓存（避免重复请求）
+const styleCache = ref<Partial<Record<StyleKey, string>>>({})
+// 原始 ASR/用户输入文字（永久保留，切换文风时作为输入基准）
+const originalText = ref('')
+// 是否正在应用文风（流式中）
+const styleLoading = ref(false)
+// 是否显示"查看原文"弹层
+const showOriginalTextModal = ref(false)
+
+// ── 段落着色 (segments) ──
+// 将文字按段落切分，记录每段属于哪个文风，用于彩色预览
+interface SegmentInfo {
+  id: string
+  content: string           // 当前显示文字
+  originalContent: string   // 原始 ASR/用户文字
+  style: StyleKey | 'user'  // 当前文风归属
+  cache: Partial<Record<StyleKey, string>>
+}
+const segments = ref<SegmentInfo[]>([])
+
+// 编辑器 DOM ref（contenteditable div）
+const editorEl = ref<HTMLDivElement | null>(null)
+let _editorUpdating = false  // 防止递归更新
+
+const _segId = () => `s${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+
+/** 从纯文本初始化 segments（每行一个段落） */
+const initSegmentsFromText = (text: string) => {
+  const paras = text.split('\n')
+  segments.value = paras.map(p => ({
+    id: _segId(), content: p, originalContent: p,
+    style: 'user' as const, cache: {},
+  }))
+}
+
+/** 将 segments 渲染到 contenteditable，保留光标 */
+const renderEditor = () => {
+  if (!editorEl.value || _editorUpdating) return
+  _editorUpdating = true
+
+  // 保存光标偏移
+  const sel = window.getSelection()
+  let savedRange: Range | null = null
+  if (sel && sel.rangeCount > 0) {
+    savedRange = sel.getRangeAt(0).cloneRange()
+  }
+
+  const isDark = themeStore.isDark
+  const html = segments.value.map(seg => {
+    const col = isDark ? STYLE_COLORS[seg.style].dark : STYLE_COLORS[seg.style].light
+    const esc = seg.content.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    return `<span data-id="${seg.id}" data-style="${seg.style}" style="color:${col}">${esc}</span>`
+  }).join('<br>')
+  editorEl.value.innerHTML = html
+
+  // 恢复光标（尽力而为）
+  if (savedRange && sel) {
+    try { sel.removeAllRanges(); sel.addRange(savedRange) } catch { /* ignore */ }
+  }
+  _editorUpdating = false
+}
+
+/** contenteditable input 事件：解析改动，将变更段标为 'user' */
+const onSegmentEditorInput = () => {
+  if (_editorUpdating || !editorEl.value) return
+  const spans = Array.from(editorEl.value.querySelectorAll<HTMLElement>('[data-id]'))
+  if (!spans.length) {
+    // 用户清空了所有内容
+    const txt = editorEl.value.textContent || ''
+    textContent.value = txt
+    segments.value = txt ? [{ id: _segId(), content: txt, originalContent: txt, style: 'user', cache: {} }] : []
+    return
+  }
+  const updated: SegmentInfo[] = []
+  spans.forEach(span => {
+    const id = span.getAttribute('data-id')!
+    const newText = span.textContent ?? ''
+    const existing = segments.value.find(s => s.id === id)
+    if (existing) {
+      if (existing.content !== newText) {
+        // Changed → mark user-edited, preserve original and other-style caches
+        updated.push({ ...existing, content: newText, style: 'user' })
+      } else {
+        updated.push(existing)
+      }
+    } else {
+      // New span inserted by browser (e.g. after Enter key split)
+      updated.push({ id, content: newText, originalContent: newText, style: 'user', cache: {} })
+    }
+  })
+  segments.value = updated
+  textContent.value = updated.map(s => s.content).join('\n')
+}
+
+/** paste: 剥除 HTML，只插入纯文字 */
+const onEditorPaste = (e: ClipboardEvent) => {
+  e.preventDefault()
+  const txt = e.clipboardData?.getData('text/plain') ?? ''
+  document.execCommand('insertText', false, txt)
+}
+
+// ── ASR 即时转写 ──
+const asrLoading = ref(false)
+let _asrAbort: AbortController | null = null
+
+const startImmediateASR = async (audioFile: File) => {
+  if (_asrAbort) _asrAbort.abort()
+  _asrAbort = new AbortController()
+
+  asrLoading.value = true
+  textContent.value = ''
+  segments.value = []
+  originalText.value = ''
+  styleCache.value = {}
+  activeStyle.value = null
+  reportStore.selectedStyle = null
+
+  const formData = new FormData()
+  formData.append('session_id', reportStore.sessionId)
+  formData.append('audio', audioFile)
+
+  try {
+    const resp = await fetch(`${reportStore.apiBaseUrl}/asr-quick`, {
+      method: 'POST', body: formData, signal: _asrAbort.signal,
+    })
+    if (!resp.ok) throw new Error(`ASR请求失败 (${resp.status})`)
+    if (!resp.body) throw new Error('响应体为空')
+
+    const reader = resp.body.getReader()
+    const decoder = new TextDecoder()
+    let buf = ''
+
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      buf += decoder.decode(value, { stream: true })
+      const lines = buf.split('\n')
+      buf = lines.pop() ?? ''
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue
+        const raw = line.slice(6).trim()
+        if (!raw) continue
+        try {
+          const msg = JSON.parse(raw)
+          if (msg.type === 'text') {
+            textContent.value += msg.text
+            // 流式转写：立即更新 segments 并渲染到编辑器，让文字逐字出现
+            initSegmentsFromText(textContent.value)
+            renderEditor()
+          } else if (msg.type === 'done') {
+            const full = msg.full_text || textContent.value
+            textContent.value = full
+            originalText.value = full
+            initSegmentsFromText(full)
+            renderEditor()
+          } else if (msg.type === 'error') {
+            console.warn('[ASR]', msg.message)
+            errorMessage.value = `语音转写失败：${msg.message}。请手动输入内容。`
+          }
+        } catch { /* skip malformed */ }
+      }
+    }
+    // 转写完成但没有文字 → 提示用户手动输入
+    if (!textContent.value.trim()) {
+      errorMessage.value = '未能识别语音内容，请手动输入文字，或重新录音。'
+    }
+  } catch (e: any) {
+    if (e?.name !== 'AbortError') {
+      console.warn('ASR 失败:', e)
+      errorMessage.value = '语音转写请求失败，请手动输入内容。'
+    }
+  } finally {
+    asrLoading.value = false
+    _asrAbort = null
+  }
+}
+
+// ── 文风转换 ──
+/** 应用文风滤镜（流式，支持缓存和增量） */
+const applyStyleFilter = async (style: StyleKey) => {
+  if (styleLoading.value) return
+
+  // 同风格二次点击 → 取消/还原到原文
+  if (activeStyle.value === style) {
+    activeStyle.value = null
+    reportStore.selectedStyle = null
+    textContent.value = originalText.value
+    initSegmentsFromText(originalText.value)
+    renderEditor()
+    return
+  }
+
+  // 保存当前文风缓存
+  if (activeStyle.value) {
+    styleCache.value[activeStyle.value] = textContent.value
+  }
+
+  // 有缓存 → 直接应用
+  if (styleCache.value[style]) {
+    textContent.value = styleCache.value[style]!
+    activeStyle.value = style
+    reportStore.selectedStyle = style
+    // 标记 segments 全部为该文风
+    segments.value = segments.value.map(s => ({
+      ...s, content: s.cache[style] ?? s.content, style,
+    }))
+    renderEditor()
+    return
+  }
+
+  // 无缓存 → 增量处理
+  // 找出哪些段落还不是目标文风
+  const needConvert = segments.value.filter(s => !s.cache[style])
+  const alreadyDone = segments.value.filter(s => !!s.cache[style])
+  const context = alreadyDone.map(s => s.cache[style]).join('\n')
+  const textToConvert = needConvert.map(s => s.originalContent || s.content).join('\n')
+
+  if (!textToConvert.trim()) {
+    // All cached — patch missing pieces
+    textContent.value = segments.value.map(s => s.cache[style] ?? s.content).join('\n')
+    activeStyle.value = style
+    reportStore.selectedStyle = style
+    renderEditor()
+    return
+  }
+
+  styleLoading.value = true
+  activeStyle.value = style
+  reportStore.selectedStyle = style
+
+  // 将未转换段落的 content 清空用于流式填入
+  let streamAccumulated = ''
+  const baseText = segments.value.map(s =>
+    s.cache[style] ? (s.cache[style] ?? '') : ''
+  ).join('\n')
+  textContent.value = baseText
+
+  try {
+    const resp = await fetch(`${reportStore.apiBaseUrl}/apply-style`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text: textToConvert,
+        style,
+        context,
+        is_incremental: alreadyDone.length > 0,
+      }),
+    })
+    if (!resp.ok) throw new Error(`风格转换失败 (${resp.status})`)
+    if (!resp.body) throw new Error('响应体为空')
+
+    const reader = resp.body.getReader()
+    const decoder = new TextDecoder()
+    let buf = ''
+
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      buf += decoder.decode(value, { stream: true })
+      const lines = buf.split('\n')
+      buf = lines.pop() ?? ''
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue
+        const raw = line.slice(6).trim()
+        if (!raw) continue
+        try {
+          const msg = JSON.parse(raw)
+          if (msg.type === 'token') {
+            streamAccumulated += msg.text
+            // 拼接已转换部分 + 流式新内容
+            textContent.value = (alreadyDone.length > 0 ? context + '\n' : '') + streamAccumulated
+          } else if (msg.type === 'done') {
+            // 写入缓存、更新 segments
+            const finalConverted = streamAccumulated
+            styleCache.value[style] = (context ? context + '\n' : '') + finalConverted
+            textContent.value = styleCache.value[style]!
+            // 更新各段落的 cache
+            const newParagraphs = finalConverted.split('\n')
+            needConvert.forEach((seg, i) => {
+              seg.cache[style] = newParagraphs[i] ?? seg.content
+              seg.style = style
+            })
+            alreadyDone.forEach(seg => { seg.style = style })
+            segments.value = [...segments.value].map(s => ({ ...s, style }))
+            renderEditor()
+          } else if (msg.type === 'error') {
+            console.warn('[Style]', msg.message)
+          }
+        } catch { /* skip */ }
+      }
+    }
+  } catch (e: any) {
+    console.warn('文风转换失败:', e)
+    // 回退
+    activeStyle.value = null
+    reportStore.selectedStyle = null
+    textContent.value = originalText.value
+    initSegmentsFromText(originalText.value)
+    renderEditor()
+  } finally {
+    styleLoading.value = false
+  }
+}
 
 // 录音相关
 const isRecording = ref(false)
 const recordingTime = ref(0)
-const recordingCompleted = ref(false)  // 新增：标记录音是否已完成
+const recordingCompleted = ref(false)
 let mediaRecorder: MediaRecorder | null = null
 let audioChunks: Blob[] = []
 let recordingTimer: number | null = null
-const audioInput = ref<HTMLInputElement | null>(null)
+// audioInput 已移除（上传音频功能已注释）
 
 const formatRecordingTime = (seconds: number) => {
   const mins = Math.floor(seconds / 60)
@@ -428,8 +779,10 @@ const startRecording = async () => {
       const audioFile = new File([audioBlob], fileName, { type: mimeType })
       reportStore.setCurrentAudio(audioFile)
       stream.getTracks().forEach(track => track.stop())
-      recordingCompleted.value = true  // 新增：标记录音完成
+      recordingCompleted.value = true
       errorMessage.value = ''
+      // 录音停止后立即开始 ASR 转写，结果流式注入编辑框
+      startImmediateASR(audioFile)
     }
 
     mediaRecorder.start()
@@ -465,33 +818,8 @@ const stopRecording = () => {
   }
 }
 
-const handleAudioUpload = (event: Event) => {
-  const target = event.target as HTMLInputElement
-  const file = target.files?.[0]
-  if (!file || !file.type.startsWith('audio/')) return
-
-  // 校验时长不超过5分钟
-  const tempAudio = document.createElement('audio')
-  tempAudio.preload = 'metadata'
-  const url = URL.createObjectURL(file)
-  tempAudio.src = url
-  tempAudio.onloadedmetadata = () => {
-    URL.revokeObjectURL(url)
-    if (tempAudio.duration > 300) {
-      errorMessage.value = '音频时长超过5分钟，请裁剪后再上传'
-      target.value = ''
-    } else {
-      reportStore.setCurrentAudio(file)
-      errorMessage.value = ''
-    }
-  }
-  tempAudio.onerror = () => {
-    URL.revokeObjectURL(url)
-    // 无法读取时长则直接允许，后端会拦截
-    reportStore.setCurrentAudio(file)
-    errorMessage.value = ''
-  }
-}
+// handleAudioUpload 已停用 — 上传音频 Tab 已注释，用户均实时录音
+/* const handleAudioUpload = (event: Event) => { ... } */
 
 // 将AI引导问题追加到文本框
 const appendQuestion = (question: string) => {
@@ -702,15 +1030,21 @@ watch(() => authStore.isLoggedIn, (val) => {
           </div>
 
           <template v-if="authStore.isLoggedIn && myShares.length > 0">
-            <CollectionCard
-              v-for="share in myShares"
-              :key="share.share_id"
-              :title="share.report_title"
-              :subtitle="share.subtitle || share.created_at?.slice(0, 10)"
-              :cover-image="share.cover_image"
-              @click="router.push(`/share/${share.share_id}`)"
-              class="item-card"
-            />
+            <div v-for="share in myShares" :key="share.share_id" class="card-wrapper">
+              <CollectionCard
+                :title="share.report_title"
+                :subtitle="share.subtitle || share.created_at?.slice(0, 10)"
+                :cover-image="share.cover_image"
+                @click="router.push(`/share/${share.share_id}`)"
+                class="item-card"
+              />
+              <button class="card-share-icon-btn" @click="openSharePanel(share, $event)" title="分享">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+                  <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+                </svg>
+              </button>
+            </div>
           </template>
           <div v-else-if="!reportStore.reportData" class="empty-placeholder-list">
              <div class="dummy-card"></div>
@@ -748,50 +1082,80 @@ watch(() => authStore.isLoggedIn, (val) => {
         </div>
 
         <div class="editor-main-card">
-          <nav class="input-mode-tabs">
-            <button v-for="mode in (['text', 'record', 'upload'] as InputMode[])" :key="mode"
-              @click="inputMode = mode" :class="{ 'active': inputMode === mode }" class="tab-btn">
-              {{ mode === 'text' ? '打字' : mode === 'record' ? '录音' : '上传音频' }}
-            </button>
-          </nav>
-
-          <div class="editor-body">
-            <textarea v-if="inputMode === 'text'" v-model="textContent" 
-              placeholder="此刻在想什么？写点碎碎念吧..." class="seamless-textarea"></textarea>
-            
-            <div v-if="inputMode === 'record'" class="audio-record-ui">
-              <button @click="isRecording ? stopRecording() : startRecording()"
-                :class="{ 'recording': isRecording, 'completed': recordingCompleted }" class="record-trigger-btn">
-                <span class="record-inner-circle"></span>
+          <!-- ── 标签栏 + 录音状态条（同一行）── -->
+          <div class="input-tab-row">
+            <nav class="input-mode-tabs">
+              <button v-for="mode in (['text', 'record'] as InputMode[])" :key="mode"
+                @click="inputMode = mode" :class="{ 'active': inputMode === mode }" class="tab-btn">
+                {{ mode === 'text' ? '打字' : '录音' }}
               </button>
-              <div class="timer-text">
-                {{ isRecording ? formatRecordingTime(recordingTime) : recordingCompleted ? '录音完成 ✓' : '点击开始录音' }}
-              </div>
-            </div>
-
-            <div v-if="inputMode === 'upload'" class="audio-upload-ui">
-               <label for="audio-up" class="upload-label">选择音频文件 (5分钟内)</label>
-               <input id="audio-up" type="file" accept="audio/*" class="hidden" @change="handleAudioUpload">
+            </nav>
+            <!-- 录音控制区 —— 紧靠标签右侧 -->
+            <div v-if="inputMode === 'record'" class="record-control-bar">
+              <template v-if="isRecording">
+                <span class="rec-live-dot"></span>
+                <span class="rec-timer">{{ formatRecordingTime(recordingTime) }}</span>
+                <button class="rec-action-btn" @click="stopRecording">停止</button>
+              </template>
+              <template v-else-if="asrLoading">
+                <span class="asr-inline-pulse"></span>
+                <span class="rec-status-text">转写中</span>
+              </template>
+              <template v-else-if="recordingCompleted">
+                <span class="rec-done-text">✓ 完成</span>
+                <button class="rec-action-btn rec-rerecord" @click="startRecording">重录</button>
+              </template>
+              <template v-else>
+                <button class="rec-action-btn rec-start-btn" @click="startRecording">● 开始录音</button>
+              </template>
             </div>
           </div>
 
-          <div class="editor-footer-options">
-            <span class="label">想分享给谁？</span>
-            <div class="style-btns">
+          <!-- ── 编辑区 ── -->
+          <div class="editor-body">
+            <!-- 录音前提示（录音模式、无内容、未开始时） -->
+            <div v-if="inputMode === 'record' && !textContent && !isRecording && !asrLoading && !recordingCompleted"
+              class="record-hint-placeholder">
+              <p>点击右侧开始录音，说出你的回忆</p>
+            </div>
+            <!-- ASR 转写加载条 -->
+            <div v-if="asrLoading" class="asr-loading-bar">
+              <span class="dot-pulse"></span>
+              <span class="asr-loading-text">正在转写语音...</span>
+            </div>
+            <!-- 段落着色编辑器（v-show 保持 ref 始终可用） -->
+            <div
+              ref="editorEl"
+              v-show="inputMode === 'text' || !!textContent || asrLoading || recordingCompleted"
+              class="segment-editor"
+              :contenteditable="!asrLoading && !styleLoading"
+              :class="{ 'editor-disabled': asrLoading || styleLoading }"
+              @input="onSegmentEditorInput"
+              @paste.prevent="onEditorPaste"
+              :data-placeholder="asrLoading ? '' : '此刻在想什么？写点碎碎念吧...'"
+            ></div>
+          </div>
+
+          <!-- ── 文风区：浏览器 tab 样式 ── -->
+          <div class="style-section">
+            <span class="style-section-label">文风</span>
+            <div class="style-tab-bar">
               <button
-                class="style-pill"
-                :class="{ active: reportStore.selectedStyle === '家书' }"
-                @click="() => { reportStore.selectedStyle = '家书'; console.log('[风格选择] 给爸妈') }"
+                v-for="style in (['家书','独白','给兄弟','给闺蜜'] as StyleKey[])"
+                :key="style"
+                class="style-tab"
+                :class="[`style-tab--${style}`, { active: activeStyle === style, 'is-loading': styleLoading && activeStyle === style }]"
+                :disabled="styleLoading && activeStyle !== style"
+                @click="applyStyleFilter(style)"
               >
-                给家人
+                <span v-if="styleLoading && activeStyle === style" class="btn-spinner"></span>
+                {{ STYLE_LABELS[style] }}
               </button>
               <button
-                class="style-pill"
-                :class="{ active: reportStore.selectedStyle === '独白' }"
-                @click="() => { reportStore.selectedStyle = '独白'; console.log('[风格选择] 给自己') }"
-              >
-                给自己
-              </button>
+                v-if="activeStyle && originalText"
+                class="original-text-btn"
+                @click="showOriginalTextModal = true"
+              >查看原文</button>
             </div>
           </div>
         </div>
@@ -820,6 +1184,48 @@ watch(() => authStore.isLoggedIn, (val) => {
         <button @click="handleQuickAuth" :disabled="authLoading" class="auth-submit-btn">
           {{ authLoading ? '处理中...' : (authIsRegister ? '注册' : '登录') }}
         </button>
+      </div>
+    </div>
+
+    <!-- 分享面板 -->
+    <div v-if="showSharePanel" class="auth-overlay" @click.self="showSharePanel = false">
+      <div class="auth-panel share-panel" :class="themeStore.isDark ? 'is-dark' : 'is-light'">
+        <div class="share-panel-header">
+          <span class="share-panel-title">分享片语</span>
+          <button class="orig-modal-close" @click="showSharePanel = false">✕</button>
+        </div>
+        <p class="share-panel-name">{{ sharePanelItem?.report_title }}</p>
+
+        <div class="share-option-block">
+          <div class="share-option-label">查看链接</div>
+          <div class="share-link-row">
+            <input class="share-link-input" readonly
+              :value="sharePanelItem ? buildFullShareUrl(sharePanelItem.share_url) : ''"
+              @click="($event.target as HTMLInputElement).select()" />
+            <button class="share-copy-btn" @click="copyShareLink">
+              {{ sharePanelCopied ? '✓ 已复制' : '复制' }}
+            </button>
+          </div>
+          <p class="share-option-hint">获得此链接的任何人均可查看</p>
+        </div>
+
+        <div class="share-option-block share-option-edit">
+          <div class="share-option-label">邀请共同回忆 <span class="coming-soon-badge">即将上线</span></div>
+          <p class="share-option-hint">生成专属邀请码，好友登录后可一起编辑此片语</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 查看原文 弹层 -->
+    <div v-if="showOriginalTextModal" class="orig-modal-overlay" @click.self="showOriginalTextModal = false">
+      <div class="orig-modal" :class="themeStore.isDark ? 'is-dark' : 'is-light'">
+        <div class="orig-modal-header">
+          <span class="orig-modal-title">原始录音文字</span>
+          <button class="orig-modal-close" @click="showOriginalTextModal = false">✕</button>
+        </div>
+        <div class="orig-modal-body">
+          <p v-for="(line, i) in originalText.split('\n')" :key="i" class="orig-line">{{ line }}</p>
+        </div>
       </div>
     </div>
   </div>
@@ -1067,11 +1473,19 @@ watch(() => authStore.isLoggedIn, (val) => {
 .is-dark .editor-main-card { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.1); color: #ffffff; }
 .is-light .editor-main-card { background: rgba(255,255,255,0.85); border-color: rgba(0,0,0,0.05); color: #333333; box-shadow: 0 8px 32px rgba(0,0,0,0.1); }
 
+/* ── 标签栏 + 录音控制同行布局 ── */
+.input-tab-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+  gap: 8px;
+}
+
 /* Tabs 样式 */
 .input-mode-tabs {
   display: flex;
   gap: 0.5rem;
-  margin-bottom: 1.5rem;
 }
 .tab-btn {
   padding: 0.5rem 1rem;
@@ -1135,122 +1549,158 @@ watch(() => authStore.isLoggedIn, (val) => {
 
 
 
-.record-trigger-btn {
-  width: 80px;
-  height: 80px;
+/* ── 录音控制条（紧靠 tab 右侧）── */
+.record-control-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.rec-live-dot {
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
+  background: #ff4d4f;
+  animation: dot-pulse 1s ease-in-out infinite;
+  flex-shrink: 0;
+}
+
+.rec-timer {
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+  min-width: 36px;
+}
+.is-dark .rec-timer { color: #fff; }
+.is-light .rec-timer { color: #333; }
+
+.rec-status-text {
+  font-size: 12px;
+  opacity: 0.55;
+  font-style: italic;
+}
+
+.rec-done-text {
+  font-size: 12px;
+  font-weight: 600;
+  color: #52c41a;
+}
+
+.asr-inline-pulse {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.6;
+  animation: dot-pulse 1s ease-in-out infinite;
+}
+
+.rec-action-btn {
+  padding: 3px 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid;
+  cursor: pointer;
+  transition: opacity 0.15s;
   background: transparent;
+}
+.is-dark .rec-action-btn { border-color: rgba(255,255,255,0.2); color: rgba(255,255,255,0.85); }
+.is-light .rec-action-btn { border-color: rgba(0,0,0,0.18); color: #444; }
+.rec-action-btn:hover { opacity: 0.7; }
+
+.rec-start-btn {
+  color: #52c41a !important;
+  border-color: #52c41a !important;
+}
+
+.rec-rerecord {
+  opacity: 0.6;
+}
+
+/* ── 录音前占位提示 ── */
+.record-hint-placeholder {
+  min-height: 80px;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.3s ease;
-  cursor: pointer;
-  border: 3px solid rgba(200, 200, 200, 0.5);
-  position: relative;
+  font-size: 14px;
+  opacity: 0.38;
 }
+.is-dark .record-hint-placeholder { color: #fff; }
+.is-light .record-hint-placeholder { color: #333; }
 
-.record-inner-circle {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: rgba(200, 200, 200, 0.7);
-  transition: all 0.3s ease;
-}
-
-.record-trigger-btn:hover:not(.recording):not(.completed) {
-  border-color: rgba(200, 200, 200, 0.8);
-}
-
-.record-trigger-btn:hover:not(.recording):not(.completed) .record-inner-circle {
-  background: rgba(200, 200, 200, 0.9);
-  transform: scale(1.1);
-}
-
-.record-trigger-btn.recording {
-  border-color: #ff4d4f;
-  animation: pulse 1.5s ease-in-out infinite;
-}
-
-.record-trigger-btn.recording .record-inner-circle {
-  background: #ff4d4f;
-  width: 24px;
-  height: 24px;
-  border-radius: 4px;
-}
-
-.record-trigger-btn.completed {
-  border-color: #52c41a;
-}
-
-.record-trigger-btn.completed .record-inner-circle {
-  background: #52c41a;
-}
-
-@keyframes pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 77, 79, 0.7); }
-  50% { box-shadow: 0 0 0 10px rgba(255, 77, 79, 0); }
-}
-
-/* 文字润色区域修复 */
-.editor-footer-options {
-  margin-top: 1.5rem;
+/* ── 文风区：浏览器 tab 样式 ── */
+.style-section {
+  margin-top: 1.25rem;
   padding-top: 1rem;
   border-top: 1px solid rgba(125,125,125,0.1);
 }
 
-.editor-footer-options .label {
+.style-section-label {
   display: block;
-  font-size: 0.85rem;
+  font-size: 11px;
   font-weight: 600;
-  margin-bottom: 0.75rem;
+  letter-spacing: 0.06em;
+  opacity: 0.45;
+  margin-bottom: 6px;
 }
+.is-dark .style-section-label { color: #fff; }
+.is-light .style-section-label { color: #333; }
 
-.style-btns {
+.style-tab-bar {
   display: flex;
-  gap: 10px;
-  margin-top: 0.5rem;
-  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 2px;
+  border-bottom: 1px solid rgba(125,125,125,0.15);
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
+.style-tab-bar::-webkit-scrollbar { display: none; }
 
-.style-pill {
-  padding: 8px 16px;
-  border-radius: 20px;
+.style-tab {
+  padding: 5px 13px;
   font-size: 13px;
+  border: 1px solid transparent;
+  border-bottom: 2px solid transparent;
+  border-radius: 6px 6px 0 0;
   cursor: pointer;
-  border: 1px solid;
-  transition: all 0.2s;
-  background: rgba(125, 125, 125, 0.08);
-  border-color: rgba(125, 125, 125, 0.15);
-}
-
-.style-pill.active {
-  font-weight: 600;
-}
-
-.is-dark .style-pill.active {
-  background: rgba(255,255,255,0.15);
-  border-color: rgba(255,255,255,0.2);
-  color: white;
-}
-
-.is-light .style-pill.active {
-  background: #f0f0f0;
-  color: #333;
-  border-color: #ddd;
-}
-
-.style-pill:disabled,
-.style-pill.disabled {
+  background: transparent;
+  transition: all 0.15s;
   opacity: 0.5;
-  cursor: not-allowed;
+  margin-bottom: -1px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
+.is-dark .style-tab { color: rgba(255,255,255,0.85); }
+.is-light .style-tab { color: rgba(0,0,0,0.7); }
+.style-tab:hover:not(:disabled) { opacity: 0.78; background: rgba(125,125,125,0.08); }
 
-.style-pill small {
-  font-size: 0.7rem;
-  opacity: 0.6;
-  display: block;
-  margin-top: 2px;
+/* 激活态：标签页凸起 + 颜色 */
+.style-tab.active {
+  opacity: 1;
+  font-weight: 600;
+  color: var(--sc, inherit);
+  border-color: rgba(125,125,125,0.12) rgba(125,125,125,0.12) transparent;
+  background: rgba(125,125,125,0.06);
+  border-bottom-color: var(--sc, rgba(125,125,125,0.15));
 }
+.style-tab:disabled { opacity: 0.3; cursor: not-allowed; }
+
+/* 每个文风的颜色变量 —— 深色主题 */
+.style-tab--家书   { --sc: #e8a87c; }
+.style-tab--独白   { --sc: #89b4d8; }
+.style-tab--给兄弟 { --sc: #82d4a3; }
+.style-tab--给闺蜜 { --sc: #f09cc4; }
+/* 浅色主题覆盖 */
+:root:not(.dark) .style-tab--家书   { --sc: #9c5a1a; }
+:root:not(.dark) .style-tab--独白   { --sc: #1a5a9c; }
+:root:not(.dark) .style-tab--给兄弟 { --sc: #1a7a3a; }
+:root:not(.dark) .style-tab--给闺蜜 { --sc: #9c1a6a; }
 
 /* 黑色模式加号修复 */
 .is-dark .card-icon-plus {
@@ -1297,24 +1747,7 @@ watch(() => authStore.isLoggedIn, (val) => {
   margin-bottom: 1rem;
 }
 
-/* 错音和上传音频UI */
-.audio-record-ui {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1.5rem;
-  padding: 2rem 0;
-  min-height: 180px;
-  justify-content: center;
-}
-
-.timer-text {
-  font-size: 1rem;
-  font-weight: 600;
-  opacity: 0.7;
-}
-.is-dark .timer-text { color: #ffffff; }
-.is-light .timer-text { color: #333333; }
+/* .audio-record-ui / .timer-text 已移除（录音控制现在内联在标签栏） */
 
 .dot-pulse {
   display: inline-block;
@@ -1330,7 +1763,7 @@ watch(() => authStore.isLoggedIn, (val) => {
   50% { opacity: 1; }
 }
 
-/* 音频上传UI */
+/* ── 音频上传UI（已停用，保留样式防止报错） ── */
 .audio-upload-ui {
   display: flex;
   flex-direction: column;
@@ -1724,5 +2157,308 @@ watch(() => authStore.isLoggedIn, (val) => {
   width: 100% !important;
   box-sizing: border-box !important;
   display: block !important;
+}
+
+/* ═══════════════════════════════════════════════════
+   段落编辑器 (contenteditable)
+═══════════════════════════════════════════════════ */
+.text-editor-area {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+
+.segment-editor {
+  min-height: 120px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 15px;
+  line-height: 1.75;
+  outline: none;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: rgba(255,255,255,0.07);
+  border: 1px solid rgba(255,255,255,0.15);
+  transition: border-color 0.2s, background 0.2s;
+  cursor: text;
+  /* Placeholder via data attribute */
+}
+.segment-editor:empty:before {
+  content: attr(data-placeholder);
+  color: rgba(180,180,180,0.6);
+  pointer-events: none;
+}
+.segment-editor:focus {
+  border-color: rgba(255,255,255,0.35);
+  background: rgba(255,255,255,0.10);
+}
+.segment-editor.editor-disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+/* 浅色主题覆盖 */
+:root:not(.dark) .segment-editor {
+  background: rgba(0,0,0,0.04);
+  border-color: rgba(0,0,0,0.12);
+  color: #333;
+}
+:root:not(.dark) .segment-editor:focus {
+  border-color: rgba(0,0,0,0.3);
+  background: rgba(0,0,0,0.06);
+}
+
+/* ── ASR 加载条 ── */
+.asr-loading-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 2px;
+  font-size: 13px;
+  color: rgba(200,200,200,0.85);
+}
+.asr-loading-text { font-style: italic; }
+
+/* 三点跳动动画 */
+.dot-pulse {
+  position: relative;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: dot-pulse 1.2s infinite ease-in-out;
+}
+.dot-pulse::before,
+.dot-pulse::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: dot-pulse 1.2s infinite ease-in-out;
+}
+.dot-pulse::before { left: -10px; animation-delay: -0.3s; }
+.dot-pulse::after  { left:  10px; animation-delay:  0.3s; }
+@keyframes dot-pulse {
+  0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+  40%           { transform: scale(1.0); opacity: 1;   }
+}
+
+/* ── 按钮加载转圈 ── */
+.btn-spinner {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* 查看原文按钮（在 style-tab-bar 右端） */
+.original-text-btn {
+  margin-left: auto;
+  padding: 3px 10px;
+  border-radius: 14px;
+  font-size: 12px;
+  border: 1px solid rgba(180,180,180,0.35);
+  background: transparent;
+  color: rgba(200,200,200,0.7);
+  cursor: pointer;
+  transition: background 0.15s;
+  flex-shrink: 0;
+  align-self: center;
+  margin-bottom: 2px;
+}
+.original-text-btn:hover { background: rgba(255,255,255,0.1); }
+:root:not(.dark) .original-text-btn { color: rgba(80,80,80,0.65); border-color: rgba(0,0,0,0.18); }
+:root:not(.dark) .original-text-btn:hover { background: rgba(0,0,0,0.06); }
+
+/* ═══════════════════════════════════════════════════
+   查看原文 弹层
+═══════════════════════════════════════════════════ */
+.orig-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  background: rgba(0,0,0,0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  backdrop-filter: blur(4px);
+}
+.orig-modal {
+  width: 100%;
+  max-width: 440px;
+  border-radius: 16px;
+  padding: 0;
+  overflow: hidden;
+  box-shadow: 0 16px 48px rgba(0,0,0,0.4);
+}
+.orig-modal.is-dark {
+  background: #1e1e2e;
+  color: #e0e0e0;
+  border: 1px solid rgba(255,255,255,0.1);
+}
+.orig-modal.is-light {
+  background: #ffffff;
+  color: #222;
+  border: 1px solid rgba(0,0,0,0.1);
+}
+.orig-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid rgba(128,128,128,0.15);
+}
+.orig-modal-title { font-size: 15px; font-weight: 600; }
+.orig-modal-close {
+  background: none;
+  border: none;
+  font-size: 18px;
+  cursor: pointer;
+  opacity: 0.6;
+  transition: opacity 0.15s;
+}
+.orig-modal-close:hover { opacity: 1; }
+.orig-modal-body {
+  padding: 16px 20px 20px;
+  max-height: 60vh;
+  overflow-y: auto;
+  font-size: 15px;
+  line-height: 1.8;
+}
+.orig-line {
+  margin: 0 0 6px;
+  color: inherit;
+}
+.orig-line:last-child { margin-bottom: 0; }
+
+/* ── 片语集卡片包裹（相对定位，放分享按钮） ── */
+.card-wrapper {
+  position: relative;
+  width: 100%;
+}
+
+.card-share-icon-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  cursor: pointer;
+  transition: opacity 0.15s, background 0.15s;
+  opacity: 0;
+  z-index: 5;
+}
+.card-wrapper:hover .card-share-icon-btn { opacity: 1; }
+.is-dark .card-share-icon-btn { background: rgba(0,0,0,0.5); color: #fff; }
+.is-light .card-share-icon-btn { background: rgba(255,255,255,0.8); color: #333; }
+
+/* ── 分享面板 ── */
+.share-panel {
+  width: 340px !important;
+  gap: 0 !important;
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+.share-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid rgba(128,128,128,0.12);
+}
+.share-panel-title { font-size: 15px; font-weight: 700; }
+.is-dark .share-panel-title { color: #fff; }
+.is-light .share-panel-title { color: #1a1a1a; }
+
+.share-panel-name {
+  font-size: 13px;
+  opacity: 0.5;
+  margin: 0;
+  padding: 10px 20px 4px;
+}
+
+.share-option-block {
+  padding: 12px 20px 16px;
+  border-bottom: 1px solid rgba(128,128,128,0.08);
+}
+.share-option-block:last-child { border-bottom: none; }
+
+.share-option-label {
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0.6;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.is-dark .share-option-label { color: #fff; }
+.is-light .share-option-label { color: #333; }
+
+.share-link-row {
+  display: flex;
+  gap: 6px;
+}
+.share-link-input {
+  flex: 1;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid;
+  font-size: 12px;
+  outline: none;
+  min-width: 0;
+}
+.is-dark .share-link-input { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.12); color: #ccc; }
+.is-light .share-link-input { background: #f5f5f5; border-color: rgba(0,0,0,0.1); color: #555; }
+
+.share-copy-btn {
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: opacity 0.15s;
+}
+.is-dark .share-copy-btn { background: white; color: black; }
+.is-light .share-copy-btn { background: #111; color: white; }
+
+.share-option-hint {
+  font-size: 11px;
+  opacity: 0.4;
+  margin: 6px 0 0;
+}
+.is-dark .share-option-hint { color: #fff; }
+.is-light .share-option-hint { color: #333; }
+
+.share-option-edit { opacity: 0.6; }
+
+.coming-soon-badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(128,128,128,0.15);
+  opacity: 0.8;
 }
 </style>

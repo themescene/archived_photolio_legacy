@@ -22,6 +22,13 @@ const router = createRouter({
       props: true,
     },
     {
+      // 带邀请码的分享路由：visitng this URL joins user as editor
+      path: '/share/:shareId/:inviteCode',
+      name: 'shareWithInvite',
+      component: () => import('../views/SharePlayView.vue'),
+      props: true,
+    },
+    {
       path: '/my-shares',
       name: 'myShares',
       component: () => import('../views/MySharesView.vue'),
