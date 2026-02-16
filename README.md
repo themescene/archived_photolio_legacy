@@ -20,6 +20,7 @@ annualreport/
 │   │
 │   ├── components/
 │   │   ├── CollectionCard.vue    # ★ 片语集卡片（带背景图、标题、副标题）
+│   │   ├── ShareModal.vue        # ★ 片语编辑/协同编辑弹窗（文风切换、ASR、追加段落）
 │   │   ├── templates/            # 播放器模板卡片（7种主题）
 │   │   │   ├── FoodCard.vue      # 美食主题
 │   │   │   ├── WorkCard.vue      # 工作主题
@@ -84,6 +85,21 @@ annualreport/
 ### SharePlayView.vue — 分享页
 
 无需登录可访问 `/share/:id`，从后端拉取分享数据后渲染，逻辑与 PlayView 基本相同。
+
+点击卡片右上角"编辑"按钮可打开 **ShareModal**（需登录）。
+
+### ShareModal.vue — 编辑 / 协同编辑弹窗
+
+| 功能 | 说明 |
+|------|------|
+| 文风切换 | 家书 / 独白，切换时 AI 流式重写当前段落（`POST /api/share/:id/apply-style`） |
+| 原文恢复 | 还原为未加文风的原始内容 |
+| 录音追加 | 在编辑框内录制新音频，ASR 转写后流式注入文本 |
+| 协同编辑 | 非拥有者只读他人段落，可追加自己的新段落（`POST /api/share/:id/append-section`） |
+| 署名设置 | 协作者可通过 `PUT /api/share/:id/editor-profile` 更新显示名 |
+| ASR 锁 | ASR 转写进行中时，episode 切换按钮自动禁用 |
+
+**文风权威字段**：`episode.copywriting.style`，与 body 同时写入，保存时不丢失。
 
 ---
 
@@ -223,33 +239,10 @@ npm run lint
 | `/api/generate-report` | POST | report.ts | 根据所有轮次数据生成完整年度报告 |
 | `/api/save-share` | POST | report.ts | 保存报告，返回分享链接 |
 | `/api/share/:id` | GET | SharePlayView | 读取已保存的分享数据 |
+| `/api/share/:id` | PUT | ShareModal | 更新已有段落内容（需 Bearer Token） |
+| `/api/share/:id/apply-style` | POST | ShareModal | AI 流式重写指定 episode 文风 |
+| `/api/share/:id/append-section` | POST | ShareModal | 协作者追加新段落 |
+| `/api/share/:id/editor-profile` | PUT | ShareModal | 更新协作者署名 |
 | `/api/user/shares` | GET | auth.ts | 获取当前用户所有分享（需 Bearer Token） |
 | `/api/auth/register` | POST | UploadView | 注册 |
 | `/api/auth/login` | POST | UploadView | 登录，返回 Token |
-
-改动总览
-根本原因（5 处）
-#	根因	文件
-1	CORS 缺 PUT/DELETE → saveEdit 的 PUT 请求被浏览器拦截，保存静默失败	app.py
-2	watch(editBody) 联动清 style → 任何异步操作（ASR 回填、加载）都会把 editStyle 置 null	ShareModal.vue
-3	original_body 从未写入后端 → populateEditFields 回退 body 当原文，style 和内容永久对不上	ShareModal.vue
-4	首次 save 时 original_body 为空，各 episode 无 style 字段	app.py, report.ts
-5	generate-report 不写 report_style（独白被跳过）	app.py
-新架构（一次性解决）
-数据模型：每个 episode 有唯一权威来源
-
-
-episode.copywriting.style  ← 与 body 同时读写，永不分离
-episode.author_id          ← 决定谁能改这个 episode
-episode.author_display_name← 协作者的署名
-文风逻辑：只有 3 个入口能改 editStyle
-
-populateEditFields() — 从 DB 读取时
-applyStyle(style) — 用户点文风按钮时（含增量检测）
-clearStyle() — 用户点"原文"时
-协同编辑
-
-非拥有者只读他人段落 + "追加我的段落"按钮
-POST /api/share/{id}/append-section 新增
-PUT /api/share/{id}/editor-profile 更新署名
-切换章节时若 ASR 进行中 → 按钮自动禁用

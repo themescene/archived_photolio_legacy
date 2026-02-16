@@ -496,9 +496,10 @@ const startRecording = async () => {
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
     _mediaStream = stream
-    const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/webm'
+    const AUDIO_MIME_CANDIDATES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac']
+    const mimeType = AUDIO_MIME_CANDIDATES.find(t => MediaRecorder.isTypeSupported(t)) ?? ''
     const ext = mimeType.includes('webm') ? 'webm' : 'mp4'
-    _mediaRecorder = new MediaRecorder(stream, { mimeType })
+    _mediaRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : {})
     _audioChunks = []
 
     _mediaRecorder.ondataavailable = e => { if (e.data.size > 0) _audioChunks.push(e.data) }

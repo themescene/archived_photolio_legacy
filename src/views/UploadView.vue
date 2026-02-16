@@ -948,13 +948,10 @@ const startRecording = async () => {
     })
     mediaStream = stream  // 保存引用以便 stopRecording 时释放
 
-    const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-      ? 'audio/webm;codecs=opus'
-      : MediaRecorder.isTypeSupported('audio/webm')
-        ? 'audio/webm'
-        : 'audio/mp4'
+    const AUDIO_MIME_CANDIDATES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac']
+    const mimeType = AUDIO_MIME_CANDIDATES.find(t => MediaRecorder.isTypeSupported(t)) ?? ''
     const ext = mimeType.includes('webm') ? 'webm' : 'mp4'
-    mediaRecorder = new MediaRecorder(stream, { mimeType })
+    mediaRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : {})
     audioChunks = []
 
     mediaRecorder.ondataavailable = (event) => {
