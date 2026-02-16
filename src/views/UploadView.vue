@@ -855,9 +855,14 @@ const applyStyleFilter = async (style: StyleKey) => {
  */
 const _setupRoundForGeneration = () => {
   if (!reportStore.currentRound) return
-  // 将当前展示文字（可能已应用文风）作为 asr_text
-  reportStore.currentRound.asr_text = textContent.value
-  // 记录本次生成所用的文字快照，供完成键检测后续编辑幅度
+  // 使用各段落原文（不含文风处理）作为 asr_text，让报告生成器通过 style 参数独立应用文风。
+  // 避免"套娃"：/apply-style 已把文本改成目标文风，若再把它喂给 /generate-report 的文风指南，
+  // 相当于同一段话被 LLM 用同一套风格指南处理两次，输出会变形。
+  const rawForGeneration = segments.value.length > 0
+    ? segments.value.map(s => s.originalContent).join('\n')
+    : (originalText.value || textContent.value)
+  reportStore.currentRound.asr_text = rawForGeneration
+  // 快照依然用当前展示内容（含文风），供"完成键"检测后续编辑幅度
   _generatedTextSnapshot = textContent.value
   // 从 analyzeImage 的结果构造 image_tags（visual_tags + ocr_text）
   if (imageAnalysis.value) {
@@ -1053,9 +1058,10 @@ const handleFinish = async () => {
       // 字数变化较大（≥10字）：需要重新套当前文风再保存
       reportStore.reportData = null
       if (activeStyle.value) {
-        // 清除当前文风缓存，强制重新转换
+        // applyStyleFilter 内部有增量逻辑：只处理无缓存的段落（新录音/新编辑），
+        // 已缓存段落直接复用。不需要在这里清空缓存，否则会导致全量重转——
+        // 已缓存段落会被重新请求一次，制造"连续两次触发同一文风"的现象。
         const style = activeStyle.value
-        segments.value.forEach(s => { delete s.cache[style] })
         _navigateWhenReady = true  // 告知 _generateReport 转换完成后自动导航
         await applyStyleFilter(style)
         // 导航由 _generateReport 内部的 shouldNavigate 完成，此处直接返回
