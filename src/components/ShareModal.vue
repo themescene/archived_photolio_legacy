@@ -572,6 +572,33 @@ const runASR = async (audioFile: File, targetBody: Ref<string>, onAudioUrl?: (ur
 }
 
 // ── 图片上传（编辑时更换图片）──
+
+/** 前端压缩图片至最大 1920px 宽、90% 质量，避免直接把原图发给后端 */
+const _compressForEdit = (file: File): Promise<File> => {
+  return new Promise((resolve) => {
+    const img = new Image()
+    const objUrl = URL.createObjectURL(file)
+    img.onload = () => {
+      const maxWidth = 1920
+      let w = img.width
+      let h = img.height
+      if (w > maxWidth) { h = Math.round(h * maxWidth / w); w = maxWidth }
+      const canvas = document.createElement('canvas')
+      canvas.width = w; canvas.height = h
+      canvas.getContext('2d')?.drawImage(img, 0, 0, w, h)
+      canvas.toBlob(
+        (blob) => {
+          URL.revokeObjectURL(objUrl)
+          resolve(blob ? new File([blob], file.name, { type: 'image/jpeg' }) : file)
+        },
+        'image/jpeg', 0.9
+      )
+    }
+    img.onerror = () => { URL.revokeObjectURL(objUrl); resolve(file) }
+    img.src = objUrl
+  })
+}
+
 const uploadEpisodeImage = async (
   file: File,
   targetImages: Ref<Array<{ image_url: string; display_order: number }>>,
@@ -579,25 +606,40 @@ const uploadEpisodeImage = async (
 ) => {
   uploadingImage.value = true
   editError.value = ''
+  const sessionId = (window as any).__pianyu_session_id || localStorage.getItem('pianyu_session_id') || `edit_${props.shareId}`
+
   try {
+    // 1️⃣ 前端压缩（避免直接上传超大原图）
+    const compressed = await _compressForEdit(file)
+
+    // 2️⃣ 快速上传（不等 AI 识别），图片立即出现在界面上
     const form = new FormData()
-    form.append('image', file)
-    const sessionId = (window as any).__pianyu_session_id || localStorage.getItem('pianyu_session_id') || `edit_${props.shareId}`
+    form.append('image', compressed)
     form.append('session_id', sessionId)
-    form.append('analyze', '1')
+    form.append('analyze', '0')
     const res = await fetch(`${apiBase}/upload-image`, { method: 'POST', body: form })
     const j = await res.json()
-    if (j.status === 'success') {
-      const newOrder = targetImages.value.length
-      targetImages.value = [...targetImages.value, { image_url: j.data.image_url, display_order: newOrder }]
-      if (j.data.memory_questions?.length) {
-        targetQuestions.value = j.data.memory_questions
-      }
-    } else {
-      editError.value = j.message || '图片上传失败'
-    }
-  } catch { editError.value = '图片上传失败' }
-  finally { uploadingImage.value = false }
+    if (j.status !== 'success') { editError.value = j.message || '图片上传失败'; return }
+
+    const newOrder = targetImages.value.length
+    targetImages.value = [...targetImages.value, { image_url: j.data.image_url, display_order: newOrder }]
+    uploadingImage.value = false  // ← 此时图片已展示，取消加载态
+
+    // 3️⃣ 静默后台 AI 识别（不阻塞 UI，完成后更新引导问题）
+    ;(async () => {
+      try {
+        const res2 = await fetch(`${apiBase}/analyze-image-url`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image_url: j.data.image_url }),
+        })
+        const j2 = await res2.json()
+        if (j2.status === 'success' && j2.data?.memory_questions?.length) {
+          targetQuestions.value = j2.data.memory_questions
+        }
+      } catch { /* 静默失败，不影响上传结果 */ }
+    })()
+  } catch { editError.value = '图片上传失败'; uploadingImage.value = false }
 }
 
 const removeImage = (idx: number, targetImages: Ref<Array<{ image_url: string; display_order: number }>>) => {

@@ -447,6 +447,10 @@ const STYLE_LABELS: Record<StyleKey, string> = {
 const activeStyle = ref<StyleKey | null>(null)
 // 原始 ASR/用户输入文字（永久基准）
 const originalText = ref('')
+// 上次生成报告时使用的 textContent 快照（用于完成键检测用户后续编辑幅度）
+let _generatedTextSnapshot = ''
+// 是否在后台报告生成完成后自动导航（供完成键触发的重新生成使用）
+let _navigateWhenReady = false
 // 是否正在应用文风（流式中）
 const styleLoading = ref(false)
 // 是否显示"查看原文"弹层
@@ -525,35 +529,46 @@ const syncTextContent = () => {
   textContent.value = segments.value.map(s => getSegDisplay(s, curStyle)).join('\n')
 }
 
-/** contenteditable input 事件：检测用户编辑 */
+/** contenteditable input 事件：检测用户编辑
+ *
+ * 关键设计：以 editorEl.innerText 作为唯一真相来源。
+ * innerText 会将 <br>、<div>、<p> 等块元素统一转换为 '\n'，
+ * 因此无论用户怎么打字（在 span 内、回车新段、粘贴等），
+ * 都能正确捕获全部内容，不会丢失 span 外的文字。
+ * 按行位置与现有 segments 匹配，以便复用已有的文风缓存。
+ */
 const onSegmentEditorInput = () => {
   if (_editorUpdating || !editorEl.value) return
-  const spans = Array.from(editorEl.value.querySelectorAll<HTMLElement>('[data-id]'))
-  if (!spans.length) {
-    const txt = editorEl.value.textContent || ''
-    textContent.value = txt
-    originalText.value = txt
-    segments.value = txt ? [{ id: _segId(), originalContent: txt, style: 'user', cache: {} }] : []
+
+  // 从 DOM 读取全部纯文本，去掉 contenteditable 可能追加的末尾换行
+  const rawText = (editorEl.value.innerText ?? '')
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .replace(/\n$/, '')
+
+  const lines = rawText ? rawText.split('\n') : []
+
+  if (!lines.length) {
+    segments.value = []
+    textContent.value = ''
+    originalText.value = ''
     return
   }
-  const updated: SegmentInfo[] = []
-  spans.forEach(span => {
-    const id = span.getAttribute('data-id')!
-    const newText = span.textContent ?? ''
-    const existing = segments.value.find(s => s.id === id)
-    if (existing) {
-      const curDisplay = getSegDisplay(existing, activeStyle.value)
-      if (curDisplay !== newText) {
-        // 用户编辑了内容 → 这段变成新的原文，清除所有缓存
-        updated.push({ ...existing, originalContent: newText, style: 'user', cache: {} })
-      } else {
-        updated.push(existing)
-      }
-    } else {
-      // 浏览器插入的新 span（如回车换行）
-      updated.push({ id, originalContent: newText, style: 'user', cache: {} })
+
+  // 按行位置匹配旧 segment，尽量复用文风缓存；新增或修改的行重置为 user
+  const updated: SegmentInfo[] = lines.map((line, i) => {
+    const existing = segments.value[i]
+    if (!existing) {
+      return { id: _segId(), originalContent: line, style: 'user' as const, cache: {} }
     }
+    // 行内容与已显示文字一致 → 未改动，保留缓存
+    if (line === getSegDisplay(existing, activeStyle.value) || line === existing.originalContent) {
+      return existing
+    }
+    // 内容变了 → 这行成为新原文，清空缓存
+    return { id: existing.id, originalContent: line, style: 'user' as const, cache: {} }
   })
+
   segments.value = updated
   originalText.value = updated.map(s => s.originalContent).join('\n')
   syncTextContent()
@@ -574,16 +589,23 @@ const startImmediateASR = async (audioFile: File) => {
   if (_asrAbort) _asrAbort.abort()
   _asrAbort = new AbortController()
 
+  // 强制将 DOM 最新内容（包括 span 外打的字、换行等）同步回 segments
+  // 必须在加锁前做，否则 asrLoading=true 后 contenteditable 变 false，innerText 可能不准
+  onSegmentEditorInput()
+
+  // 追加模式：快照此刻的完整内容，ASR 结果追加在后面
+  const existingText = textContent.value
+  const existingSegments = [...segments.value]
+  const existingOriginalText = originalText.value
+
   asrLoading.value = true
-  textContent.value = ''
-  segments.value = []
-  originalText.value = ''
-  activeStyle.value = null
-  reportStore.selectedStyle = null
+  // intentionally 不清空 textContent / segments / activeStyle，保留用户已有内容
 
   const formData = new FormData()
   formData.append('session_id', reportStore.sessionId)
   formData.append('audio', audioFile)
+
+  let accumulated = ''  // 本次 ASR 新增的文字
 
   try {
     const resp = await fetch(`${reportStore.apiBaseUrl}/asr-quick`, {
@@ -609,8 +631,10 @@ const startImmediateASR = async (audioFile: File) => {
         try {
           const msg = JSON.parse(raw)
           if (msg.type === 'text') {
-            textContent.value += msg.text
-            // 流式转写：直接更新编辑器 innerHTML，无需重建 segments（更流畅）
+            accumulated += msg.text
+            // 流式实时显示：已有内容 + 新录音流式转写
+            const sep = existingText ? '\n' : ''
+            textContent.value = existingText + sep + accumulated
             if (editorEl.value && !_editorUpdating) {
               _editorUpdating = true
               editorEl.value.innerHTML = textContent.value
@@ -621,12 +645,21 @@ const startImmediateASR = async (audioFile: File) => {
               _editorUpdating = false
             }
           } else if (msg.type === 'done') {
-            const full = msg.full_text || textContent.value
-            textContent.value = full
-            originalText.value = full
-            initSegmentsFromText(full)
+            const asrFull = msg.full_text || accumulated
+            const sep = existingText ? '\n' : ''
+            const combined = existingText + sep + asrFull
+            textContent.value = combined
+            // originalText 追加本次录音的原始转写（无文风）
+            originalText.value = existingOriginalText
+              ? existingOriginalText + '\n' + asrFull
+              : asrFull
+            // 保留已有 segments（含文风缓存），追加本次录音的新段落
+            const newSegs = asrFull.split('\n')
+              .filter((s: string) => s.trim())
+              .map((s: string) => ({ id: _segId(), originalContent: s, style: 'user' as const, cache: {} as Record<string, string> }))
+            segments.value = [...existingSegments, ...newSegs]
             renderEditor()
-            // 保存服务器端音频URL，替代 blob:URL，确保播放页能播放音频
+            // 保存服务器端音频URL
             if (msg.audio_url && reportStore.currentRound) {
               reportStore.currentRound.audio_url = msg.audio_url
             }
@@ -637,8 +670,8 @@ const startImmediateASR = async (audioFile: File) => {
         } catch { /* skip malformed */ }
       }
     }
-    if (!textContent.value.trim()) {
-      errorMessage.value = '未能识别语音内容，请手动输入文字，或重新录音。'
+    if (!accumulated.trim()) {
+      errorMessage.value = '未能识别本次录音内容，请手动输入文字，或重新录音。'
     }
   } catch (e: any) {
     if (e?.name !== 'AbortError') {
@@ -821,6 +854,8 @@ const _setupRoundForGeneration = () => {
   if (!reportStore.currentRound) return
   // 将当前展示文字（可能已应用文风）作为 asr_text
   reportStore.currentRound.asr_text = textContent.value
+  // 记录本次生成所用的文字快照，供完成键检测后续编辑幅度
+  _generatedTextSnapshot = textContent.value
   // 从 analyzeImage 的结果构造 image_tags（visual_tags + ocr_text）
   if (imageAnalysis.value) {
     reportStore.currentRound.image_tags = [{
@@ -842,6 +877,9 @@ const _generateReport = async () => {
   errorMessage.value = ''
   // 捕获生成前的原始正文（未加文风的 ASR 录音原文），供 ShareModal 编辑时作为文风输入基准
   const snapshotOriginalText = originalText.value
+  // 消费导航标志（需在 await 前消费，避免并发问题）
+  const shouldNavigate = _navigateWhenReady
+  _navigateWhenReady = false
   try {
     await reportStore.generateReport()
     // 将原始正文写入对应 episode 的 copywriting.original_body
@@ -854,6 +892,7 @@ const _generateReport = async () => {
         }
       }
     }
+    if (shouldNavigate) router.push('/play')
   } catch (e: any) {
     errorMessage.value = `生成回忆失败：${(e as any).message || '请重试'}`
   } finally {
@@ -990,13 +1029,52 @@ const handleFinish = async () => {
   // 正在生成中，按钮已被 disabled，此处保护性检查
   if (isGenerating.value) return
 
-  // 报告已就绪 → 直接跳转（样式 tab 点击时已完成所有处理）
+  // 报告已预生成（样式 tab 点击后自动生成）→ 检查用户是否有后续编辑
   if (reportStore.reportData) {
-    router.push('/play')
+    syncTextContent()  // 先同步 contenteditable 的最新内容
+    const diff = Math.abs(textContent.value.length - _generatedTextSnapshot.length)
+
+    if (diff < 10) {
+      // 字数变化极小：直接把当前文字写入已有报告的 body，零 AI 调用，直接跳转
+      if (reportStore.currentRound) {
+        const roundIdx = reportStore.currentRound.round_index ?? 0
+        for (const ep of reportStore.reportData.episodes) {
+          if ((ep as any).round_index === roundIdx) {
+            ep.copywriting.body = textContent.value
+            break
+          }
+        }
+      }
+      router.push('/play')
+    } else {
+      // 字数变化较大（≥10字）：需要重新套当前文风再保存
+      reportStore.reportData = null
+      if (activeStyle.value) {
+        // 清除当前文风缓存，强制重新转换
+        const style = activeStyle.value
+        segments.value.forEach(s => { delete s.cache[style] })
+        _navigateWhenReady = true  // 告知 _generateReport 转换完成后自动导航
+        await applyStyleFilter(style)
+        // 导航由 _generateReport 内部的 shouldNavigate 完成，此处直接返回
+      } else {
+        // 原文模式：直接用当前文字重新生成
+        isGenerating.value = true
+        errorMessage.value = ''
+        try {
+          _setupRoundForGeneration()
+          await reportStore.generateReport()
+          router.push('/play')
+        } catch (e: any) {
+          errorMessage.value = e.message || '生成失败，请重试'
+        } finally {
+          isGenerating.value = false
+        }
+      }
+    }
     return
   }
 
-  // 兜底：用户直接打字/录音后未点任何文风 tab，触发一次生成
+  // 报告尚未生成：兜底（用户直接打字/录音后未点任何文风 tab）
   const hasText = !!textContent.value.trim()
   if (!hasText) {
     errorMessage.value = '请先录入内容，或选择一个文风'
@@ -1245,7 +1323,8 @@ watch(() => authStore.isLoggedIn, (val) => {
           <div class="input-tab-row">
             <nav class="input-mode-tabs">
               <button v-for="mode in (['text', 'record'] as InputMode[])" :key="mode"
-                @click="inputMode = mode" :class="{ 'active': inputMode === mode }" class="tab-btn">
+                @click="inputMode = mode" :class="{ 'active': inputMode === mode }" class="tab-btn"
+                :disabled="asrLoading">
                 {{ mode === 'text' ? '打字' : '录音' }}
               </button>
             </nav>
@@ -1262,7 +1341,7 @@ watch(() => authStore.isLoggedIn, (val) => {
               </template>
               <template v-else-if="recordingCompleted">
                 <span class="rec-done-text">✓ 完成</span>
-                <button class="rec-action-btn rec-rerecord" @click="startRecording">重录</button>
+                <button class="rec-action-btn rec-rerecord" @click="startRecording">+ 追加录音</button>
               </template>
               <template v-else>
                 <button class="rec-action-btn rec-start-btn" @click="startRecording">● 开始录音</button>
@@ -1303,7 +1382,7 @@ watch(() => authStore.isLoggedIn, (val) => {
               <button
                 class="style-tab style-tab--original"
                 :class="{ active: !activeStyle }"
-                :disabled="styleLoading || isGenerating"
+                :disabled="styleLoading || isGenerating || asrLoading"
                 @click="switchToOriginal"
               >原文</button>
               <button
@@ -1311,7 +1390,7 @@ watch(() => authStore.isLoggedIn, (val) => {
                 :key="style"
                 class="style-tab"
                 :class="[`style-tab--${style}`, { active: activeStyle === style, 'is-loading': styleLoading && activeStyle === style }]"
-                :disabled="styleLoading || isGenerating"
+                :disabled="styleLoading || isGenerating || asrLoading"
                 @click="applyStyleFilter(style)"
               >
                 <span v-if="styleLoading && activeStyle === style" class="btn-spinner"></span>
