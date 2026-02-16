@@ -803,16 +803,19 @@ const applyStyleFilter = async (style: StyleKey) => {
                 seg.style = style
               })
             } else {
-              // LLM 可能合并/拆分了段落，将全部结果按比例分配
-              // 简单策略：全部赋给第一个待处理段落，其余置空字符串
-              needConvert.forEach((seg, i) => {
-                if (i === 0) {
-                  seg.cache[style] = finalConverted
-                } else {
-                  seg.cache[style] = ''
-                }
-                seg.style = style
-              })
+              // LLM 段落数与原文段落数不匹配（常见：LLM 合并了段落）
+              // 策略：将 LLM 输出整体赋给第一个待处理段落，
+              //        并把多余的 needConvert 段落从 segments 中移除（合并 originalContent），
+              //        绝对不创建 cache='' 空缓存——否则 renderEditor 会画出空 span，
+              //        导致 innerText 行数比 segments 少，onSegmentEditorInput 截断丢段。
+              const first = needConvert[0]!
+              first.cache[style] = finalConverted
+              first.originalContent = needConvert.map(s => s.originalContent).join('\n')
+              first.style = style
+              const toRemoveIds = new Set(needConvert.slice(1).map(s => s.id))
+              if (toRemoveIds.size > 0) {
+                segments.value = segments.value.filter(s => !toRemoveIds.has(s.id))
+              }
             }
             alreadyDone.forEach(seg => { seg.style = style })
             syncTextContent()
