@@ -5,16 +5,28 @@
     <link rel="icon" href="/favicon.ico">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>片语 — 年度回忆</title>
-    <!-- Google Fonts 统一在此加载，避免 CSS @import 阻塞 Vite chunk 预加载 -->
+    <!-- Google Fonts 非阻塞异步加载：先用系统字体渲染，TLS握手完成后自动替换 -->
+    <!-- preconnect 提前建立连接，减少后续请求延迟 -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Zhi+Mang+Xing&display=swap">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Roboto+Condensed:wght@700;900&display=swap">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@700&family=Bebas+Neue&display=swap">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400&family=ZCOOL+QingKe+HuangYou&display=swap">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap">
-    <script type="module" crossorigin src="/assets/index-CnDFHc5R.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-FspOpSxV.css">
+    <!-- media="print" 使链接不阻塞渲染，onload 完成后切回 all 生效 -->
+    <!-- 中文展示字体（马善政、Zhi Mang Xing） -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Zhi+Mang+Xing&display=swap" media="print" onload="this.media='all'">
+    <!-- 英文展示字体（Anton、Bebas Neue、Roboto Condensed、Oswald）已合并去重 Bebas Neue -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Roboto+Condensed:wght@700;900&family=Oswald:wght@700&display=swap" media="print" onload="this.media='all'">
+    <!-- 中文正文字体（Noto Serif SC、ZCOOL QingKe HuangYou） -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400&family=ZCOOL+QingKe+HuangYou&display=swap" media="print" onload="this.media='all'">
+    <!-- 英文正文字体（Inter） -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" media="print" onload="this.media='all'">
+    <!-- JS 禁用时的兜底（极少数情况） -->
+    <noscript>
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Zhi+Mang+Xing&display=swap">
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Roboto+Condensed:wght@700;900&family=Oswald:wght@700&display=swap">
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400&family=ZCOOL+QingKe+HuangYou&display=swap">
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap">
+    </noscript>
+    <script type="module" crossorigin src="/assets/index-I1mW_sdQ.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-DCXQ3H9a.css">
   </head>
   <body>
     <div id="app"></div>

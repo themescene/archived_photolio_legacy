@@ -1,7 +1,7 @@
 import type { GenerateRiddleAResponse, GenerateMatchBResponse } from "@/types"
 
-// 使用后端代理，避免 CORS 问题
-const API_BASE_URL = "/api/zhipu-proxy"
+// 使用后端代理，避免 CORS 问题（千问 API，比智谱更稳定）
+const API_BASE_URL = "/api/qwen-couplet-proxy"
 
 /**
  * 清理对联文本：去除标点符号（AI 有时会夹带逗号/句号），限制字数
@@ -25,7 +25,7 @@ console.log("API URL:", API_BASE_URL)
 const callZhipuAPI = async (messages: any[]): Promise<any> => {
   // 构建请求负载
   const payload = {
-    model: "glm-4v", // ✅ 核心修复：换用标准视觉模型，关闭深度思考，彻底解决 504 超时问题
+    model: "qwen-vl-max", // 千问视觉模型，同时支持图文和纯文本，速度快、稳定
     stream: false,
     max_tokens: 1024,
     messages: messages

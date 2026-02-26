@@ -6,17 +6,8 @@ import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
 import { useCoupletStore } from '@/stores/couplet'
 import type { ImageAnalysis, ShareListItem } from '@/types'
-type StyleKey = '家书' | '独白' | '给兄弟' | '给闺蜜'
-type TemplateId = 'food' | 'work' | 'entertainment' | 'sports' | 'hobby' | 'reflection' | 'pixel_surf'
-const TEMPLATES: { id: TemplateId; label: string }[] = [
-  { id: 'food',          label: '美食' },
-  { id: 'work',          label: '工作' },
-  { id: 'entertainment', label: '娱乐' },
-  { id: 'sports',        label: '运动' },
-  { id: 'hobby',         label: '爱好' },
-  { id: 'reflection',    label: '感悟' },
-  { id: 'pixel_surf',    label: '像素风' },
-]
+import { TEMPLATES, STYLE_LABELS, STYLE_COLORS } from '@/constants/editor'
+import type { StyleKey, TemplateId } from '@/constants/editor'
 import bg1 from '@/assets/bg1.jpg'
 import bg2 from '@/assets/bg2.jpg'
 import bg3 from '@/assets/bg3.jpg'
@@ -366,16 +357,6 @@ const errorMessage = ref('')
 
 // ── 文风滤镜系统 ──
 // 各文风的颜色（浅色/深色主题各一套）
-const STYLE_COLORS: Record<StyleKey | 'user', { light: string; dark: string }> = {
-  user:   { light: '#333333', dark: '#e0e0e0' },
-  家书:   { light: '#9c5a1a', dark: '#e8a87c' },
-  独白:   { light: '#1a5a9c', dark: '#89b4d8' },
-  给兄弟: { light: '#1a7a3a', dark: '#82d4a3' },
-  给闺蜜: { light: '#9c1a6a', dark: '#f09cc4' },
-}
-const STYLE_LABELS: Record<StyleKey, string> = {
-  家书: '给家人', 独白: '给自己', 给兄弟: '给兄弟', 给闺蜜: '给闺蜜',
-}
 
 // 当前激活的文风（null = 原文模式）
 const activeStyle = ref<StyleKey | null>(null)
