@@ -268,11 +268,11 @@ export const useCoupletStore = defineStore('couplet', () => {
     error.value = ""
     try {
       const imgData = await readFile(file)
-      const base64 = imgData.split(",")[1] || ""
-      // AI 分析用原图质量
-      const result = await generateRiddleA(base64)
-      // 分析完后压缩存储版（1200px/75%质量，约150-300KB base64）
+      // 先在前端压缩（1200px/75%质量，约150-300KB），再发给 AI
+      // 避免大图通过手机网络上传原图 base64（5MB图→7MB+ base64），导致等待数分钟
       const compressedImg = await compressDataUri(imgData)
+      const base64 = compressedImg.split(",")[1] || ""
+      const result = await generateRiddleA(base64)
 
       tempTopCouplet.value = result.topCouplet
       tempTags.value = result.tags
@@ -441,11 +441,11 @@ export const useCoupletStore = defineStore('couplet', () => {
     error.value = ""
     try {
       const imgData = await readFile(file)
-      const base64 = imgData.split(",")[1] || ""
-      // AI 分析用原图质量
-      const result = await generateMatchB(base64, gameState.value.topCouplet || "")
-      // 分析完后压缩存储版
+      // 先在前端压缩（1200px/75%质量，约150-300KB），再发给 AI
+      // 避免大图通过手机网络上传原图 base64（5MB图→7MB+ base64），导致等待数分钟
       const compressedImg = await compressDataUri(imgData)
+      const base64 = compressedImg.split(",")[1] || ""
+      const result = await generateMatchB(base64, gameState.value.topCouplet || "")
 
       tempBottomCouplet.value = result.bottomCouplet
       tempHorizontal.value = result.horizontal
