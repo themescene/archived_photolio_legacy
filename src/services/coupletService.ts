@@ -16,8 +16,6 @@ const cleanCoupletText = (text: string, maxLen: number): string => {
   return cleaned.replace(/[\s\p{P}]/gu, '').substring(0, maxLen)
 }
 
-console.log("=== 春联服务配置 ===")
-console.log("API URL:", API_BASE_URL)
 
 /**
  * 通用 API 调用函数（通过后端代理）

@@ -83,7 +83,7 @@
   - 改动：函数定义第25行 + 第65行报错字符串 + 第104行、第140行、第207行、第245行调用处（共6处）
   - 风险：低，纯改名
 
-- [ ] **T2** · [3.5] 删除模块级 console.log 副作用
+- [x] **T2** · [3.5] 删除模块级 console.log 副作用 ✓ done
   - 文件：`src/services/coupletService.ts`
   - 改动：删除第19-20行两句 `console.log`
   - 风险：极低
@@ -128,10 +128,11 @@
 
 **已完成**：
 - T1 ✓ `callZhipuAPI` → `callVisionAPI`，共6处（含报错字符串），`src/services/coupletService.ts`
+- T2 ✓ 删除 `coupletService.ts` 第19-20行模块级 `console.log`，消除 import 时的副作用
 - 代码异味 3.1-3.6 全面分析
 - MD 文件整理：`docs/` 目录创建，4个文档迁入，3个旧日志合并为 `docs/CHANGELOG.md`，过时的 `PROJECT_GUIDE.md` 删除
 
-**下一次执行**：T2 — 删除 `src/services/coupletService.ts` 第19-20行的模块级 `console.log`（import 时立即执行的副作用）
+**下一次执行**：T3 — 删除 `restartImageRotation`，统一用 `startImageRotation`（`src/composables/usePlayer.ts`）
 
 ---
 
