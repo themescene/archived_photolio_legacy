@@ -1,0 +1,206 @@
+/* ═══════════════════════════════════════════════════
+   Auth 专用样式（由 AuthControl.vue 以非 scoped 方式引入）
+   依赖祖先元素 .is-dark / .is-light 来切换主题，
+   祖先为 UploadView 根节点 .upload-page-root。
+═══════════════════════════════════════════════════ */
+
+/* ── 圆形按钮（auth 区域的登录/头像按钮） ── */
+.circle-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(10px);
+  transition: all 0.05s;
+  border: 1px solid transparent;
+}
+.is-dark .circle-btn { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.1); color: white; }
+.is-light .circle-btn { background: rgba(0,0,0,0.05); border-color: rgba(0,0,0,0.05); color: #333; }
+
+/* ── 登录按钮 ── */
+.login-btn {
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0 0.75rem;
+  width: auto;
+  min-width: 40px;
+}
+.is-dark .login-btn { color: white; }
+.is-light .login-btn { color: #323232; }
+
+/* ── 认证面板遮罩 ── */
+.auth-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  backdrop-filter: blur(4px);
+}
+
+.auth-panel {
+  width: 320px;
+  border-radius: 20px;
+  padding: 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.auth-panel.is-dark {
+  background: rgba(30, 30, 30, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: white;
+}
+.auth-panel.is-light {
+  background: white;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+  color: #1a1a1a;
+}
+
+.auth-tabs {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+.auth-tabs button {
+  flex: 1;
+  padding: 0.6rem;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  opacity: 0.4;
+  transition: all 0.2s;
+}
+.auth-tabs button.active { opacity: 1; background: rgba(125, 125, 125, 0.15); }
+.auth-panel.is-dark .auth-tabs button { color: white; }
+.auth-panel.is-light .auth-tabs button { color: #333; }
+
+.auth-input {
+  width: 100%;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  border: 1px solid;
+  font-size: 0.95rem;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.2s;
+}
+.auth-panel.is-dark .auth-input {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: white;
+}
+.auth-panel.is-dark .auth-input::placeholder { color: rgba(255,255,255,0.3); }
+.auth-panel.is-dark .auth-input:focus { border-color: rgba(255, 255, 255, 0.3); }
+.auth-panel.is-light .auth-input {
+  background: #f7f7f7;
+  border-color: rgba(0, 0, 0, 0.1);
+  color: #1a1a1a;
+}
+.auth-panel.is-light .auth-input:focus { border-color: rgba(0, 0, 0, 0.3); }
+
+.auth-error {
+  font-size: 0.85rem;
+  color: #ff4d4f;
+  margin: 0;
+}
+
+.auth-submit-btn {
+  width: 100%;
+  padding: 0.9rem;
+  border-radius: 12px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  border: none;
+  cursor: pointer;
+  transition: opacity 0.2s;
+  margin-top: 0.25rem;
+}
+.auth-submit-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.auth-panel.is-dark .auth-submit-btn { background: white; color: black; }
+.auth-panel.is-light .auth-submit-btn { background: #111; color: white; }
+
+/* ── 用户菜单 ── */
+.user-menu-wrapper {
+  position: relative;
+}
+
+.user-avatar-btn {
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+.is-dark .user-avatar-btn { color: white; }
+.is-light .user-avatar-btn { color: #323232; }
+
+.user-dropdown-card {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 0.5rem;
+  backdrop-filter: blur(15px);
+  border-radius: 12px;
+  border: 1px solid;
+  min-width: 160px;
+  z-index: 50;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+}
+.is-dark .user-dropdown-card {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+.is-light .user-dropdown-card {
+  background: white;
+  border-color: rgba(0, 0, 0, 0.12);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+}
+.is-light .dropdown-link {
+  color: #333333;
+}
+
+.username-label {
+  padding: 0.75rem 1rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.is-dark .username-label {
+  color: rgba(255, 255, 255, 0.5);
+}
+.is-light .username-label {
+  color: #333333;
+}
+
+.dropdown-divider {
+  height: 1px;
+  background: rgba(125, 125, 125, 0.1);
+  margin: 0.5rem 0;
+}
+
+.dropdown-link {
+  display: block;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  text-align: left;
+  font-size: 0.85rem;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: background 0.2s;
+  text-decoration: none;
+}
+.is-dark .dropdown-link:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+.is-light .dropdown-link:hover {
+  background: rgba(0, 0, 0, 0.05);
+}
+.dropdown-link.logout-text {
+  color: #ff4d4f;
+}

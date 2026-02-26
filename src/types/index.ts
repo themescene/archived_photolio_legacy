@@ -189,6 +189,48 @@ export interface AuthUser {
   token: string
 }
 
+// ==================== 春联相关类型 ====================
+
+// 春联游戏步骤
+export type CoupletStep = 'UPLOAD_A' | 'PREVIEW_A' | 'SHARE' | 'VIEW_HINTS' | 'GUESS_B' | 'PREVIEW_B' | 'REVEAL'
+
+// 春联数据
+export interface Couplet {
+  top: string      // 上联
+  bottom: string   // 下联
+  horizontal: string // 横批
+}
+
+// 春联游戏挑战
+export interface CoupletChallenge {
+  id: string
+  step: CoupletStep
+
+  // 用户A数据
+  imageA?: string
+  tagsA?: string[] // 谜面线索
+  topCouplet?: string
+
+  // 用户B数据
+  imageB?: string
+  bottomCouplet?: string
+  horizontal?: string
+}
+
+// 春联游戏API响应 - 生成上联和标签
+export interface GenerateRiddleAResponse {
+  tags: string[]
+  topCouplet: string
+  horizontal?: string  // 横批（可选，用于保存时）
+}
+
+// 春联游戏API响应 - 生成下联和横批
+export interface GenerateMatchBResponse {
+  tags?: string[]  // 图片分析标签
+  bottomCouplet: string
+  horizontal: string
+}
+
 // ==================== API响应类型 ====================
 
 // 接口A响应

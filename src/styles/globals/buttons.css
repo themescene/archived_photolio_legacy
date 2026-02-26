@@ -1,0 +1,94 @@
+/* ═══════════════════════════════════════════════════
+   全局交互元素样式（由 globals/ 组件以非 scoped 方式引入）
+   依赖祖先元素 .is-dark / .is-light 切换主题，
+   祖先为 UploadView 根节点 .upload-page-root。
+═══════════════════════════════════════════════════ */
+
+/* ── 顶部导航栏 ── */
+.top-nav-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.5rem 0;
+}
+.nav-right { display: flex; gap: 0.75rem; }
+
+/* ── 新建片语卡片 ── */
+.action-card-btn {
+  width: 100%;
+  padding: 1.5rem 1.25rem;
+  border-radius: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+  border: 1px solid;
+  transition: transform 0.2s;
+  text-align: left;
+}
+.is-dark .action-card-btn { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.1); color: white; }
+.is-light .action-card-btn { background: white; border-color: rgba(0,0,0,0.08); box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+
+.card-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin-bottom: 0.25rem;
+}
+.is-dark .new-pianyu-card .card-title { color: #ffffff; }
+.is-light .new-pianyu-card .card-title { color: #1a1a1a; }
+
+.card-desc {
+  font-size: 0.9rem;
+  opacity: 0.5;
+}
+.is-light .new-pianyu-card .card-desc { color: #666; }
+
+.card-icon-plus {
+  font-size: 1.5rem;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.is-dark .card-icon-plus { background: rgb(189, 189, 189); color: rgb(63, 63, 63); }
+.is-light .card-icon-plus { background: #333333; color: white; }
+
+/* ── view-container（用于 upload-view 和 compose-view） ── */
+.view-container {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+.is-light .view-container { color: #333333; }
+.is-dark .view-container { color: #ffffff; }
+
+/* ── 图片上传区 ── */
+.upload-dropzone {
+  width: 100%;
+  min-height: 30rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed rgba(125,125,125,0.3);
+  border-radius: 24px;
+  margin-top: 2rem;
+}
+.is-dark .upload-dropzone { color: #ffffff; }
+.is-light .upload-dropzone { color: #333333; }
+.upload-dropzone p { font-size: 1rem; font-weight: 500; }
+
+.icon-circle {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 1rem;
+  background: rgba(125, 125, 125, 0.1);
+}

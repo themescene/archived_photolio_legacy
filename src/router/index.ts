@@ -33,6 +33,23 @@ const router = createRouter({
       name: 'myShares',
       component: () => import('../views/MySharesView.vue'),
     },
+    {
+      path: '/couplet-game',
+      name: 'coupletGame',
+      component: () => import('../views/CoupletGameView.vue'),
+    },
+    {
+      path: '/couplet-game/:gameId',
+      name: 'coupletGameWithId',
+      component: () => import('../views/CoupletGameView.vue'),
+      props: true,
+    },
+    {
+      path: '/couplet/:shareId',
+      name: 'coupletDisplay',
+      component: () => import('../views/CoupletDisplayView.vue'),
+      props: true,
+    },
   ],
 })
 

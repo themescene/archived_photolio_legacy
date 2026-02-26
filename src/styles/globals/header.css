@@ -1,0 +1,24 @@
+/* 标题组：拉开间距，加粗 */
+.page-header-group {
+  margin: 1.5rem 0 1.5rem 0;
+}
+.main-title {
+  font-size: 2.25rem;
+  font-weight: 800;
+  margin-bottom: 0.2rem;
+}
+.is-dark .main-title { color: #ffffff; }
+.is-light .main-title { color: #1a1a1a; }
+
+.sub-title-typewriter {
+  font-size: 1rem;
+  opacity: 0.5;
+  height: 1.5rem;
+}
+.is-dark .sub-title-typewriter { color: #ffffff; }
+.is-light .sub-title-typewriter { color: #4a4a4a; }
+
+.cursor-blink { border-right: 2px solid; opacity: 0; }
+.is-typing { animation: blink 0.8s infinite; opacity: 1; }
+
+@keyframes blink { 50% { opacity: 1; } }

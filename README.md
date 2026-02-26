@@ -19,6 +19,14 @@ annualreport/
 │   │   └── MySharesView.vue      # 我的片语集列表页（已登录时）
 │   │
 │   ├── components/
+│   │   ├── globals/              # 全局/可复用组件
+│   │   │   ├── PageHeader.vue    # 主标题 "片语" + 打字机副标题
+│   │   │   ├── Buttons.vue       # 顶部导航栏（返回键 + 亮暗切换，含 auth slot）
+│   │   │   ├── NewPianyuCard.vue # "新建片语" 操作卡片
+│   │   │   ├── UploadDropzone.vue# 图片上传区（内部管理 file input）
+│   │   │   └── Notification.vue  # 全屏加载遮罩（处理图片 / 保存回忆）
+│   │   ├── auth/                 # 认证相关组件
+│   │   │   └── AuthControl.vue   # ★ 登录/注册面板 + 用户菜单（头像/下拉）
 │   │   ├── CollectionCard.vue    # ★ 片语集卡片（带背景图、标题、副标题）
 │   │   ├── ShareModal.vue        # ★ 片语编辑/协同编辑弹窗（文风切换、ASR、追加段落）
 │   │   ├── templates/            # 播放器模板卡片（7种主题）
@@ -46,6 +54,14 @@ annualreport/
 │   ├── types/
 │   │   └── index.ts              # ★ 全局 TypeScript 类型定义
 │   │
+│   ├── styles/                   # 独立 CSS 文件（由各组件 @import 引入）
+│   │   ├── UploadView.css        # UploadView 专属样式（compose 视图、编辑器等）
+│   │   ├── auth/
+│   │   │   └── login.css         # AuthControl 专属样式（非 scoped，含 .circle-btn）
+│   │   └── globals/
+│   │       ├── header.css        # PageHeader 专属样式（非 scoped）
+│   │       └── buttons.css       # 导航栏/卡片/上传区样式（非 scoped）
+│   │
 │   └── assets/
 │       ├── bg1.jpg / bg2.jpg / bg3.jpg   # 主页背景图轮播
 │       ├── main.css              # 全局基础样式
@@ -72,11 +88,27 @@ annualreport/
 | `UPLOAD` | 图片选择页，点击区域触发文件选择 |
 | `COMPOSE` | 创作页，显示图片预览 + AI 评论 + 引导问题 + 录音/打字输入 |
 
-关键逻辑位置：
-- `handleImageSelect`（L193）：选图后压缩为双版本（高保真 + 缩略图）
-- `fetchShares`（L217）：拉取片语集，Phase 1 读 IndexedDB 缓存，Phase 2 后台压缩
-- `_cacheShareThumbnails`（L169）：后台下载 → 压缩 → 存 IndexedDB → 更新卡片
-- `startNewPianyu`（L501）：开始新创作，重置 store
+关键逻辑：
+- `handleImageSelect`：选图后压缩为双版本（高保真 1920px/90% + 缩略图 600×200/20%）
+- `fetchShares`：拉取片语集，Phase 1 读 IndexedDB 缓存，Phase 2 后台压缩入库
+- `_cacheShareThumbnails`：后台下载 → 压缩 → 存 IndexedDB → 更新卡片显示
+- `startNewPianyu`：开始新创作，重置 store
+
+**认证入口**（已拆分至 `AuthControl.vue`）：导航栏右侧的登录按钮和用户菜单由 `<AuthControl>` 组件渲染，通过 `ref` 暴露 `openPanel()` 方法，`?action=login` 路由参数会程序化调用它弹出登录面板。
+
+### AuthControl.vue — 认证控制组件
+
+位于 `src/components/auth/AuthControl.vue`，完全自洽：
+
+| 内容 | 说明 |
+|------|------|
+| 用户菜单 | 已登录时显示头像按钮 + 下拉菜单（用户名、片语集、退出） |
+| 登录按钮 | 未登录时显示，点击打开登录/注册面板 |
+| 登录/注册面板 | 全屏遮罩 + 表单，内含 Tab 切换、错误提示 |
+
+对外接口：
+- `defineExpose({ openPanel })` — 供父组件通过 `ref.openPanel()` 程序化打开面板
+- `emit('saving-memory')` — 登录成功且有未保存回忆时通知父组件显示"保存中"遮罩
 
 ### PlayView.vue — 播放器
 
@@ -221,6 +253,74 @@ npm run lint
 
 ---
 
+---
+
+## 春联功能集成方案（2025-02）
+
+### 背景
+
+同事在 `f8se9f7s6fb5-master` 分支中新增了"对联默契挑战"功能，但同时动了 UploadView 的认证逻辑，导致主功能出现 bug。本次集成策略：**只取新功能，完全不动已稳定的 UploadView 结构**。
+
+### 集成原则
+
+> 改的越少越好。新功能是一个独立闭包，通过「一行卡片入口 + 独立路由页面」挂进来。
+
+### 文件清单
+
+**新增文件（纯新增，零风险）：**
+
+| 文件 | 说明 |
+|------|------|
+| `src/services/coupletService.ts` | 调用智谱 AI 的 API 服务（通过后端 `/api/zhipu-proxy` 代理） |
+| `src/stores/couplet.ts` | 春联游戏状态机（UPLOAD_A → PREVIEW_A → SHARE → VIEW_HINTS → GUESS_B → PREVIEW_B → REVEAL） |
+| `src/views/CoupletGameView.vue` | 完整的春联游戏页面（用户A发起 / 用户B对联） |
+| `src/views/CoupletDisplayView.vue` | 春联分享展示页（通过 `/couplet/:shareId` 访问） |
+
+**最小化修改已有文件：**
+
+| 文件 | 改动内容 |
+|------|---------|
+| `src/types/index.ts` | 末尾追加春联相关类型（`CoupletStep`, `Couplet`, `CoupletChallenge`, `GenerateRiddleAResponse`, `GenerateMatchBResponse`） |
+| `src/router/index.ts` | 追加 3 条路由（`/couplet-game`, `/couplet-game/:gameId`, `/couplet/:shareId`） |
+| `src/views/UploadView.vue` | **仅** 在 `<NewPianyuCard>` 下方加一个「对联默契挑战」卡片按钮，加 import + 1个函数 + CSS |
+| `arbackend/app.py` | 追加 `POST /api/zhipu-proxy`（转发到智谱 AI）和 `POST/GET/PUT /api/couplet-game[/:id]`（游戏状态存储） |
+
+**绝对不动：**
+- UploadView 的认证逻辑（`AuthControl` 组件 + `authControlRef`）
+- UploadView 的状态机（HOME / UPLOAD / COMPOSE）
+- 所有已有的 store（report.ts / auth.ts）
+- 后端所有已有接口
+
+### 环境变量
+
+后端 `.env` 中需新增：
+
+```env
+# 智谱 AI API Key（春联功能专用）
+ZHIPU_API_KEY=你的智谱APIKey
+```
+
+### 游戏流程
+
+```
+用户A：首页点击「对联默契挑战」
+         → /couplet-game
+         → 上传照片 → AI 生成上联+标签
+         → 编辑确认 → 生成分享链接（/couplet-game/:gameId）
+         → 发给朋友
+
+用户B：打开分享链接 → 看线索
+         → 上传自己的照片 → AI 根据上联生成下联+横批
+         → 编辑确认 → 展示完整春联
+         → 可保存到片语集
+```
+
+### 数据存储
+
+春联游戏状态存储于后端 `data/couplet_games/{game_id}.json`，结构独立，不依赖片语的 shares 目录。
+
+---
+
 ## 推荐开发环境
 
 - **编辑器**：VS Code + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) 扩展（禁用 Vetur）
@@ -244,5 +344,67 @@ npm run lint
 | `/api/share/:id/append-section` | POST | ShareModal | 协作者追加新段落 |
 | `/api/share/:id/editor-profile` | PUT | ShareModal | 更新协作者署名 |
 | `/api/user/shares` | GET | auth.ts | 获取当前用户所有分享（需 Bearer Token） |
-| `/api/auth/register` | POST | UploadView | 注册 |
-| `/api/auth/login` | POST | UploadView | 登录，返回 Token |
+| `/api/auth/register` | POST | AuthControl | 注册 |
+| `/api/auth/login` | POST | AuthControl | 登录，返回 Token |
+
+---
+
+## 亮/暗主题实现方式
+
+### 主题类挂载点
+
+主题类（`is-dark` / `is-light`）挂载在 `UploadView` 的根元素 `.upload-page-root` 上，**不在 `<html>` 或 `<body>`**。所有主题相关的 CSS 规则以此为选择器祖先：
+
+```css
+.is-dark .circle-btn  { color: white; }
+.is-light .circle-btn { color: #333; }
+```
+
+切换通过 `themeStore.toggle()` 改变 `theme.ts` 中的 `theme` ref，组件绑定 `:class="themeStore.isDark ? 'is-dark' : 'is-light'"` 动态切换。
+
+### Scoped vs 非 Scoped 的选择
+
+| 场景 | 策略 |
+|------|------|
+| 所有样式都在同一组件内（如 UploadView） | `<style scoped>` + `@import './xxx.css'`，scoped 属性自动注入 |
+| 子组件需要响应祖先 `.is-dark` 类 | `<style>`（**非 scoped**）+ 独立 CSS 文件，避免 scoped data-v 属性阻断祖先选择器 |
+
+**核心原因**：Vue scoped 样式编译后变为 `.circle-btn[data-v-xxx]`，若 `.is-dark` 在父组件的 DOM 节点上，则 `.is-dark .circle-btn[data-v-child]` 无法匹配，主题切换失效。非 scoped 样式没有此限制，依然能匹配全局 DOM 中的祖先类。
+
+> `auth/login.css` 就是因此采用非 scoped 方式引入：`AuthControl` 内的按钮需要继承来自 `UploadView` 根节点的 `.is-dark`/`.is-light` 主题。
+
+### 组件内局部主题（面板弹窗）
+
+对于弹窗类元素（`auth-panel`），因为是全屏遮罩，无法通过继承拿到 `.is-dark` 祖先，所以直接在元素上绑定主题类：
+
+```html
+<div class="auth-panel" :class="themeStore.isDark ? 'is-dark' : 'is-light'">
+```
+
+对应 CSS 改为同级选择器：
+
+```css
+.auth-panel.is-dark  { background: rgba(30, 30, 30, 0.95); }
+.auth-panel.is-light { background: white; }
+```
+
+---
+
+## 组件拆分原则
+
+### 何时拆分
+
+- 一个组件超过 ~400 行且有明确独立的功能边界
+- 功能模块有自己的状态、逻辑和视图，不与宿主组件深度耦合
+
+### 拆分时保持零破坏的操作顺序
+
+1. **确认依赖边界**：列清该功能读写哪些 store/ref/emit，哪些是内部私有，哪些需要跨界通信
+2. **选择通信方式**：
+   - 内部状态 → 直接移入子组件
+   - 父调子 → `defineExpose` + `ref.method()`
+   - 子通知父 → `defineEmits` + `emit('event')`
+   - 共享数据 → Pinia store（不需要 props 传递）
+3. **处理 CSS 作用域**：确认子组件样式是否需要响应父组件 DOM 上的主题类（若需要则用非 scoped）
+4. **替换模板**：在宿主组件中用 `<SubComponent>` 一行替换原有的 HTML 块
+5. **验证**：确认 TS 无报错、视觉无变化、亮暗切换正常

@@ -38,6 +38,7 @@ __screenshots__/
 *.timestamp-*-*.mjs
 
 nul
+_nul
 .claude/
 tmpclaude-*
 _do_edit.py
