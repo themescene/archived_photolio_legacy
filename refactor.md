@@ -109,12 +109,13 @@
   - 注意：Pinia store 内调用另一个 store 需要在 action 内部调用 `useAuthStore()`，不能在 store 顶层调用
   - 风险：低
 
-- [ ] **T7** · [3.3+3.1] 提取 IndexedDB 缩略图缓存为独立 composable
+- [x] **T7** · [3.3+3.1] 提取 IndexedDB 缩略图缓存为独立 composable ✓ done
   - 新文件：`src/composables/useThumbnailCache.ts`
   - 从 `UploadView.vue` 提取：`_DB_NAME/_DB_STORE/_THUMB_TTL/_openThumbDB/_getThumb/_setThumb/_compressToCardThumb/_cacheShareThumbnails/_createdObjectURLs`（约100行）
   - 导出：`{ getThumb, setThumb, compressToCardThumb, cacheShareThumbnails, revokeAll }`
   - UploadView 改为 import 并调用该 composable
-  - 风险：中（需要仔细迁移 `_createdObjectURLs` 的生命周期和 `myShares` 的回调）
+  - `cacheShareThumbnails` 改为接受 `onUpdate` 回调，解耦对 `myShares` 的直接依赖
+  - `_createdObjectURLs` 生命周期由 composable 内 `onUnmounted` 自动管理，UploadView 无需手动 revokeAll
 
 - [ ] **T8** · [3.2] 提取 SSE 流读取工具函数
   - 新文件：`src/utils/sse.ts`（或直接在 UploadView 顶部定义 helper）
@@ -133,10 +134,11 @@
 - T4 ✓ 提取 `parseAIJsonResponse()` 工具函数，替换 `coupletService.ts` 中两段相同的 JSON 解析块
 - T5 ✓ 提取 `recognizeImage()` 函数，删除 `generateRiddleA`/`generateMatchB` 中两段相同的识图代码
 - T6 ✓ `saveShare` 中 `localStorage.getItem('auth_token')` → `useAuthStore().token`
+- T7 ✓ 新建 `src/composables/useThumbnailCache.ts`，从 `UploadView.vue` 迁出 ~100 行 IndexedDB 逻辑；`cacheShareThumbnails` 改用 `onUpdate` 回调解耦；ObjectURL 生命周期由 composable 自动管理
 - 代码异味 3.1-3.6 全面分析
 - MD 文件整理：`docs/` 目录创建，4个文档迁入，3个旧日志合并为 `docs/CHANGELOG.md`，过时的 `PROJECT_GUIDE.md` 删除
 
-**下一次执行**：T7 — 提取 IndexedDB 缩略图缓存为独立 composable `src/composables/useThumbnailCache.ts`（从 `UploadView.vue` 迁出约100行逻辑）
+**下一次执行**：T8 — 提取 SSE 流读取工具函数 `src/utils/sse.ts`，供 `startImmediateASR` 和 `applyStyleFilter` 共用
 
 ---
 

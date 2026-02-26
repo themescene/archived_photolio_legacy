@@ -8,6 +8,7 @@ import { useCoupletStore } from '@/stores/couplet'
 import type { ImageAnalysis, ShareListItem } from '@/types'
 import { TEMPLATES, STYLE_LABELS, STYLE_COLORS } from '@/constants/editor'
 import type { StyleKey, TemplateId } from '@/constants/editor'
+import { useThumbnailCache } from '@/composables/useThumbnailCache'
 import bg1 from '@/assets/bg1.jpg'
 import bg2 from '@/assets/bg2.jpg'
 import bg3 from '@/assets/bg3.jpg'
@@ -90,100 +91,7 @@ const executeDeleteShare = async () => {
 }
 
 // ==================== IndexedDB 缩略图缓存 ====================
-// 存真实图片数据（ArrayBuffer），跨页面刷新有效，不受 5MB localStorage 限制
-const _DB_NAME = 'pianyu_thumbs_v1'
-const _DB_STORE = 'thumbs'
-const _THUMB_TTL = 7 * 864e5 // 7天
-
-const _openThumbDB = (): Promise<IDBDatabase> =>
-  new Promise((resolve, reject) => {
-    const req = indexedDB.open(_DB_NAME, 1)
-    req.onupgradeneeded = (e) => {
-      const db = (e.target as IDBOpenDBRequest).result
-      if (!db.objectStoreNames.contains(_DB_STORE)) db.createObjectStore(_DB_STORE)
-    }
-    req.onsuccess = () => resolve(req.result)
-    req.onerror = () => reject(req.error)
-  })
-
-const _getThumb = async (key: string): Promise<string | null> => {
-  try {
-    const db = await _openThumbDB()
-    const record: { data: ArrayBuffer; expiry: number } | undefined = await new Promise((res) => {
-      const tx = db.transaction(_DB_STORE, 'readonly')
-      const r = tx.objectStore(_DB_STORE).get(key)
-      r.onsuccess = () => res(r.result)
-      r.onerror = () => res(undefined)
-    })
-    if (record && record.expiry > Date.now()) {
-      return URL.createObjectURL(new Blob([record.data], { type: 'image/jpeg' }))
-    }
-  } catch { /* ignore */ }
-  return null
-}
-
-const _setThumb = async (key: string, blob: Blob): Promise<void> => {
-  try {
-    const db = await _openThumbDB()
-    const data = await blob.arrayBuffer()
-    await new Promise<void>((res) => {
-      const tx = db.transaction(_DB_STORE, 'readwrite')
-      tx.objectStore(_DB_STORE).put({ data, expiry: Date.now() + _THUMB_TTL }, key)
-      tx.oncomplete = () => res()
-      tx.onerror = () => res()
-    })
-  } catch { /* ignore */ }
-}
-
-// 压缩图片 Blob 为卡片缩略图（600×200，3:1），目标约 50-150KB
-const _compressToCardThumb = (blob: Blob): Promise<Blob | null> =>
-  new Promise((resolve) => {
-    const img = new Image()
-    const url = URL.createObjectURL(blob)
-    img.onload = () => {
-      const canvas = document.createElement('canvas')
-      canvas.width = 600; canvas.height = 200
-      let sx = 0, sy = 0, sw = img.width, sh = img.height
-      if (img.width / img.height > 3) { sw = img.height * 3; sx = (img.width - sw) / 2 }
-      else { sh = img.width / 3; sy = (img.height - sh) / 2 }
-      canvas.getContext('2d')!.drawImage(img, sx, sy, sw, sh, 0, 0, 600, 200)
-      URL.revokeObjectURL(url)
-      canvas.toBlob(b => resolve(b), 'image/jpeg', 0.5)
-    }
-    img.onerror = () => { URL.revokeObjectURL(url); resolve(null) }
-    img.src = url
-  })
-
-// 已创建的 ObjectURL，组件销毁时统一释放
-const _createdObjectURLs: string[] = []
-
-// 并行下载并压缩无缓存的缩略图（最多 3 个并发），完成后逐一更新列表
-const _cacheShareThumbnails = async (shares: ShareListItem[]) => {
-  const CONCURRENCY = 3
-  const process = async (share: ShareListItem) => {
-    if (!share.cover_image) return
-    // data: URL 是内联图片，无需请求，直接跳过（防止 new URL 把 data: 解析成路径导致 431）
-    if (share.cover_image.startsWith('data:')) return
-    try {
-      // 将绝对 URL 转为相对路径，通过 Vite 代理请求，避免 CORS 问题
-      let fetchUrl = share.cover_image
-      try { fetchUrl = new URL(share.cover_image).pathname } catch { /* 已经是相对路径 */ }
-      const resp = await fetch(fetchUrl)
-      if (!resp.ok) return
-      const blob = await resp.blob()
-      const toCache = blob.size > 200 * 1024 ? (await _compressToCardThumb(blob) ?? blob) : blob
-      await _setThumb(share.share_id, toCache)
-      const localUrl = URL.createObjectURL(toCache)
-      _createdObjectURLs.push(localUrl)
-      const idx = myShares.value.findIndex(s => s.share_id === share.share_id)
-      if (idx >= 0) myShares.value[idx] = { ...myShares.value[idx], cover_image: localUrl } as ShareListItem
-    } catch { /* 保留原始 URL，不影响显示 */ }
-  }
-  // 分批并发：每批 CONCURRENCY 个，批间不等待完成直接更新 UI
-  for (let i = 0; i < shares.length; i += CONCURRENCY) {
-    await Promise.all(shares.slice(i, i + CONCURRENCY).map(process))
-  }
-}
+const { getThumb, cacheShareThumbnails } = useThumbnailCache()
 
 const fetchShares = async () => {
   if (!authStore.isLoggedIn) return
@@ -196,9 +104,8 @@ const fetchShares = async () => {
     const needsCache: ShareListItem[] = []
     for (const share of shares) {
       if (share.cover_image) {
-        const cached = await _getThumb(share.share_id)
+        const cached = await getThumb(share.share_id)
         if (cached) {
-          _createdObjectURLs.push(cached)
           resolved.push({ ...share, cover_image: cached })
         } else {
           resolved.push(share)   // 先用网络 URL 显示
@@ -213,7 +120,10 @@ const fetchShares = async () => {
     // Phase 2: 后台下载压缩未缓存的缩略图（有遮罩提示）
     if (needsCache.length > 0) {
       isCachingThumbnails.value = true
-      _cacheShareThumbnails(needsCache).finally(() => { isCachingThumbnails.value = false })
+      cacheShareThumbnails(needsCache, (shareId, localUrl) => {
+        const idx = myShares.value.findIndex(s => s.share_id === shareId)
+        if (idx >= 0) myShares.value[idx] = { ...myShares.value[idx], cover_image: localUrl } as ShareListItem
+      }).finally(() => { isCachingThumbnails.value = false })
     }
   } catch (e) {
     console.warn('获取分享列表失败', e)
@@ -1073,7 +983,6 @@ onUnmounted(() => {
     mediaStream = null
   }
   if (selectedImageUrl.value) URL.revokeObjectURL(selectedImageUrl.value)
-  _createdObjectURLs.forEach(url => URL.revokeObjectURL(url))
 })
 
 watch(() => authStore.isLoggedIn, (val) => {
