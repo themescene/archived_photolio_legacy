@@ -22,7 +22,7 @@ console.log("API URL:", API_BASE_URL)
 /**
  * 通用 API 调用函数（通过后端代理）
  */
-const callZhipuAPI = async (messages: any[]): Promise<any> => {
+const callVisionAPI = async (messages: any[]): Promise<any> => {
   // 构建请求负载
   const payload = {
     model: "qwen-vl-max", // 千问视觉模型，同时支持图文和纯文本，速度快、稳定
@@ -62,7 +62,7 @@ const callZhipuAPI = async (messages: any[]): Promise<any> => {
     console.error("原始内容:", content)
     throw new Error("响应格式错误")
   } catch (e) {
-    console.error("=== callZhipuAPI 抛出错误 ===")
+    console.error("=== callVisionAPI 抛出错误 ===")
     console.error("错误:", e)
     throw e
   }
@@ -101,7 +101,7 @@ export const generateRiddleA = async (base64Image: string): Promise<GenerateRidd
   let recognitionResult
   try {
     // 真正调用 createVisualMessage 将图片发过去
-    recognitionResult = await callZhipuAPI(createVisualMessage(recognitionPrompt, base64Image))
+    recognitionResult = await callVisionAPI(createVisualMessage(recognitionPrompt, base64Image))
   } catch (e) {
     console.error("=== 图片识别失败 ===")
     console.error("错误:", e)
@@ -137,7 +137,7 @@ export const generateRiddleA = async (base64Image: string): Promise<GenerateRidd
 
   let result
   try {
-    result = await callZhipuAPI(generationMessages)
+    result = await callVisionAPI(generationMessages)
   } catch (e) {
     console.error("=== 生成上联失败 ===")
     console.error("错误:", e)
@@ -204,7 +204,7 @@ export const generateMatchB = async (base64ImageB: string, topCouplet: string): 
 
   let recognitionResult
   try {
-    recognitionResult = await callZhipuAPI(createVisualMessage(recognitionPrompt, base64ImageB))
+    recognitionResult = await callVisionAPI(createVisualMessage(recognitionPrompt, base64ImageB))
   } catch (e) {
     console.error("=== 图片识别失败 ===")
     console.error("错误:", e)
@@ -242,7 +242,7 @@ export const generateMatchB = async (base64ImageB: string, topCouplet: string): 
 
   let result
   try {
-    result = await callZhipuAPI(generationMessages)
+    result = await callVisionAPI(generationMessages)
   } catch (e) {
     console.error("=== 生成下联失败 ===")
     console.error("错误:", e)
