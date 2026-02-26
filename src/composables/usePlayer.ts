@@ -153,20 +153,6 @@ export function usePlayer(reportData: Ref<AnnualReportData | null>) {
     }
   }
 
-  const restartImageRotation = () => {
-    stopImageRotation()
-    if (!currentEpisode.value) return
-
-    const transition = currentEpisode.value.image_transition
-    const imageCount = currentEpisode.value.images.length
-
-    if (transition.type === 'static' || imageCount <= 1 || transition.interval === 0) return
-
-    imageRotationTimer = window.setInterval(() => {
-      currentImageIndex.value = (currentImageIndex.value + 1) % imageCount
-    }, transition.interval * 1000)
-  }
-
   const togglePlay = () => {
     if (!audioRef.value) return
 
@@ -211,14 +197,14 @@ export function usePlayer(reportData: Ref<AnnualReportData | null>) {
     if (!currentEpisode.value || currentEpisode.value.images.length <= 1) return
     const imageCount = currentEpisode.value.images.length
     currentImageIndex.value = (currentImageIndex.value - 1 + imageCount) % imageCount
-    restartImageRotation()
+    startImageRotation()
   }
 
   const nextImage = () => {
     if (!currentEpisode.value || currentEpisode.value.images.length <= 1) return
     const imageCount = currentEpisode.value.images.length
     currentImageIndex.value = (currentImageIndex.value + 1) % imageCount
-    restartImageRotation()
+    startImageRotation()
   }
 
   // ==================== 触摸手势 ====================

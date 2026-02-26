@@ -16,6 +16,31 @@ const cleanCoupletText = (text: string, maxLen: number): string => {
   return cleaned.replace(/[\s\p{P}]/gu, '').substring(0, maxLen)
 }
 
+/**
+ * 解析 AI 返回的 JSON 内容：兼容字符串和已解析对象两种形式
+ * 字符串时自动提取第一个 { ... } 块再 JSON.parse
+ */
+const parseAIJsonResponse = (content: unknown): unknown => {
+  if (typeof content === 'string') {
+    const cleaned = content.trim()
+    const firstBrace = cleaned.indexOf('{')
+    const lastBrace = cleaned.lastIndexOf('}')
+    if (firstBrace !== -1 && lastBrace !== -1) {
+      return JSON.parse(cleaned.substring(firstBrace, lastBrace + 1))
+    }
+    return JSON.parse(cleaned)
+  }
+  return content
+}
+
+/**
+ * 通用识图函数：传入 base64 图片，返回 AI 的自然语言描述
+ */
+const recognizeImage = async (base64Image: string): Promise<string> => {
+  const recognitionPrompt = "请仔细观察这张图片，客观描述你看到了哪些具体的元素、物体、颜色和场景。"
+  const result = await callVisionAPI(createVisualMessage(recognitionPrompt, base64Image))
+  return result?.choices?.[0]?.message?.content || ""
+}
 
 /**
  * 通用 API 调用函数（通过后端代理）
@@ -92,21 +117,8 @@ const createVisualMessage = (prompt: string, base64Image: string) => {
  */
 export const generateRiddleA = async (base64Image: string): Promise<GenerateRiddleAResponse> => {
   // ✅ 核心修复：去掉了“春节”二字的诱导，让 AI 客观描述任何图片
-  const recognitionPrompt = "请仔细观察这张图片，客观描述你看到了哪些具体的元素、物体、颜色和场景。"
-
   console.log("=== 步骤1：识别图片 ===")
-
-  let recognitionResult
-  try {
-    // 真正调用 createVisualMessage 将图片发过去
-    recognitionResult = await callVisionAPI(createVisualMessage(recognitionPrompt, base64Image))
-  } catch (e) {
-    console.error("=== 图片识别失败 ===")
-    console.error("错误:", e)
-    throw e
-  }
-
-  const imageDescription = recognitionResult?.choices?.[0]?.message?.content || ""
+  const imageDescription = await recognizeImage(base64Image)
   console.log("图片识别结果:", imageDescription)
 
   // ✅ 核心修复：严格限制字数，改“一副”为“一句”
@@ -158,20 +170,9 @@ export const generateRiddleA = async (base64Image: string): Promise<GenerateRidd
   }
 
   // 尝试解析 JSON
-  let jsonData
+  let jsonData: any
   try {
-    if (typeof parsed === 'string') {
-      const cleaned = parsed.trim()
-      const firstBrace = cleaned.indexOf('{')
-      const lastBrace = cleaned.lastIndexOf('}')
-      if (firstBrace !== -1 && lastBrace !== -1) {
-        jsonData = JSON.parse(cleaned.substring(firstBrace, lastBrace + 1))
-      } else {
-        jsonData = JSON.parse(cleaned)
-      }
-    } else {
-      jsonData = parsed
-    }
+    jsonData = parseAIJsonResponse(parsed)
 
     console.log("解析后的 JSON 数据:", jsonData)
 
@@ -196,20 +197,8 @@ export const generateRiddleA = async (base64Image: string): Promise<GenerateRidd
  * 阶段2: 识图 -> 对下联
  */
 export const generateMatchB = async (base64ImageB: string, topCouplet: string): Promise<GenerateMatchBResponse> => {
-  const recognitionPrompt = "请仔细观察这张图片，客观描述你看到了哪些具体的元素、物体、颜色和场景。"
-
   console.log("=== 步骤1：识别图片 ===")
-
-  let recognitionResult
-  try {
-    recognitionResult = await callVisionAPI(createVisualMessage(recognitionPrompt, base64ImageB))
-  } catch (e) {
-    console.error("=== 图片识别失败 ===")
-    console.error("错误:", e)
-    throw e
-  }
-
-  const imageDescription = recognitionResult?.choices?.[0]?.message?.content || ""
+  const imageDescription = await recognizeImage(base64ImageB)
   console.log("图片识别结果:", imageDescription)
 
   // ✅ 核心修复：严格限制下联和横批的字数
@@ -263,20 +252,9 @@ export const generateMatchB = async (base64ImageB: string, topCouplet: string): 
   }
 
   // 尝试解析 JSON
-  let jsonData
+  let jsonData: any
   try {
-    if (typeof parsed === 'string') {
-      const cleaned = parsed.trim()
-      const firstBrace = cleaned.indexOf('{')
-      const lastBrace = cleaned.lastIndexOf('}')
-      if (firstBrace !== -1 && lastBrace !== -1) {
-        jsonData = JSON.parse(cleaned.substring(firstBrace, lastBrace + 1))
-      } else {
-        jsonData = JSON.parse(cleaned)
-      }
-    } else {
-      jsonData = parsed
-    }
+    jsonData = parseAIJsonResponse(parsed)
 
     console.log("解析后的 JSON 数据:", jsonData)
 

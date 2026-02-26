@@ -88,22 +88,22 @@
   - 改动：删除第19-20行两句 `console.log`
   - 风险：极低
 
-- [ ] **T3** · [3.2] 删除 `restartImageRotation`，统一用 `startImageRotation`
+- [x] **T3** · [3.2] 删除 `restartImageRotation`，统一用 `startImageRotation` ✓ done
   - 文件：`src/composables/usePlayer.ts`
   - 改动：删除 `restartImageRotation` 函数（L157-168），将 L215/L222 两处调用改为 `startImageRotation()`，并从 return 对象中删除该导出
   - 风险：低，逻辑完全等价
 
-- [ ] **T4** · [3.2] 提取 `parseAIJsonResponse()` 工具函数，消除 coupletService 内重复 JSON 解析
+- [x] **T4** · [3.2] 提取 `parseAIJsonResponse()` 工具函数，消除 coupletService 内重复 JSON 解析 ✓ done
   - 文件：`src/services/coupletService.ts`
   - 改动：在文件顶部新增纯函数 `parseAIJsonResponse(content: unknown): unknown`（提取 firstBrace/lastBrace 逻辑），替换 `generateRiddleA` 和 `generateMatchB` 中的两段重复解析代码
   - 风险：低，有完善的 fallback 返回值保护
 
-- [ ] **T5** · [3.2+3.1] 提取图片识别步骤，消除 coupletService 内另一处重复
+- [x] **T5** · [3.2+3.1] 提取图片识别步骤，消除 coupletService 内另一处重复 ✓ done
   - 文件：`src/services/coupletService.ts`
   - 改动：提取 `recognizeImage(base64Image: string): Promise<string>` 函数（识图→返回描述文字），供 `generateRiddleA` 和 `generateMatchB` 共用，同时删除两处完全相同的 `recognitionPrompt` 字符串
   - 风险：低
 
-- [ ] **T6** · [3.6] 修复 `saveShare` 直接读 localStorage 的问题
+- [x] **T6** · [3.6] 修复 `saveShare` 直接读 localStorage 的问题 ✓ done
   - 文件：`src/stores/report.ts`
   - 改动：在 store 顶部 import `useAuthStore`，将 L307 的 `localStorage.getItem('auth_token')` 替换为 `useAuthStore().token`
   - 注意：Pinia store 内调用另一个 store 需要在 action 内部调用 `useAuthStore()`，不能在 store 顶层调用
@@ -129,10 +129,14 @@
 **已完成**：
 - T1 ✓ `callZhipuAPI` → `callVisionAPI`，共6处（含报错字符串），`src/services/coupletService.ts`
 - T2 ✓ 删除 `coupletService.ts` 第19-20行模块级 `console.log`，消除 import 时的副作用
+- T3 ✓ 删除 `usePlayer.ts` 中 `restartImageRotation` 重复函数，L214/L221 改为 `startImageRotation()`
+- T4 ✓ 提取 `parseAIJsonResponse()` 工具函数，替换 `coupletService.ts` 中两段相同的 JSON 解析块
+- T5 ✓ 提取 `recognizeImage()` 函数，删除 `generateRiddleA`/`generateMatchB` 中两段相同的识图代码
+- T6 ✓ `saveShare` 中 `localStorage.getItem('auth_token')` → `useAuthStore().token`
 - 代码异味 3.1-3.6 全面分析
 - MD 文件整理：`docs/` 目录创建，4个文档迁入，3个旧日志合并为 `docs/CHANGELOG.md`，过时的 `PROJECT_GUIDE.md` 删除
 
-**下一次执行**：T3 — 删除 `restartImageRotation`，统一用 `startImageRotation`（`src/composables/usePlayer.ts`）
+**下一次执行**：T7 — 提取 IndexedDB 缩略图缓存为独立 composable `src/composables/useThumbnailCache.ts`（从 `UploadView.vue` 迁出约100行逻辑）
 
 ---
 

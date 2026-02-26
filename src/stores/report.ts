@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { Round, AnnualReportData, ProcessRoundResponse, GenerateReportResponse, TemplateType, ShareInfo, ImageAnalysis, StyleKey } from '@/types'
+import { useAuthStore } from '@/stores/auth'
 
 // 生成UUID
 const generateUUID = () => {
@@ -303,7 +304,7 @@ export const useReportStore = defineStore('report', () => {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' }
 
       // 尝试附带认证token
-      const token = localStorage.getItem('auth_token')
+      const token = useAuthStore().token
       if (token) {
         headers['Authorization'] = `Bearer ${token}`
       }
