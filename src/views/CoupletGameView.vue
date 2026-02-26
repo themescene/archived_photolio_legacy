@@ -221,13 +221,11 @@ const clearPendingCouplet = () => {
 const handleSaveCouplet = async () => {
   // 检查用户是否登录
   if (!isLoggedIn.value) {
-    // 未登录，将对联数据保存到 localStorage，然后显示登录弹窗
+    // 未登录，将对联文字数据保存到 localStorage（不存图片，避免 quota 超限）
     const pendingData = {
       topCouplet: coupletStore.gameState.topCouplet,
       bottomCouplet: coupletStore.gameState.bottomCouplet,
       horizontal: coupletStore.gameState.horizontal,
-      imageA: coupletStore.gameState.imageA,
-      imageB: coupletStore.gameState.imageB,
       tagsA: coupletStore.gameState.tagsA,
       gameId: coupletStore.gameId,
       timestamp: Date.now()
@@ -277,7 +275,7 @@ const handleQuickAuth = async () => {
       try {
         const pendingData = JSON.parse(pendingCouplet)
 
-        // 构造片语报告数据
+        // 构造片语报告数据（图片由 gameId 对应的游戏数据提供，此处不嵌入）
         const reportData = {
           report_title: "春节对联",
           total_duration: 0,
@@ -288,7 +286,7 @@ const handleQuickAuth = async () => {
             audio_url: "",
             audio_start_time: 0,
             audio_duration: 0,
-            images: [pendingData.imageA || '', pendingData.imageB || ''].filter(img => img),
+            images: [],
             image_transition: {
               type: "static" as const,
               interval: 0
@@ -319,7 +317,6 @@ const handleQuickAuth = async () => {
           body: JSON.stringify({
             session_id: Date.now().toString(),
             report: reportData,
-            cover_thumbnail: pendingData.imageA || '',
             storage_key: pendingData.gameId || ''
           })
         })

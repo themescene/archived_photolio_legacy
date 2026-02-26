@@ -4,6 +4,53 @@ import { generateRiddleA, generateMatchB } from '@/services/coupletService'
 
 export const useCoupletStore = defineStore('couplet', () => {
   // === 工具函数 (Utils) ===
+
+  /**
+   * 压缩图片 dataURI。
+   * @param dataUri  原始 data:image/...;base64,... 字符串
+   * @param maxPx    长边最大像素（默认 1200）
+   * @param quality  JPEG 质量 0-1（默认 0.75）
+   * @returns 压缩后的 dataURI（失败时原样返回）
+   */
+  const compressDataUri = (dataUri: string, maxPx = 1200, quality = 0.75): Promise<string> =>
+    new Promise((resolve) => {
+      if (!dataUri || !dataUri.startsWith('data:')) { resolve(dataUri); return }
+      const img = new Image()
+      img.onload = () => {
+        let w = img.width, h = img.height
+        if (w > maxPx || h > maxPx) {
+          if (w >= h) { h = Math.round(h * maxPx / w); w = maxPx }
+          else        { w = Math.round(w * maxPx / h); h = maxPx }
+        }
+        const canvas = document.createElement('canvas')
+        canvas.width = w; canvas.height = h
+        canvas.getContext('2d')!.drawImage(img, 0, 0, w, h)
+        resolve(canvas.toDataURL('image/jpeg', quality))
+      }
+      img.onerror = () => resolve(dataUri)
+      img.src = dataUri
+    })
+
+  /**
+   * 生成封面缩略图 dataURI（300×300 裁剪，50% 质量，约 20-30KB）
+   */
+  const makeCoverThumb = (dataUri: string): Promise<string> =>
+    new Promise((resolve) => {
+      if (!dataUri || !dataUri.startsWith('data:')) { resolve(''); return }
+      const img = new Image()
+      img.onload = () => {
+        const size = 300
+        const canvas = document.createElement('canvas')
+        canvas.width = size; canvas.height = size
+        const side = Math.min(img.width, img.height)
+        const sx = (img.width - side) / 2, sy = (img.height - side) / 2
+        canvas.getContext('2d')!.drawImage(img, sx, sy, side, side, 0, 0, size, size)
+        resolve(canvas.toDataURL('image/jpeg', 0.5))
+      }
+      img.onerror = () => resolve('')
+      img.src = dataUri
+    })
+
   const generateUUID = () => {
     return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
       const r = (Math.random() * 16) | 0
@@ -116,6 +163,7 @@ export const useCoupletStore = defineStore('couplet', () => {
   // 保存上联到片语集
   const saveTopCoupletToShares = async (topCouplet: string, tagsA: string[], imageA: string): Promise<{shareId: string, shareUrl: string} | null> => {
     try {
+      const coverThumb = await makeCoverThumb(imageA)
       const reportData = topCoupletToReport(topCouplet, tagsA, imageA)
       const headers: Record<string, string> = { 'Content-Type': 'application/json' }
 
@@ -131,7 +179,7 @@ export const useCoupletStore = defineStore('couplet', () => {
         body: JSON.stringify({
           session_id: Date.now().toString(),
           report: reportData,
-          cover_thumbnail: imageA || '',
+          cover_thumbnail: coverThumb,
           storage_key: gameId.value  // 使 share_id = gameId，便于从片语集直接跳回游戏页
         })
       })
@@ -163,6 +211,9 @@ export const useCoupletStore = defineStore('couplet', () => {
     }
 
     try {
+      // 生成小缩略图（300×300，约20-30KB）作为封面，避免把大图放进请求体
+      const coverThumb = await makeCoverThumb(imageA || '')
+
       const reportData = completeCoupletToReport(
         topCouplet,
         bottomCouplet,
@@ -185,13 +236,14 @@ export const useCoupletStore = defineStore('couplet', () => {
         body: JSON.stringify({
           session_id: Date.now().toString(),
           report: reportData,
-          cover_thumbnail: imageA || '',
+          cover_thumbnail: coverThumb,
           storage_key: gameId.value
         })
       })
 
       if (!response.ok) {
-        throw new Error('保存失败')
+        const text = await response.text()
+        throw new Error(`保存失败 (${response.status}): ${text}`)
       }
 
       const result = await response.json()
@@ -206,7 +258,7 @@ export const useCoupletStore = defineStore('couplet', () => {
       return { shareId, shareUrl: gameUrl }
     } catch (error) {
       console.error('保存对联到片语集失败:', error)
-      return null
+      throw error
     }
   }
 
@@ -217,14 +269,17 @@ export const useCoupletStore = defineStore('couplet', () => {
     try {
       const imgData = await readFile(file)
       const base64 = imgData.split(",")[1] || ""
+      // AI 分析用原图质量
       const result = await generateRiddleA(base64)
+      // 分析完后压缩存储版（1200px/75%质量，约150-300KB base64）
+      const compressedImg = await compressDataUri(imgData)
 
       tempTopCouplet.value = result.topCouplet
       tempTags.value = result.tags
       gameState.value = {
         ...gameState.value,
         step: "PREVIEW_A",
-        imageA: imgData,
+        imageA: compressedImg,
         tagsA: result.tags,
         topCouplet: result.topCouplet,
         horizontal: result.horizontal || "新春大吉"
@@ -291,11 +346,10 @@ export const useCoupletStore = defineStore('couplet', () => {
         console.log('上联已自动保存到片语集:', saveResult.shareUrl)
       }
     } else {
-      // 未登录，保存到localStorage供登录后使用
+      // 未登录，保存到localStorage供登录后使用（不存图片，避免 quota 超限）
       const pendingTopCouplet = {
         topCouplet: tempTopCouplet.value,
         tagsA: tempTags.value,
-        imageA: gameState.value.imageA || '',
         timestamp: Date.now()
       }
       localStorage.setItem('pending_top_couplet', JSON.stringify(pendingTopCouplet))
@@ -388,14 +442,17 @@ export const useCoupletStore = defineStore('couplet', () => {
     try {
       const imgData = await readFile(file)
       const base64 = imgData.split(",")[1] || ""
+      // AI 分析用原图质量
       const result = await generateMatchB(base64, gameState.value.topCouplet || "")
+      // 分析完后压缩存储版
+      const compressedImg = await compressDataUri(imgData)
 
       tempBottomCouplet.value = result.bottomCouplet
       tempHorizontal.value = result.horizontal
       gameState.value = {
         ...gameState.value,
         step: "PREVIEW_B",
-        imageB: imgData,
+        imageB: compressedImg,
         bottomCouplet: result.bottomCouplet,
         horizontal: result.horizontal
       }
@@ -408,6 +465,7 @@ export const useCoupletStore = defineStore('couplet', () => {
 
   const handleConfirmB = async (): Promise<void> => {
     const currentImageB = gameState.value.imageB
+    loading.value = true
     try {
       const response = await fetch(`${apiBaseUrl.value}/couplet-game/${gameId.value}`, {
         method: 'PUT',
@@ -433,6 +491,8 @@ export const useCoupletStore = defineStore('couplet', () => {
       shareUrl.value = `${window.location.origin}/couplet-game/${gameId.value}`
     } catch (error) {
       console.error("确认下联时发生错误:", error)
+    } finally {
+      loading.value = false
     }
   }
 
