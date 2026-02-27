@@ -134,7 +134,7 @@ formatRecordingTime / startRecording / stopRecording ← 函数
   - 备注：此函数将在 T12 中整体迁入 `useSegmentEditor`，T10 先把名字改对
   - 风险：**极低**，纯改名
 
-- [ ] **T11** · [3.7 + 3.10] 提取录音逻辑为 `useRecorder` composable
+- [x] **T11** · [3.7 + 3.10] 提取录音逻辑为 `useRecorder` composable ✓ done
   - 新文件：`src/composables/useRecorder.ts`
   - 从 `UploadView.vue` 提取的内容：
     - 响应式：`isRecording`、`recordingTime`、`recordingCompleted`
@@ -237,7 +237,9 @@ T14 (独立，但建议在 T12 之后，因为 T12 后 UploadView 结构更清�
 
 - T10 ✓ `UploadView.vue:301` `_segId` → `genSegId`，3 处调用同步更新
 
-**下一次执行**：T11 — 提取录音逻辑为 `src/composables/useRecorder.ts`（中风险，减少 UploadView ~106行）
+- T11 ✓ 新建 `src/composables/useRecorder.ts`，提取录音相关变量/函数（~106行 → ~9行），`onUnmounted` 清理移入 composable；`UploadView` 通过 `onAudioReady` / `onError` 回调解耦
+
+**下一次执行**：T12 — 提取段落着色编辑器为 `src/composables/useSegmentEditor.ts`（中风险，减少 UploadView ~121行）
 
 ---
 

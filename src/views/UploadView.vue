@@ -9,6 +9,7 @@ import type { ImageAnalysis, ShareListItem } from '@/types'
 import { TEMPLATES, STYLE_LABELS, STYLE_COLORS } from '@/constants/editor'
 import type { StyleKey, TemplateId } from '@/constants/editor'
 import { useThumbnailCache } from '@/composables/useThumbnailCache'
+import { useRecorder } from '@/composables/useRecorder'
 import { readSSEStream } from '@/utils/sse'
 import bg1 from '@/assets/bg1.jpg'
 import bg2 from '@/assets/bg2.jpg'
@@ -697,115 +698,15 @@ const _generateReport = async () => {
   }
 }
 
-// 录音相关
-const isRecording = ref(false)
-const recordingTime = ref(0)
-const recordingCompleted = ref(false)
-let mediaRecorder: MediaRecorder | null = null
-let mediaStream: MediaStream | null = null  // 保存 stream 引用以便释放麦克风
-let audioChunks: Blob[] = []
-let recordingTimer: number | null = null
-// audioInput 已移除（上传音频功能已注释）
-
-const formatRecordingTime = (seconds: number) => {
-  const mins = Math.floor(seconds / 60)
-  const secs = seconds % 60
-  return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
-}
-
-const MAX_RECORDING_SECONDS = 300 // 5分钟
-
-const startRecording = async () => {
-  recordingCompleted.value = false  // 新增：重置录音完成状态
-
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    errorMessage.value = '您的浏览器不支持录音功能'
-    return
-  }
-
-  const isSecureContext = window.isSecureContext || window.location.protocol === 'https:' ||
-    window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-
-  if (!isSecureContext) {
-    errorMessage.value = '录音功能需要在HTTPS或localhost环境下使用'
-    return
-  }
-
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-    })
-    mediaStream = stream  // 保存引用以便 stopRecording 时释放
-
-    const AUDIO_MIME_CANDIDATES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac']
-    const mimeType = AUDIO_MIME_CANDIDATES.find(t => MediaRecorder.isTypeSupported(t)) ?? ''
-    const ext = mimeType.includes('webm') ? 'webm' : 'mp4'
-    mediaRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : {})
-    audioChunks = []
-
-    mediaRecorder.ondataavailable = (event) => {
-      if (event.data.size > 0) audioChunks.push(event.data)
-    }
-
-    mediaRecorder.onstop = () => {
-      const audioBlob = new Blob(audioChunks, { type: mimeType })
-      const fileName = `recording_${Date.now()}.${ext}`
-      const audioFile = new File([audioBlob], fileName, { type: mimeType })
-      reportStore.setCurrentAudio(audioFile)
-      // 立即释放麦克风，停止浏览器占用指示
-      if (mediaStream) {
-        mediaStream.getTracks().forEach(track => track.stop())
-        mediaStream = null
-      }
-      recordingCompleted.value = true
-      errorMessage.value = ''
-      // 录音停止后立即开始 ASR 转写，结果流式注入编辑框
-      startImmediateASR(audioFile)
-    }
-
-    mediaRecorder.start()
-    isRecording.value = true
-    recordingTime.value = 0
-    recordingTimer = window.setInterval(() => {
-      recordingTime.value++
-      if (recordingTime.value >= MAX_RECORDING_SECONDS) {
-        stopRecording()
-        errorMessage.value = '已达到5分钟上限，录音自动停止'
-      }
-    }, 1000)
+// 录音相关（逻辑已提取至 useRecorder composable）
+const { isRecording, recordingTime, recordingCompleted, formatRecordingTime, startRecording, stopRecording } = useRecorder({
+  onAudioReady: (audioFile: File) => {
+    reportStore.setCurrentAudio(audioFile)
     errorMessage.value = ''
-  } catch (error: any) {
-    if (error.name === 'NotAllowedError') {
-      errorMessage.value = '麦克风权限被拒绝，请在浏览器设置中允许'
-    } else if (error.name === 'NotFoundError') {
-      errorMessage.value = '未检测到麦克风设备'
-    } else {
-      errorMessage.value = `录音失败: ${error.message || '未知错误'}`
-    }
-  }
-}
-
-const stopRecording = () => {
-  if (mediaRecorder && isRecording.value) {
-    mediaRecorder.stop()
-    isRecording.value = false
-    if (recordingTimer) {
-      clearInterval(recordingTimer)
-      recordingTimer = null
-    }
-    // 备用释放：如果 onstop 回调中未能释放（边缘情况保护）
-    // onstop 中会再次检查并置 null，这里延迟释放确保 onstop 优先处理
-    setTimeout(() => {
-      if (mediaStream) {
-        mediaStream.getTracks().forEach(track => track.stop())
-        mediaStream = null
-      }
-    }, 3000)
-  }
-}
-
-// handleAudioUpload 已停用 — 上传音频 Tab 已注释，用户均实时录音
-/* const handleAudioUpload = (event: Event) => { ... } */
+    startImmediateASR(audioFile)
+  },
+  onError: (msg: string) => { errorMessage.value = msg },
+})
 
 // 将AI引导问题追加到文本框
 const appendQuestion = (question: string) => {
@@ -939,13 +840,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   if (bgTimer) clearInterval(bgTimer)
-  if (recordingTimer) clearInterval(recordingTimer)
-  if (isRecording.value) stopRecording()
-  // 确保组件销毁时释放麦克风
-  if (mediaStream) {
-    mediaStream.getTracks().forEach(track => track.stop())
-    mediaStream = null
-  }
+  // 录音清理由 useRecorder composable 的 onUnmounted 负责
   if (selectedImageUrl.value) URL.revokeObjectURL(selectedImageUrl.value)
 })
 
