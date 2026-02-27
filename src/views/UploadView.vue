@@ -12,6 +12,7 @@ import { useThumbnailCache } from '@/composables/useThumbnailCache'
 import { useRecorder } from '@/composables/useRecorder'
 import { useSegmentEditor } from '@/composables/useSegmentEditor'
 import { readSSEStream } from '@/utils/sse'
+import { compressImageForUpload } from '@/utils/image'
 import bg1 from '@/assets/bg1.jpg'
 import bg2 from '@/assets/bg2.jpg'
 import bg3 from '@/assets/bg3.jpg'
@@ -156,90 +157,14 @@ const handleImageSelect = async (event: Event) => {
   currentView.value = 'COMPOSE'
 
   // 压缩图片为两个版本
-  let compressedImageBlob: Blob | undefined
-  let thumbnailBlob: Blob | undefined
+  let highQuality: File = file
+  let thumbnail: Blob | undefined
 
   try {
-    const img = new Image()
-    const url = URL.createObjectURL(file)
-    img.src = url
-
-    await new Promise<void>((resolve) => {
-      img.onload = async () => {
-        // 1️⃣ 生成高保真版（1920px宽，90%质量，用于AI和播放）
-        const highQualityCanvas = document.createElement('canvas')
-        const maxWidth = 1920
-        let targetWidth = img.width
-        let targetHeight = img.height
-
-        if (img.width > maxWidth) {
-          const scale = maxWidth / img.width
-          targetWidth = maxWidth
-          targetHeight = img.height * scale
-        }
-
-        highQualityCanvas.width = targetWidth
-        highQualityCanvas.height = targetHeight
-        const hqCtx = highQualityCanvas.getContext('2d')
-
-        if (hqCtx) {
-          hqCtx.drawImage(img, 0, 0, targetWidth, targetHeight)
-          compressedImageBlob = await new Promise<Blob | undefined>((r) =>
-            highQualityCanvas.toBlob((b) => r(b || undefined), 'image/jpeg', 0.9)
-          )
-        }
-
-        // 2️⃣ 生成缩略图（600×200px，20%质量，用于列表）
-        const thumbCanvas = document.createElement('canvas')
-        const targetRatio = 3 / 1
-        let srcWidth = img.width
-        let srcHeight = img.height
-        let srcX = 0
-        let srcY = 0
-
-        const imgRatio = img.width / img.height
-        if (imgRatio > targetRatio) {
-          srcWidth = img.height * targetRatio
-          srcX = (img.width - srcWidth) / 2
-        } else {
-          srcHeight = img.width / targetRatio
-          srcY = (img.height - srcHeight) / 2
-        }
-
-        thumbCanvas.width = 600
-        thumbCanvas.height = 200
-        const thumbCtx = thumbCanvas.getContext('2d')
-
-        if (thumbCtx) {
-          thumbCtx.drawImage(img, srcX, srcY, srcWidth, srcHeight, 0, 0, 600, 200)
-          thumbnailBlob = await new Promise<Blob | undefined>((r) =>
-            thumbCanvas.toBlob((b) => r(b || undefined), 'image/jpeg', 0.2)
-          )
-        }
-
-        URL.revokeObjectURL(url)
-        resolve()
-      }
-      img.onerror = () => {
-        URL.revokeObjectURL(url)
-        resolve()
-      }
-    })
-
-    // 打印压缩结果
-    if (compressedImageBlob) {
-      console.log(`[压缩] 原图: ${(file.size / 1024).toFixed(0)}KB → 高保真: ${(compressedImageBlob.size / 1024).toFixed(0)}KB`)
-    }
-    if (thumbnailBlob) {
-      console.log(`[压缩] 缩略图: ${(thumbnailBlob.size / 1024).toFixed(0)}KB`)
-    }
-
-    // 使用压缩后的图片
-    const imageToUpload = compressedImageBlob
-      ? new File([compressedImageBlob], file.name, { type: 'image/jpeg' })
-      : file
-
-    reportStore.setCurrentImages([imageToUpload])
+    const result = await compressImageForUpload(file)
+    highQuality = result.highQuality
+    thumbnail = result.thumbnail
+    reportStore.setCurrentImages([highQuality])
   } catch (e) {
     console.warn('图片压缩失败，使用原图:', e)
     reportStore.setCurrentImages([file])
@@ -248,11 +173,7 @@ const handleImageSelect = async (event: Event) => {
   // 后台分析图片
   imageAnalyzing.value = true
   try {
-    const imageToAnalyze = compressedImageBlob
-      ? new File([compressedImageBlob], file.name, { type: 'image/jpeg' })
-      : file
-
-    imageAnalysis.value = await reportStore.analyzeImage(imageToAnalyze, thumbnailBlob)
+    imageAnalysis.value = await reportStore.analyzeImage(highQuality, thumbnail)
   } catch (e: any) {
     imageAnalysisError.value = e.message || '图片分析失败'
     console.error('图片分析失败:', e)
