@@ -127,7 +127,7 @@ formatRecordingTime / startRecording / stopRecording ← 函数
   - 验证：TypeScript 编译无报错，运行时行为不变
   - 风险：**极低**，纯类型层面改动
 
-- [ ] **T10** · [3.1] 重命名 `_segId` → `genSegId`
+- [x] **T10** · [3.1] 重命名 `_segId` → `genSegId` ✓ done
   - 文件：`src/views/UploadView.vue`
   - 现状：L301 `const _segId = () => ...`，L319/L388/L469 共 3 处调用
   - 改动：函数名 `_segId` → `genSegId`，同步更新 3 处调用
@@ -235,7 +235,9 @@ T14 (独立，但建议在 T12 之后，因为 T12 后 UploadView 结构更清�
 **已完成**：
 - T9 ✓ 删除 `ShareModal.vue:18-20` 本地 `type StyleKey` / `type TemplateId`，改为 `import type { StyleKey, TemplateId } from '@/constants/editor'`
 
-**下一次执行**：T10 — 重命名 `UploadView.vue:301` 的 `_segId` → `genSegId`（极低风险，为 T12 铺路）
+- T10 ✓ `UploadView.vue:301` `_segId` → `genSegId`，3 处调用同步更新
+
+**下一次执行**：T11 — 提取录音逻辑为 `src/composables/useRecorder.ts`（中风险，减少 UploadView ~106行）
 
 ---
 

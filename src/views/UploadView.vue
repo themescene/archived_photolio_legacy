@@ -298,7 +298,7 @@ const segments = ref<SegmentInfo[]>([])
 const editorEl = ref<HTMLDivElement | null>(null)
 let _editorUpdating = false
 
-const _segId = () => `s${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+const genSegId = () => `s${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
 
 /** 获取段落当前应显示的文字 */
 const getSegDisplay = (seg: SegmentInfo, style: StyleKey | null): string => {
@@ -316,7 +316,7 @@ const getSegDisplayStyle = (seg: SegmentInfo, style: StyleKey | null): StyleKey 
 const initSegmentsFromText = (text: string) => {
   const paras = text.split('\n')
   segments.value = paras.map(p => ({
-    id: _segId(), originalContent: p,
+    id: genSegId(), originalContent: p,
     style: 'user' as const, cache: {},
   }))
 }
@@ -385,7 +385,7 @@ const onSegmentEditorInput = () => {
   const updated: SegmentInfo[] = lines.map((line, i) => {
     const existing = segments.value[i]
     if (!existing) {
-      return { id: _segId(), originalContent: line, style: 'user' as const, cache: {} }
+      return { id: genSegId(), originalContent: line, style: 'user' as const, cache: {} }
     }
     // 行内容与已显示文字一致 → 未改动，保留缓存
     if (line === getSegDisplay(existing, activeStyle.value) || line === existing.originalContent) {
@@ -466,7 +466,7 @@ const startImmediateASR = async (audioFile: File) => {
         // 保留已有 segments（含文风缓存），追加本次录音的新段落
         const newSegs = asrFull.split('\n')
           .filter((s: string) => s.trim())
-          .map((s: string) => ({ id: _segId(), originalContent: s, style: 'user' as const, cache: {} as Record<string, string> }))
+          .map((s: string) => ({ id: genSegId(), originalContent: s, style: 'user' as const, cache: {} as Record<string, string> }))
         segments.value = [...existingSegments, ...newSegs]
         renderEditor()
         // 保存服务器端音频URL
