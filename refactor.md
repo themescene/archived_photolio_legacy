@@ -117,10 +117,12 @@
   - `cacheShareThumbnails` 改为接受 `onUpdate` 回调，解耦对 `myShares` 的直接依赖
   - `_createdObjectURLs` 生命周期由 composable 内 `onUnmounted` 自动管理，UploadView 无需手动 revokeAll
 
-- [ ] **T8** · [3.2] 提取 SSE 流读取工具函数
-  - 新文件：`src/utils/sse.ts`（或直接在 UploadView 顶部定义 helper）
-  - 提取通用的 SSE 读取骨架：`readSSEStream(resp: Response, onMessage: (msg: any) => void | boolean): Promise<void>`（返回 boolean 表示是否继续）
-  - 供 `startImmediateASR` 和 `applyStyleFilter` 共用
+- [x] **T8** · [3.2] 提取 SSE 流读取工具函数 ✓ done
+  - 新文件：`src/utils/sse.ts`
+  - 提取通用的 SSE 读取骨架：`readSSEStream(resp: Response, onMessage: (msg: unknown) => boolean | void): Promise<void>`（返回 `true` 表示提前终止，等价于旧代码的 `streamDone = true; break`）
+  - 删除 `startImmediateASR` 中的 `!resp.body` 检查 + reader/decoder/buf + while 循环（~25行）
+  - 删除 `applyStyleFilter` 中的 `!resp.body` 检查 + reader/decoder/buf/streamDone + while 循环（~30行）
+  - 两处业务回调均改为 `await readSSEStream(resp, (msg) => { ... })`
   - 风险：中（需要准确分离通用骨架和业务逻辑回调）
 
 ---
@@ -135,10 +137,14 @@
 - T5 ✓ 提取 `recognizeImage()` 函数，删除 `generateRiddleA`/`generateMatchB` 中两段相同的识图代码
 - T6 ✓ `saveShare` 中 `localStorage.getItem('auth_token')` → `useAuthStore().token`
 - T7 ✓ 新建 `src/composables/useThumbnailCache.ts`，从 `UploadView.vue` 迁出 ~100 行 IndexedDB 逻辑；`cacheShareThumbnails` 改用 `onUpdate` 回调解耦；ObjectURL 生命周期由 composable 自动管理
+- T8 ✓ 新建 `src/utils/sse.ts`，提取 `readSSEStream` 通用函数；`startImmediateASR` 和 `applyStyleFilter` 各删除 ~25行骨架代码，改为回调式 `await readSSEStream(resp, (msg) => { ... })`
 - 代码异味 3.1-3.6 全面分析
 - MD 文件整理：`docs/` 目录创建，4个文档迁入，3个旧日志合并为 `docs/CHANGELOG.md`，过时的 `PROJECT_GUIDE.md` 删除
 
-**下一次执行**：T8 — 提取 SSE 流读取工具函数 `src/utils/sse.ts`，供 `startImmediateASR` 和 `applyStyleFilter` 共用
+**下一次执行**：所有计划任务（T1-T8）均已完成。如需继续优化，可考虑：
+- `_segId` 改为 `genSegId`（[3.1] 神秘命名）
+- `handleImageSelect` 拆分压缩/缩略图/分析三个子函数（[3.3] 过长函数）
+- `handleFinish` 三条分支的 isGenerating 管理提取（[3.3] 过长函数）
 
 ---
 

@@ -9,6 +9,7 @@ import type { ImageAnalysis, ShareListItem } from '@/types'
 import { TEMPLATES, STYLE_LABELS, STYLE_COLORS } from '@/constants/editor'
 import type { StyleKey, TemplateId } from '@/constants/editor'
 import { useThumbnailCache } from '@/composables/useThumbnailCache'
+import { readSSEStream } from '@/utils/sse'
 import bg1 from '@/assets/bg1.jpg'
 import bg2 from '@/assets/bg2.jpg'
 import bg3 from '@/assets/bg3.jpg'
@@ -437,64 +438,46 @@ const startImmediateASR = async (audioFile: File) => {
       method: 'POST', body: formData, signal: _asrAbort.signal,
     })
     if (!resp.ok) throw new Error(`ASR请求失败 (${resp.status})`)
-    if (!resp.body) throw new Error('响应体为空')
 
-    const reader = resp.body.getReader()
-    const decoder = new TextDecoder()
-    let buf = ''
-
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-      buf += decoder.decode(value, { stream: true })
-      const lines = buf.split('\n')
-      buf = lines.pop() ?? ''
-      for (const line of lines) {
-        if (!line.startsWith('data: ')) continue
-        const raw = line.slice(6).trim()
-        if (!raw) continue
-        try {
-          const msg = JSON.parse(raw)
-          if (msg.type === 'text') {
-            accumulated += msg.text
-            // 流式实时显示：已有内容 + 新录音流式转写
-            const sep = existingText ? '\n' : ''
-            textContent.value = existingText + sep + accumulated
-            if (editorEl.value && !_editorUpdating) {
-              _editorUpdating = true
-              editorEl.value.innerHTML = textContent.value
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/\n/g, '<br>')
-              _editorUpdating = false
-            }
-          } else if (msg.type === 'done') {
-            const asrFull = msg.full_text || accumulated
-            const sep = existingText ? '\n' : ''
-            const combined = existingText + sep + asrFull
-            textContent.value = combined
-            // originalText 追加本次录音的原始转写（无文风）
-            originalText.value = existingOriginalText
-              ? existingOriginalText + '\n' + asrFull
-              : asrFull
-            // 保留已有 segments（含文风缓存），追加本次录音的新段落
-            const newSegs = asrFull.split('\n')
-              .filter((s: string) => s.trim())
-              .map((s: string) => ({ id: _segId(), originalContent: s, style: 'user' as const, cache: {} as Record<string, string> }))
-            segments.value = [...existingSegments, ...newSegs]
-            renderEditor()
-            // 保存服务器端音频URL
-            if (msg.audio_url && reportStore.currentRound) {
-              reportStore.currentRound.audio_url = msg.audio_url
-            }
-          } else if (msg.type === 'error') {
-            console.warn('[ASR]', msg.message)
-            errorMessage.value = `语音转写失败：${msg.message}。请手动输入内容。`
-          }
-        } catch { /* skip malformed */ }
+    await readSSEStream(resp, (msg: any) => {
+      if (msg.type === 'text') {
+        accumulated += msg.text
+        // 流式实时显示：已有内容 + 新录音流式转写
+        const sep = existingText ? '\n' : ''
+        textContent.value = existingText + sep + accumulated
+        if (editorEl.value && !_editorUpdating) {
+          _editorUpdating = true
+          editorEl.value.innerHTML = textContent.value
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/\n/g, '<br>')
+          _editorUpdating = false
+        }
+      } else if (msg.type === 'done') {
+        const asrFull = msg.full_text || accumulated
+        const sep = existingText ? '\n' : ''
+        const combined = existingText + sep + asrFull
+        textContent.value = combined
+        // originalText 追加本次录音的原始转写（无文风）
+        originalText.value = existingOriginalText
+          ? existingOriginalText + '\n' + asrFull
+          : asrFull
+        // 保留已有 segments（含文风缓存），追加本次录音的新段落
+        const newSegs = asrFull.split('\n')
+          .filter((s: string) => s.trim())
+          .map((s: string) => ({ id: _segId(), originalContent: s, style: 'user' as const, cache: {} as Record<string, string> }))
+        segments.value = [...existingSegments, ...newSegs]
+        renderEditor()
+        // 保存服务器端音频URL
+        if (msg.audio_url && reportStore.currentRound) {
+          reportStore.currentRound.audio_url = msg.audio_url
+        }
+      } else if (msg.type === 'error') {
+        console.warn('[ASR]', msg.message)
+        errorMessage.value = `语音转写失败：${msg.message}。请手动输入内容。`
       }
-    }
+    })
     if (!accumulated.trim()) {
       errorMessage.value = '未能识别本次录音内容，请手动输入文字，或重新录音。'
     }
@@ -582,77 +565,58 @@ const applyStyleFilter = async (style: StyleKey) => {
       signal: _styleAbort.signal,
     })
     if (!resp.ok) throw new Error(`风格转换失败 (${resp.status})`)
-    if (!resp.body) throw new Error('响应体为空')
 
-    const reader = resp.body.getReader()
-    const decoder = new TextDecoder()
-    let buf = ''
-    let streamDone = false
-
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done || streamDone) break
-      buf += decoder.decode(value, { stream: true })
-      const lines = buf.split('\n')
-      buf = lines.pop() ?? ''
-      for (const line of lines) {
-        if (!line.startsWith('data: ')) continue
-        const raw = line.slice(6).trim()
-        if (!raw) continue
-        try {
-          const msg = JSON.parse(raw)
-          if (msg.type === 'token') {
-            streamAccumulated += msg.text
-            // 流式更新：已缓存部分 + 正在生成的部分
-            const cachedPart = alreadyDone.map(s => s.cache[style]!).join('\n')
-            textContent.value = cachedPart + (cachedPart ? '\n' : '') + streamAccumulated
-            // 实时显示：直接写 innerHTML，无需重建 segments
-            if (editorEl.value && !_editorUpdating) {
-              _editorUpdating = true
-              editorEl.value.innerHTML = textContent.value
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/\n/g, '<br>')
-              _editorUpdating = false
-            }
-          } else if (msg.type === 'done') {
-            // LLM 完成 → 写入各段落的缓存
-            const finalConverted = streamAccumulated
-            const newParagraphs = finalConverted.split('\n')
-            // 将结果按段落分配到 needConvert 的 cache 中
-            // 如果 LLM 输出段落数 !== needConvert 段落数，将整体作为最后一段的缓存
-            if (newParagraphs.length === needConvert.length) {
-              needConvert.forEach((seg, i) => {
-                seg.cache[style] = newParagraphs[i]!
-                seg.style = style
-              })
-            } else {
-              // LLM 段落数与原文段落数不匹配（常见：LLM 合并了段落）
-              // 策略：将 LLM 输出整体赋给第一个待处理段落，
-              //        并把多余的 needConvert 段落从 segments 中移除（合并 originalContent），
-              //        绝对不创建 cache='' 空缓存——否则 renderEditor 会画出空 span，
-              //        导致 innerText 行数比 segments 少，onSegmentEditorInput 截断丢段。
-              const first = needConvert[0]!
-              first.cache[style] = finalConverted
-              first.originalContent = needConvert.map(s => s.originalContent).join('\n')
-              first.style = style
-              const toRemoveIds = new Set(needConvert.slice(1).map(s => s.id))
-              if (toRemoveIds.size > 0) {
-                segments.value = segments.value.filter(s => !toRemoveIds.has(s.id))
-              }
-            }
-            alreadyDone.forEach(seg => { seg.style = style })
-            syncTextContent()
-            renderEditor()
-            streamDone = true; break
-          } else if (msg.type === 'error') {
-            console.warn('[Style]', msg.message)
-            _styleHadError = true
+    await readSSEStream(resp, (msg: any) => {
+      if (msg.type === 'token') {
+        streamAccumulated += msg.text
+        // 流式更新：已缓存部分 + 正在生成的部分
+        const cachedPart = alreadyDone.map(s => s.cache[style]!).join('\n')
+        textContent.value = cachedPart + (cachedPart ? '\n' : '') + streamAccumulated
+        // 实时显示：直接写 innerHTML，无需重建 segments
+        if (editorEl.value && !_editorUpdating) {
+          _editorUpdating = true
+          editorEl.value.innerHTML = textContent.value
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/\n/g, '<br>')
+          _editorUpdating = false
+        }
+      } else if (msg.type === 'done') {
+        // LLM 完成 → 写入各段落的缓存
+        const finalConverted = streamAccumulated
+        const newParagraphs = finalConverted.split('\n')
+        // 将结果按段落分配到 needConvert 的 cache 中
+        // 如果 LLM 输出段落数 !== needConvert 段落数，将整体作为最后一段的缓存
+        if (newParagraphs.length === needConvert.length) {
+          needConvert.forEach((seg, i) => {
+            seg.cache[style] = newParagraphs[i]!
+            seg.style = style
+          })
+        } else {
+          // LLM 段落数与原文段落数不匹配（常见：LLM 合并了段落）
+          // 策略：将 LLM 输出整体赋给第一个待处理段落，
+          //        并把多余的 needConvert 段落从 segments 中移除（合并 originalContent），
+          //        绝对不创建 cache='' 空缓存——否则 renderEditor 会画出空 span，
+          //        导致 innerText 行数比 segments 少，onSegmentEditorInput 截断丢段。
+          const first = needConvert[0]!
+          first.cache[style] = finalConverted
+          first.originalContent = needConvert.map(s => s.originalContent).join('\n')
+          first.style = style
+          const toRemoveIds = new Set(needConvert.slice(1).map(s => s.id))
+          if (toRemoveIds.size > 0) {
+            segments.value = segments.value.filter(s => !toRemoveIds.has(s.id))
           }
-        } catch { /* skip */ }
+        }
+        alreadyDone.forEach(seg => { seg.style = style })
+        syncTextContent()
+        renderEditor()
+        return true  // 提前终止读取（等价于旧代码的 streamDone = true; break）
+      } else if (msg.type === 'error') {
+        console.warn('[Style]', msg.message)
+        _styleHadError = true
       }
-    }
+    })
     // 流式完成且无错误 → 用当前数据生成完整报告（一波完成，不再需要点"完成"按钮来触发）
     if (!_styleHadError) {
       _setupRoundForGeneration()
