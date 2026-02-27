@@ -6,10 +6,11 @@ import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
 import { useCoupletStore } from '@/stores/couplet'
 import type { ImageAnalysis, ShareListItem } from '@/types'
-import { TEMPLATES, STYLE_LABELS, STYLE_COLORS } from '@/constants/editor'
+import { TEMPLATES, STYLE_LABELS } from '@/constants/editor'
 import type { StyleKey, TemplateId } from '@/constants/editor'
 import { useThumbnailCache } from '@/composables/useThumbnailCache'
 import { useRecorder } from '@/composables/useRecorder'
+import { useSegmentEditor } from '@/composables/useSegmentEditor'
 import { readSSEStream } from '@/utils/sse'
 import bg1 from '@/assets/bg1.jpg'
 import bg2 from '@/assets/bg2.jpg'
@@ -264,16 +265,12 @@ const handleImageSelect = async (event: Event) => {
 // 注意：已移除 'upload' 模式 — 用户均使用实时录音，无需上传音频文件
 type InputMode = 'text' | 'record'
 const inputMode = ref<InputMode>('record')
-const textContent = ref('')
 const errorMessage = ref('')
 
 // ── 文风滤镜系统 ──
-// 各文风的颜色（浅色/深色主题各一套）
 
 // 当前激活的文风（null = 原文模式）
 const activeStyle = ref<StyleKey | null>(null)
-// 原始 ASR/用户输入文字（永久基准）
-const originalText = ref('')
 // 上次生成报告时使用的 textContent 快照（用于完成键检测用户后续编辑幅度）
 let _generatedTextSnapshot = ''
 // 是否在后台报告生成完成后自动导航（供完成键触发的重新生成使用）
@@ -285,128 +282,14 @@ const showOriginalTextModal = ref(false)
 // 用于中断正在进行的文风请求
 let _styleAbort: AbortController | null = null
 
-// ── 段落着色系统 ──
-// 每段文字独立追踪原文和各文风缓存
-interface SegmentInfo {
-  id: string
-  originalContent: string   // 该段原文（用户输入/ASR）
-  style: StyleKey | 'user'  // 当前显示的文风
-  cache: Partial<Record<StyleKey, string>>  // 各文风缓存
-}
-const segments = ref<SegmentInfo[]>([])
-
-// 编辑器 DOM ref（contenteditable div）
+// ── 段落着色编辑器 ──
 const editorEl = ref<HTMLDivElement | null>(null)
-let _editorUpdating = false
-
-const genSegId = () => `s${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
-
-/** 获取段落当前应显示的文字 */
-const getSegDisplay = (seg: SegmentInfo, style: StyleKey | null): string => {
-  if (!style) return seg.originalContent
-  return seg.cache[style] ?? seg.originalContent
-}
-
-/** 获取段落的显示文风（用于染色） */
-const getSegDisplayStyle = (seg: SegmentInfo, style: StyleKey | null): StyleKey | 'user' => {
-  if (!style) return 'user'
-  return seg.cache[style] ? style : 'user'
-}
-
-/** 从纯文本初始化 segments（每行一段，标记为 user） */
-const initSegmentsFromText = (text: string) => {
-  const paras = text.split('\n')
-  segments.value = paras.map(p => ({
-    id: genSegId(), originalContent: p,
-    style: 'user' as const, cache: {},
-  }))
-}
-
-/** 将 segments 渲染到 contenteditable，染色显示 */
-const renderEditor = () => {
-  if (!editorEl.value || _editorUpdating) return
-  _editorUpdating = true
-
-  const sel = window.getSelection()
-  let savedRange: Range | null = null
-  if (sel && sel.rangeCount > 0) {
-    savedRange = sel.getRangeAt(0).cloneRange()
-  }
-
-  const isDark = themeStore.isDark
-  const curStyle = activeStyle.value
-  const html = segments.value.map(seg => {
-    const displayStyle = getSegDisplayStyle(seg, curStyle)
-    const col = isDark ? STYLE_COLORS[displayStyle].dark : STYLE_COLORS[displayStyle].light
-    const content = getSegDisplay(seg, curStyle)
-    const esc = content.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    return `<span data-id="${seg.id}" data-style="${displayStyle}" style="color:${col}">${esc}</span>`
-  }).join('<br>')
-  editorEl.value.innerHTML = html
-
-  if (savedRange && sel) {
-    try { sel.removeAllRanges(); sel.addRange(savedRange) } catch { /* ignore */ }
-  }
-  _editorUpdating = false
-}
-
-/** 同步 textContent（用于提交时读取） */
-const syncTextContent = () => {
-  const curStyle = activeStyle.value
-  textContent.value = segments.value.map(s => getSegDisplay(s, curStyle)).join('\n')
-}
-
-/** contenteditable input 事件：检测用户编辑
- *
- * 关键设计：以 editorEl.innerText 作为唯一真相来源。
- * innerText 会将 <br>、<div>、<p> 等块元素统一转换为 '\n'，
- * 因此无论用户怎么打字（在 span 内、回车新段、粘贴等），
- * 都能正确捕获全部内容，不会丢失 span 外的文字。
- * 按行位置与现有 segments 匹配，以便复用已有的文风缓存。
- */
-const onSegmentEditorInput = () => {
-  if (_editorUpdating || !editorEl.value) return
-
-  // 从 DOM 读取全部纯文本，去掉 contenteditable 可能追加的末尾换行
-  const rawText = (editorEl.value.innerText ?? '')
-    .replace(/\r\n/g, '\n')
-    .replace(/\r/g, '\n')
-    .replace(/\n$/, '')
-
-  const lines = rawText ? rawText.split('\n') : []
-
-  if (!lines.length) {
-    segments.value = []
-    textContent.value = ''
-    originalText.value = ''
-    return
-  }
-
-  // 按行位置匹配旧 segment，尽量复用文风缓存；新增或修改的行重置为 user
-  const updated: SegmentInfo[] = lines.map((line, i) => {
-    const existing = segments.value[i]
-    if (!existing) {
-      return { id: genSegId(), originalContent: line, style: 'user' as const, cache: {} }
-    }
-    // 行内容与已显示文字一致 → 未改动，保留缓存
-    if (line === getSegDisplay(existing, activeStyle.value) || line === existing.originalContent) {
-      return existing
-    }
-    // 内容变了 → 这行成为新原文，清空缓存
-    return { id: existing.id, originalContent: line, style: 'user' as const, cache: {} }
-  })
-
-  segments.value = updated
-  originalText.value = updated.map(s => s.originalContent).join('\n')
-  syncTextContent()
-}
-
-/** paste: 剥除 HTML，只插入纯文字 */
-const onEditorPaste = (e: ClipboardEvent) => {
-  e.preventDefault()
-  const txt = e.clipboardData?.getData('text/plain') ?? ''
-  document.execCommand('insertText', false, txt)
-}
+const {
+  segments, textContent, originalText,
+  genSegId, getSegDisplay,
+  syncTextContent, renderEditor, setRawHtml,
+  initSegmentsFromText, onSegmentEditorInput, onEditorPaste,
+} = useSegmentEditor({ editorEl, activeStyle, themeStore })
 
 // ── ASR 即时转写 ──
 const asrLoading = ref(false)
@@ -446,15 +329,11 @@ const startImmediateASR = async (audioFile: File) => {
         // 流式实时显示：已有内容 + 新录音流式转写
         const sep = existingText ? '\n' : ''
         textContent.value = existingText + sep + accumulated
-        if (editorEl.value && !_editorUpdating) {
-          _editorUpdating = true
-          editorEl.value.innerHTML = textContent.value
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/\n/g, '<br>')
-          _editorUpdating = false
-        }
+        setRawHtml(textContent.value
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/\n/g, '<br>'))
       } else if (msg.type === 'done') {
         const asrFull = msg.full_text || accumulated
         const sep = existingText ? '\n' : ''
@@ -574,15 +453,11 @@ const applyStyleFilter = async (style: StyleKey) => {
         const cachedPart = alreadyDone.map(s => s.cache[style]!).join('\n')
         textContent.value = cachedPart + (cachedPart ? '\n' : '') + streamAccumulated
         // 实时显示：直接写 innerHTML，无需重建 segments
-        if (editorEl.value && !_editorUpdating) {
-          _editorUpdating = true
-          editorEl.value.innerHTML = textContent.value
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/\n/g, '<br>')
-          _editorUpdating = false
-        }
+        setRawHtml(textContent.value
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/\n/g, '<br>'))
       } else if (msg.type === 'done') {
         // LLM 完成 → 写入各段落的缓存
         const finalConverted = streamAccumulated

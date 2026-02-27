@@ -151,7 +151,7 @@ formatRecordingTime / startRecording / stopRecording ← 函数
     3. `onUnmounted` 中删除录音相关清理代码
   - 风险：**中**（需要正确处理 `onstop` 回调的解耦，和 `onUnmounted` 清理顺序）
 
-- [ ] **T12** · [3.7 + 3.10 + 3.16] 提取段落着色编辑器为 `useSegmentEditor` composable
+- [x] **T12** · [3.7 + 3.10 + 3.16] 提取段落着色编辑器为 `useSegmentEditor` composable ✓ done
   - 新文件：`src/composables/useSegmentEditor.ts`
   - 从 `UploadView.vue` 提取的内容：
     - 类型：`SegmentInfo` interface（L289-294）
@@ -239,7 +239,9 @@ T14 (独立，但建议在 T12 之后，因为 T12 后 UploadView 结构更清�
 
 - T11 ✓ 新建 `src/composables/useRecorder.ts`，提取录音相关变量/函数（~106行 → ~9行），`onUnmounted` 清理移入 composable；`UploadView` 通过 `onAudioReady` / `onError` 回调解耦
 
-**下一次执行**：T12 — 提取段落着色编辑器为 `src/composables/useSegmentEditor.ts`（中风险，减少 UploadView ~121行）
+- T12 ✓ 新建 `src/composables/useSegmentEditor.ts`，提取 SegmentInfo 类型、segments/textContent/originalText 响应式、genSegId/getSegDisplay/getSegDisplayStyle/initSegmentsFromText/renderEditor/syncTextContent/setRawHtml/onSegmentEditorInput/onEditorPaste 函数（~121行 → ~9行解构）；修复 `applyStyleFilter` 残留的 `_editorUpdating` 直接引用，改为 `setRawHtml()` 调用
+
+**下一次执行**：T13 — 提取图片压缩工具函数到 `src/utils/image.ts`（低风险，减少 UploadView ~80行）
 
 ---
 
