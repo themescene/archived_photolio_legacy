@@ -14,10 +14,9 @@ import { ref, computed, watch, onUnmounted, type Ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
 import type { EditPermissions, VersionSnapshot, AnnualReportData, Episode } from '@/types'
+import type { StyleKey, TemplateId } from '@/constants/editor'
 
-type StyleKey = '家书' | '独白' | '给兄弟' | '给闺蜜'
 type TabKey = 'share' | 'edit' | 'history'
-type TemplateId = 'food' | 'work' | 'entertainment' | 'sports' | 'hobby' | 'reflection' | 'pixel_surf'
 
 const props = defineProps<{
   shareId: string
