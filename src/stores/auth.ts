@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { AuthUser, ShareListItem } from '@/types'
+import { API_BASE } from '@/constants/api'
 
 const AUTH_TOKEN_KEY = 'auth_token'
 const AUTH_USER_KEY = 'auth_user'
@@ -10,8 +11,6 @@ export const useAuthStore = defineStore('auth', () => {
   const user = ref<{ user_id: string; username: string } | null>(null)
 
   const isLoggedIn = computed(() => !!token.value && !!user.value)
-
-  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || '/api'
 
   // 从 localStorage 恢复
   const loadFromStorage = () => {
@@ -40,7 +39,7 @@ export const useAuthStore = defineStore('auth', () => {
     if (!pendingSessionId) return
 
     try {
-      await fetch(`${apiBaseUrl}/user/claim-session`, {
+      await fetch(`${API_BASE}/user/claim-session`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -55,7 +54,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   const register = async (username: string, password: string) => {
-    const response = await fetch(`${apiBaseUrl}/auth/register`, {
+    const response = await fetch(`${API_BASE}/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password })
@@ -77,7 +76,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   const login = async (username: string, password: string) => {
-    const response = await fetch(`${apiBaseUrl}/auth/login`, {
+    const response = await fetch(`${API_BASE}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password })
@@ -108,7 +107,7 @@ export const useAuthStore = defineStore('auth', () => {
   const fetchMyShares = async (): Promise<ShareListItem[]> => {
     if (!token.value) throw new Error('未登录')
 
-    const response = await fetch(`${apiBaseUrl}/user/shares`, {
+    const response = await fetch(`${API_BASE}/user/shares`, {
       headers: { 'Authorization': `Bearer ${token.value}` }
     })
 

@@ -13,6 +13,7 @@ import { useRecorder } from '@/composables/useRecorder'
 import { useSegmentEditor } from '@/composables/useSegmentEditor'
 import { readSSEStream } from '@/utils/sse'
 import { compressImageForUpload } from '@/utils/image'
+import { API_BASE } from '@/constants/api'
 import bg1 from '@/assets/bg1.jpg'
 import bg2 from '@/assets/bg2.jpg'
 import bg3 from '@/assets/bg3.jpg'
@@ -77,7 +78,7 @@ const executeDeleteShare = async () => {
   if (!deleteConfirmId.value) return
   isDeleting.value = true
   try {
-    const res = await fetch(`/api/share/${deleteConfirmId.value}`, {
+    const res = await fetch(`${API_BASE}/share/${deleteConfirmId.value}`, {
       method: 'DELETE',
       headers: authStore.token ? { 'Authorization': `Bearer ${authStore.token}` } : {}
     })

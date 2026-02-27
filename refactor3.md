@@ -127,7 +127,7 @@ T11 已将这套逻辑提取为 `useRecorder` composable，ShareModal 作为"过
 
 优先级从高到低（改动最小、收益最大的先做）：
 
-- [ ] **T15** · [3.8] 提取 `API_BASE` 常量，消除四处分散的 `VITE_API_BASE_URL || '/api'`
+- [x] **T15** · [3.8] 提取 `API_BASE` 常量，消除四处分散的 `VITE_API_BASE_URL || '/api'` ✓ done
   - 新文件：`src/constants/api.ts`，内容：`export const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api'`
   - 修改 `src/stores/auth.ts:14`：`const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || '/api'` → `import { API_BASE } from '@/constants/api'`，并将后续所有 `${apiBaseUrl}/` 替换为 `${API_BASE}/`
   - 修改 `src/stores/report.ts:43`：`ref<string>(import.meta.env.VITE_API_BASE_URL || '/api')` → `ref(API_BASE)`（类型自动推断），import 追加
@@ -217,9 +217,9 @@ T19 (独立，可随时执行)
 
 ## 当前状态
 
-**已完成**：（本轮尚未开始）
+**已完成**：T15 — 新建 `src/constants/api.ts`，导出 `API_BASE`；`auth.ts` / `report.ts` / `ShareModal.vue` / `UploadView.vue` 四处分散的 `VITE_API_BASE_URL || '/api'` 统一替换为常量引用
 
-**下一次执行**：T15 — 提取 `API_BASE` 常量，消除四处分散的 `VITE_API_BASE_URL || '/api'`（极低风险）
+**下一次执行**：T16 — ShareModal `_compressForEdit` 改用 `compressImageForUpload`（极低风险）
 
 ---
 

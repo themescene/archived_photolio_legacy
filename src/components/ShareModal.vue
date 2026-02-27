@@ -13,6 +13,7 @@
 import { ref, computed, watch, onUnmounted, type Ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
+import { API_BASE } from '@/constants/api'
 import type { EditPermissions, VersionSnapshot, AnnualReportData, Episode } from '@/types'
 import type { StyleKey, TemplateId } from '@/constants/editor'
 
@@ -32,8 +33,6 @@ const emit = defineEmits<{
 
 const authStore = useAuthStore()
 const themeStore = useThemeStore()
-const apiBase = import.meta.env.VITE_API_BASE_URL || '/api'
-
 // ── 通用状态 ──
 const activeTab = ref<TabKey>(props.initialTab ?? 'share')
 
@@ -83,7 +82,7 @@ const generateInviteLink = async () => {
   inviteError.value = ''
   inviteCode.value = ''
   try {
-    const res = await fetch(`${apiBase}/share/${props.shareId}/invite`, {
+    const res = await fetch(`${API_BASE}/share/${props.shareId}/invite`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -135,7 +134,7 @@ const fetchPerms = async () => {
     const headers: Record<string, string> = {}
     const tok = localStorage.getItem('auth_token')
     if (tok) headers['Authorization'] = `Bearer ${tok}`
-    const res = await fetch(`${apiBase}/share/${props.shareId}/permissions`, { headers })
+    const res = await fetch(`${API_BASE}/share/${props.shareId}/permissions`, { headers })
     if (res.ok) {
       const j = await res.json()
       if (j.status === 'success') editPerms.value = j.data
@@ -148,7 +147,7 @@ const acquireEditLock = async (): Promise<boolean> => {
   const tok = localStorage.getItem('auth_token')
   if (!tok) return false
   try {
-    const res = await fetch(`${apiBase}/share/${props.shareId}/begin-edit`, {
+    const res = await fetch(`${API_BASE}/share/${props.shareId}/begin-edit`, {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${tok}` }
     })
@@ -170,7 +169,7 @@ const releaseEditLock = async () => {
   const tok = localStorage.getItem('auth_token')
   if (!tok) return
   try {
-    await fetch(`${apiBase}/share/${props.shareId}/end-edit`, {
+    await fetch(`${API_BASE}/share/${props.shareId}/end-edit`, {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${tok}` }
     })
@@ -234,7 +233,7 @@ const appendSection = async () => {
   appendSaving.value = true
   appendError.value = ''
   try {
-    const res = await fetch(`${apiBase}/share/${props.shareId}/append-section`, {
+    const res = await fetch(`${API_BASE}/share/${props.shareId}/append-section`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${tok}` },
       body: JSON.stringify({
@@ -288,7 +287,7 @@ const loadReportForEdit = async () => {
   reportLoading.value = true
   editError.value = ''
   try {
-    const res = await fetch(`${apiBase}/share/${props.shareId}`)
+    const res = await fetch(`${API_BASE}/share/${props.shareId}`)
     const j = await res.json()
     if (j.status === 'success' && j.data?.report) {
       fullReport.value = j.data.report
@@ -381,7 +380,7 @@ const saveEdit = async () => {
       }
     }
 
-    const res = await fetch(`${apiBase}/share/${props.shareId}/update`, {
+    const res = await fetch(`${API_BASE}/share/${props.shareId}/update`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -432,7 +431,7 @@ const applyStyle = async (style: StyleKey) => {
   editBody.value = isIncremental ? savedBody : ''
 
   try {
-    const res = await fetch(`${apiBase}/apply-style`, {
+    const res = await fetch(`${API_BASE}/apply-style`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: sendText, style, context, is_incremental: isIncremental }),
@@ -537,7 +536,7 @@ const runASR = async (audioFile: File, targetBody: Ref<string>, onAudioUrl?: (ur
   let accumulated = ''
 
   try {
-    const res = await fetch(`${apiBase}/asr-quick`, { method: 'POST', body: form })
+    const res = await fetch(`${API_BASE}/asr-quick`, { method: 'POST', body: form })
     if (!res.ok || !res.body) throw new Error('ASR 请求失败')
     const reader = res.body.getReader()
     const dec = new TextDecoder()
@@ -617,7 +616,7 @@ const uploadEpisodeImage = async (
     form.append('image', compressed)
     form.append('session_id', sessionId)
     form.append('analyze', '0')
-    const res = await fetch(`${apiBase}/upload-image`, { method: 'POST', body: form })
+    const res = await fetch(`${API_BASE}/upload-image`, { method: 'POST', body: form })
     const j = await res.json()
     if (j.status !== 'success') { editError.value = j.message || '图片上传失败'; return }
 
@@ -628,7 +627,7 @@ const uploadEpisodeImage = async (
     // 3️⃣ 静默后台 AI 识别（不阻塞 UI，完成后更新引导问题）
     ;(async () => {
       try {
-        const res2 = await fetch(`${apiBase}/analyze-image-url`, {
+        const res2 = await fetch(`${API_BASE}/analyze-image-url`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ image_url: j.data.image_url }),
@@ -660,7 +659,7 @@ const fetchVersions = async () => {
   versionsLoading.value = true
   versionError.value = ''
   try {
-    const res = await fetch(`${apiBase}/share/${props.shareId}/versions`)
+    const res = await fetch(`${API_BASE}/share/${props.shareId}/versions`)
     const j = await res.json()
     if (j.status === 'success') versions.value = j.data.versions || []
     else versionError.value = j.message || '加载失败'
@@ -674,7 +673,7 @@ const restoreVersion = async (versionId: string) => {
   versionRestoring.value = versionId
   versionError.value = ''
   try {
-    const res = await fetch(`${apiBase}/share/${props.shareId}/versions/${versionId}/restore`, {
+    const res = await fetch(`${API_BASE}/share/${props.shareId}/versions/${versionId}/restore`, {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${tok || ''}` }
     })

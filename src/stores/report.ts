@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { Round, AnnualReportData, ProcessRoundResponse, GenerateReportResponse, TemplateType, ShareInfo, ImageAnalysis, StyleKey } from '@/types'
 import { useAuthStore } from '@/stores/auth'
+import { API_BASE } from '@/constants/api'
 
 // 生成UUID
 const generateUUID = () => {
@@ -40,7 +41,7 @@ export const useReportStore = defineStore('report', () => {
   const preferredTemplate = ref<TemplateType | null>(null)
 
   // API基础URL（可配置）
-  const apiBaseUrl = ref<string>(import.meta.env.VITE_API_BASE_URL || '/api')
+  const apiBaseUrl = ref(API_BASE)
 
   // ==================== Computed ====================
 
