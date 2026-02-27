@@ -516,4 +516,44 @@ onUnmounted(() => {
     transform: translate(-50%, 0);
   }
 }
+
+/* ==================== 移动端适配 ==================== */
+@media (max-width: 768px) {
+  .display-container {
+    padding: 1rem 0.4rem;
+  }
+
+  .couplet-body {
+    gap: 0.4rem;
+  }
+
+  .couplet-side {
+    flex: 0 0 58px;
+  }
+
+  .horizontal-paper {
+    font-size: 1.3rem;
+    padding: 0.6rem 1rem;
+    letter-spacing: 0.2em;
+  }
+
+  .couplet-paper {
+    font-size: 1.05rem;
+    padding: 1rem 0.45rem;
+    letter-spacing: 0.1em;
+  }
+
+  .slider-arrow {
+    width: 32px;
+    height: 32px;
+  }
+
+  .slider-arrow svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .arrow-left  { left: 0.25rem; }
+  .arrow-right { right: 0.25rem; }
+}
 </style>
