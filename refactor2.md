@@ -190,7 +190,7 @@ formatRecordingTime / startRecording / stopRecording ← 函数
     4. `imageAnalysis.value = await reportStore.analyzeImage(highQuality, thumbnail)`
   - 风险：**低**（纯函数提取，canvas 逻辑原样移动，仅去掉了 `console.log` 压缩结果打印）
 
-- [ ] **T14** · [3.3 + 3.16] 重构 `handleFinish`，消除三分支重复的 isGenerating 管理
+- [x] **T14** · [3.3 + 3.16] 重构 `handleFinish`，消除三分支重复的 isGenerating 管理 ✓ done
   - 文件：`src/views/UploadView.vue`
   - 现状：`handleFinish`（L822-890）三条分支（预生成+小改动 / 预生成+大改动 / 未生成兜底）各有独立的 `isGenerating = true / try / catch / finally` 包裹，模板高度重复
   - 提取内部辅助：
@@ -243,7 +243,9 @@ T14 (独立，但建议在 T12 之后，因为 T12 后 UploadView 结构更清�
 
 - T13 ✓ 新建 `src/utils/image.ts`，导出 `compressImageForUpload(file)`（返回 `{ highQuality: File, thumbnail?: Blob }`）；`handleImageSelect` 中 ~80 行 canvas 逻辑替换为一行 `await compressImageForUpload(file)`，函数从 ~118 行缩减至 ~37 行
 
-**下一次执行**：T14 — 重构 `handleFinish`，消除三分支重复的 isGenerating 管理（低风险，handleFinish 从 ~69 行缩减至 ≤40 行）
+- T14 ✓ 在 `UploadView.vue` 的 `handleFinish` 上方提取 `_runGenerateAndNavigate` 辅助函数（统一管理 `isGenerating`/`errorMessage`/`_setupRoundForGeneration`/`generateReport`/`router.push`）；原函数中两处完全相同的 try/catch/finally 块替换为 `await _runGenerateAndNavigate()`，`handleFinish` 从 ~69 行缩减至 ~46 行
+
+**下一次执行**：T9–T14 全部完成。如需继续，请参考本文件底部的 `## 元 Prompt` 创建 `refactor3.md`。
 
 ---
 

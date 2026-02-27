@@ -516,6 +516,22 @@ const appendQuestion = (question: string) => {
 // ==================== 完成生成 ====================
 const isGenerating = ref(false)
 
+/** 调用报告生成并自动导航，统一管理 isGenerating / errorMessage 状态 */
+const _runGenerateAndNavigate = async (setup?: () => void) => {
+  isGenerating.value = true
+  errorMessage.value = ''
+  try {
+    setup?.()
+    _setupRoundForGeneration()
+    await reportStore.generateReport()
+    router.push('/play')
+  } catch (e: any) {
+    errorMessage.value = e.message || '生成失败，请重试'
+  } finally {
+    isGenerating.value = false
+  }
+}
+
 const handleFinish = async () => {
   // 正在生成中，按钮已被 disabled，此处保护性检查
   if (isGenerating.value) return
@@ -550,17 +566,7 @@ const handleFinish = async () => {
         // 导航由 _generateReport 内部的 shouldNavigate 完成，此处直接返回
       } else {
         // 原文模式：直接用当前文字重新生成
-        isGenerating.value = true
-        errorMessage.value = ''
-        try {
-          _setupRoundForGeneration()
-          await reportStore.generateReport()
-          router.push('/play')
-        } catch (e: any) {
-          errorMessage.value = e.message || '生成失败，请重试'
-        } finally {
-          isGenerating.value = false
-        }
+        await _runGenerateAndNavigate()
       }
     }
     return
@@ -573,17 +579,7 @@ const handleFinish = async () => {
     return
   }
 
-  isGenerating.value = true
-  errorMessage.value = ''
-  try {
-    _setupRoundForGeneration()
-    await reportStore.generateReport()
-    router.push('/play')
-  } catch (e: any) {
-    errorMessage.value = e.message || '生成失败，请重试'
-  } finally {
-    isGenerating.value = false
-  }
+  await _runGenerateAndNavigate()
 }
 
 // ==================== 返回处理 ====================
