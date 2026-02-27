@@ -173,7 +173,7 @@ formatRecordingTime / startRecording / stopRecording ← 函数
     3. `applyStyleFilter` 和 `startImmediateASR` 中对 `segments`/`renderEditor` 等的引用改为使用 composable 导出值
   - 风险：**中**（`renderEditor` 依赖 `themeStore.isDark`、`activeStyle`、`STYLE_COLORS`，这些需要作为参数传入或在 composable 内部接收）
 
-- [ ] **T13** · [3.9 + 3.3] 提取图片压缩工具函数到 `src/utils/image.ts`
+- [x] **T13** · [3.9 + 3.3] 提取图片压缩工具函数到 `src/utils/image.ts` ✓ done
   - 新文件：`src/utils/image.ts`
   - 提取内容（来自 `UploadView.vue:160-233`）：
     ```ts
@@ -241,7 +241,9 @@ T14 (独立，但建议在 T12 之后，因为 T12 后 UploadView 结构更清�
 
 - T12 ✓ 新建 `src/composables/useSegmentEditor.ts`，提取 SegmentInfo 类型、segments/textContent/originalText 响应式、genSegId/getSegDisplay/getSegDisplayStyle/initSegmentsFromText/renderEditor/syncTextContent/setRawHtml/onSegmentEditorInput/onEditorPaste 函数（~121行 → ~9行解构）；修复 `applyStyleFilter` 残留的 `_editorUpdating` 直接引用，改为 `setRawHtml()` 调用
 
-**下一次执行**：T13 — 提取图片压缩工具函数到 `src/utils/image.ts`（低风险，减少 UploadView ~80行）
+- T13 ✓ 新建 `src/utils/image.ts`，导出 `compressImageForUpload(file)`（返回 `{ highQuality: File, thumbnail?: Blob }`）；`handleImageSelect` 中 ~80 行 canvas 逻辑替换为一行 `await compressImageForUpload(file)`，函数从 ~118 行缩减至 ~37 行
+
+**下一次执行**：T14 — 重构 `handleFinish`，消除三分支重复的 isGenerating 管理（低风险，handleFinish 从 ~69 行缩减至 ≤40 行）
 
 ---
 
