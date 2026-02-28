@@ -15,6 +15,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
 import { API_BASE } from '@/constants/api'
 import { compressImageForUpload } from '@/utils/image'
+import { readSSEStream } from '@/utils/sse'
 import type { EditPermissions, VersionSnapshot, AnnualReportData, Episode } from '@/types'
 import type { StyleKey, TemplateId } from '@/constants/editor'
 
@@ -440,33 +441,19 @@ const applyStyle = async (style: StyleKey) => {
     })
     if (!res.ok || !res.body) throw new Error('请求失败')
 
-    const reader = res.body.getReader()
-    const dec = new TextDecoder()
-    let buf = ''
     let accumulated = ''
-    let streamDone = false
-
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done || streamDone) break
-      buf += dec.decode(value, { stream: true })
-      const lines = buf.split('\n')
-      buf = lines.pop() ?? ''
-      for (const line of lines) {
-        if (!line.startsWith('data: ')) continue
-        const raw = line.slice(6).trim()
-        if (!raw) continue
-        try {
-          const msg = JSON.parse(raw)
-          if (msg.type === 'token') {
-            accumulated += msg.text
-            editBody.value = isIncremental ? (context + accumulated) : accumulated
-          }
-          else if (msg.type === 'done') { streamDone = true; break }
-          else if (msg.type === 'error') { editError.value = '文风应用失败'; editBody.value = currentText; editStyle.value = null }
-        } catch { /* skip */ }
+    await readSSEStream(res, (msg: any) => {
+      if (msg.type === 'token') {
+        accumulated += msg.text
+        editBody.value = isIncremental ? (context + accumulated) : accumulated
+      } else if (msg.type === 'done') {
+        return true  // 提前终止读取
+      } else if (msg.type === 'error') {
+        editError.value = '文风应用失败'
+        editBody.value = currentText
+        editStyle.value = null
       }
-    }
+    })
   } catch (e: any) {
     if (e?.name !== 'AbortError') {
       editError.value = '文风应用失败'
@@ -539,34 +526,23 @@ const runASR = async (audioFile: File, targetBody: Ref<string>, onAudioUrl?: (ur
   try {
     const res = await fetch(`${API_BASE}/asr-quick`, { method: 'POST', body: form })
     if (!res.ok || !res.body) throw new Error('ASR 请求失败')
-    const reader = res.body.getReader()
-    const dec = new TextDecoder()
-    let buf = ''
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-      buf += dec.decode(value, { stream: true })
-      const lines = buf.split('\n')
-      buf = lines.pop() ?? ''
-      for (const line of lines) {
-        if (!line.startsWith('data: ')) continue
-        const raw = line.slice(6).trim()
-        if (!raw) continue
-        try {
-          const msg = JSON.parse(raw)
-          if (msg.type === 'text') { accumulated += msg.text; targetBody.value = targetBody.value + msg.text }
-          else if (msg.type === 'done') {
-            if (msg.full_text) targetBody.value = targetBody.value.slice(0, targetBody.value.length - accumulated.length) + msg.full_text
-            // 后端在 done 事件里返回已保存的音频相对路径，拼成绝对 URL 供保存使用
-            if (msg.audio_url && onAudioUrl) {
-              const base = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/api$/, '') || window.location.origin.replace(/:\d+$/, ':5000')
-              onAudioUrl(msg.audio_url.startsWith('http') ? msg.audio_url : base + msg.audio_url)
-            }
-            if (onDone) onDone()
-          }
-        } catch { /* skip */ }
+
+    await readSSEStream(res, (msg: any) => {
+      if (msg.type === 'text') {
+        accumulated += msg.text
+        targetBody.value = targetBody.value + msg.text
+      } else if (msg.type === 'done') {
+        if (msg.full_text) {
+          targetBody.value = targetBody.value.slice(0, targetBody.value.length - accumulated.length) + msg.full_text
+        }
+        // 后端在 done 事件里返回已保存的音频相对路径，拼成绝对 URL 供保存使用
+        if (msg.audio_url && onAudioUrl) {
+          const base = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/api$/, '') || window.location.origin.replace(/:\d+$/, ':5000')
+          onAudioUrl(msg.audio_url.startsWith('http') ? msg.audio_url : base + msg.audio_url)
+        }
+        if (onDone) onDone()
       }
-    }
+    })
   } catch { editError.value = '语音转写失败' }
   finally { asrLoading.value = false }
 }
