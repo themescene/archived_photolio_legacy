@@ -14,6 +14,7 @@ import { ref, computed, watch, onUnmounted, type Ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
 import { API_BASE } from '@/constants/api'
+import { compressImageForUpload } from '@/utils/image'
 import type { EditPermissions, VersionSnapshot, AnnualReportData, Episode } from '@/types'
 import type { StyleKey, TemplateId } from '@/constants/editor'
 
@@ -572,32 +573,6 @@ const runASR = async (audioFile: File, targetBody: Ref<string>, onAudioUrl?: (ur
 
 // ── 图片上传（编辑时更换图片）──
 
-/** 前端压缩图片至最大 1920px 宽、90% 质量，避免直接把原图发给后端 */
-const _compressForEdit = (file: File): Promise<File> => {
-  return new Promise((resolve) => {
-    const img = new Image()
-    const objUrl = URL.createObjectURL(file)
-    img.onload = () => {
-      const maxWidth = 1920
-      let w = img.width
-      let h = img.height
-      if (w > maxWidth) { h = Math.round(h * maxWidth / w); w = maxWidth }
-      const canvas = document.createElement('canvas')
-      canvas.width = w; canvas.height = h
-      canvas.getContext('2d')?.drawImage(img, 0, 0, w, h)
-      canvas.toBlob(
-        (blob) => {
-          URL.revokeObjectURL(objUrl)
-          resolve(blob ? new File([blob], file.name, { type: 'image/jpeg' }) : file)
-        },
-        'image/jpeg', 0.9
-      )
-    }
-    img.onerror = () => { URL.revokeObjectURL(objUrl); resolve(file) }
-    img.src = objUrl
-  })
-}
-
 const uploadEpisodeImage = async (
   file: File,
   targetImages: Ref<Array<{ image_url: string; display_order: number }>>,
@@ -609,7 +584,7 @@ const uploadEpisodeImage = async (
 
   try {
     // 1️⃣ 前端压缩（避免直接上传超大原图）
-    const compressed = await _compressForEdit(file)
+    const { highQuality: compressed } = await compressImageForUpload(file)
 
     // 2️⃣ 快速上传（不等 AI 识别），图片立即出现在界面上
     const form = new FormData()

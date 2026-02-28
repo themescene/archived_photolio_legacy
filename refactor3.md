@@ -136,7 +136,7 @@ T11 已将这套逻辑提取为 `useRecorder` composable，ShareModal 作为"过
   - 验证：TypeScript 编译无报错，四个文件不再出现 `VITE_API_BASE_URL`
   - 风险：**极低**，纯常量提取
 
-- [ ] **T16** · [3.21] ShareModal `_compressForEdit` 改用 `compressImageForUpload`
+- [x] **T16** · [3.21] ShareModal `_compressForEdit` 改用 `compressImageForUpload` ✓ done
   - 文件：`src/components/ShareModal.vue`
   - 现状：L577–600 的私有函数 `_compressForEdit(file)` 与 `src/utils/image.ts` 中 `compressImageForUpload` 的 highQuality 路径逻辑完全重复
   - 改动：
@@ -217,9 +217,11 @@ T19 (独立，可随时执行)
 
 ## 当前状态
 
-**已完成**：T15 — 新建 `src/constants/api.ts`，导出 `API_BASE`；`auth.ts` / `report.ts` / `ShareModal.vue` / `UploadView.vue` 四处分散的 `VITE_API_BASE_URL || '/api'` 统一替换为常量引用
+**已完成**：
+- T15 — 新建 `src/constants/api.ts`，导出 `API_BASE`；`auth.ts` / `report.ts` / `ShareModal.vue` / `UploadView.vue` 四处分散的 `VITE_API_BASE_URL || '/api'` 统一替换为常量引用
+- T16 — ShareModal 删除 `_compressForEdit` 函数（24行），改用 `compressImageForUpload` 工具函数，消除重复代码
 
-**下一次执行**：T16 — ShareModal `_compressForEdit` 改用 `compressImageForUpload`（极低风险）
+**下一次执行**：T17 — ShareModal `applyStyle` / `runASR` 手写 SSE 循环改用 `readSSEStream`（低风险）
 
 ---
 
