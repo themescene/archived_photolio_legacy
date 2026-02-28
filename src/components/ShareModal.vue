@@ -16,6 +16,7 @@ import { useThemeStore } from '@/stores/theme'
 import { API_BASE } from '@/constants/api'
 import { compressImageForUpload } from '@/utils/image'
 import { readSSEStream } from '@/utils/sse'
+import { useRecorder } from '@/composables/useRecorder'
 import type { EditPermissions, VersionSnapshot, AnnualReportData, Episode } from '@/types'
 import type { StyleKey, TemplateId } from '@/constants/editor'
 
@@ -466,57 +467,19 @@ const applyStyle = async (style: StyleKey) => {
   }
 }
 
-// ── 录音 ──
-const isRecording = ref(false)
-const recordingTime = ref(0)
+// ── 录音 ──（使用 useRecorder composable）
+const { isRecording, recordingTime, formatRecordingTime, startRecording, stopRecording } = useRecorder({
+  onAudioReady: (audioFile) => runASR(audioFile, editBody, url => { editAudioUrl.value = url }),
+  onError: (msg) => { editError.value = msg },
+})
 const asrLoading = ref(false)
-let _mediaRecorder: MediaRecorder | null = null
-let _mediaStream: MediaStream | null = null
-let _audioChunks: Blob[] = []
-let _recTimer: number | null = null
-
-const formatRecTime = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
-
-const startRecording = async () => {
-  if (!navigator.mediaDevices?.getUserMedia) { editError.value = '浏览器不支持录音'; return }
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-    _mediaStream = stream
-    const AUDIO_MIME_CANDIDATES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac']
-    const mimeType = AUDIO_MIME_CANDIDATES.find(t => MediaRecorder.isTypeSupported(t)) ?? ''
-    const ext = mimeType.includes('webm') ? 'webm' : 'mp4'
-    _mediaRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : {})
-    _audioChunks = []
-
-    _mediaRecorder.ondataavailable = e => { if (e.data.size > 0) _audioChunks.push(e.data) }
-    _mediaRecorder.onstop = () => {
-      _mediaStream?.getTracks().forEach(t => t.stop())
-      _mediaStream = null
-      const blob = new Blob(_audioChunks, { type: mimeType })
-      runASR(new File([blob], `rec.${ext}`, { type: mimeType }), editBody, url => { editAudioUrl.value = url })
-    }
-    _mediaRecorder.start()
-    isRecording.value = true
-    recordingTime.value = 0
-    _recTimer = window.setInterval(() => { recordingTime.value++ }, 1000)
-  } catch (e: any) {
-    editError.value = e?.name === 'NotAllowedError' ? '麦克风权限被拒绝' : `录音失败: ${e?.message || ''}`
-  }
-}
-
-const stopRecording = () => {
-  if (_mediaRecorder && isRecording.value) {
-    _mediaRecorder.stop()
-    isRecording.value = false
-    if (_recTimer) { clearInterval(_recTimer); _recTimer = null }
-  }
-}
 
 const runASR = async (audioFile: File, targetBody: Ref<string>, onAudioUrl?: (url: string) => void, onDone?: () => void) => {
   const sessionId = (window as any).__pianyu_session_id ||
     localStorage.getItem('pianyu_session_id') ||
     crypto.randomUUID()
 
+  console.log('[ShareModal] runASR called, audioFile:', audioFile.name, audioFile.size, audioFile.type)
   asrLoading.value = true
   const form = new FormData()
   form.append('session_id', sessionId)
@@ -524,10 +487,13 @@ const runASR = async (audioFile: File, targetBody: Ref<string>, onAudioUrl?: (ur
   let accumulated = ''
 
   try {
+    console.log('[ShareModal] Sending ASR request to:', `${API_BASE}/asr-quick`)
     const res = await fetch(`${API_BASE}/asr-quick`, { method: 'POST', body: form })
-    if (!res.ok || !res.body) throw new Error('ASR 请求失败')
+    console.log('[ShareModal] ASR response status:', res.status, res.ok)
+    if (!res.ok || !res.body) throw new Error(`ASR 请求失败: ${res.status}`)
 
     await readSSEStream(res, (msg: any) => {
+      console.log('[ShareModal] ASR SSE message:', msg)
       if (msg.type === 'text') {
         accumulated += msg.text
         targetBody.value = targetBody.value + msg.text
@@ -541,9 +507,15 @@ const runASR = async (audioFile: File, targetBody: Ref<string>, onAudioUrl?: (ur
           onAudioUrl(msg.audio_url.startsWith('http') ? msg.audio_url : base + msg.audio_url)
         }
         if (onDone) onDone()
+      } else if (msg.type === 'error') {
+        console.error('[ShareModal] ASR error from backend:', msg)
+        editError.value = `语音转写失败: ${msg.message || '未知错误'}`
       }
     })
-  } catch { editError.value = '语音转写失败' }
+  } catch (e: any) {
+    console.error('[ShareModal] runASR exception:', e)
+    editError.value = `语音转写失败: ${e?.message || '未知错误'}`
+  }
   finally { asrLoading.value = false }
 }
 
@@ -649,15 +621,12 @@ const formatDate = (iso: string) => {
 const handleClose = async () => {
   if (_styleAbort) _styleAbort.abort()
   if (isRecording.value) stopRecording()
-  if (_mediaStream) { _mediaStream.getTracks().forEach(t => t.stop()); _mediaStream = null }
   await releaseEditLock()
   emit('close')
 }
 
 onUnmounted(async () => {
   if (_styleAbort) _styleAbort.abort()
-  if (isRecording.value) stopRecording()
-  if (_mediaStream) { _mediaStream.getTracks().forEach(t => t.stop()); _mediaStream = null }
   await releaseEditLock()
 })
 </script>
@@ -798,7 +767,7 @@ onUnmounted(async () => {
                   <div class="sm-rec-row">
                     <template v-if="isRecording">
                       <span class="sm-rec-dot"></span>
-                      <span class="sm-rec-time">{{ formatRecTime(recordingTime) }}</span>
+                      <span class="sm-rec-time">{{ formatRecordingTime(recordingTime) }}</span>
                       <button class="sm-rec-btn" @click="stopRecording">停止</button>
                     </template>
                     <template v-else-if="asrLoading">
