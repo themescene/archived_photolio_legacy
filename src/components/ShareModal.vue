@@ -259,7 +259,7 @@ const currentEp = computed((): Episode | null => {
 // ── 分享导出 ──
 const { isExporting, exportError: shareExportError, exportShare } = useShareExport({
   shareId: computed(() => props.shareId),
-  episode: currentEp,
+  report: fullReport,   // 支持合并报告（多 episode）
 })
 
 const copyViewLink = async () => {
@@ -646,7 +646,7 @@ onUnmounted(async () => {
             <div class="sm-section-label">查看链接</div>
             <div class="sm-link-row">
               <input class="sm-link-input" readonly :value="viewLink" @focus="($event.target as HTMLInputElement).select()" />
-              <button class="sm-copy-btn" @click="copyViewLink" :disabled="isExporting">{{ isExporting ? '生成中…' : '复制' }}</button>
+              <button class="sm-copy-btn" @click="copyViewLink" :disabled="isExporting">{{ isExporting ? '生成中…' : '分享长图' }}</button>
             </div>
             <p class="sm-hint">获得此链接的任何人均可查看</p>
           </div>
@@ -676,7 +676,7 @@ onUnmounted(async () => {
 
             <div v-if="inviteLink" class="sm-link-row mt-8">
               <input class="sm-link-input" readonly :value="inviteLink" @focus="($event.target as HTMLInputElement).select()" />
-              <button class="sm-copy-btn" @click="copyInviteLink" :disabled="isExporting">{{ isExporting ? '生成中…' : '复制' }}</button>
+              <button class="sm-copy-btn" @click="copyInviteLink" :disabled="isExporting">{{ isExporting ? '生成中…' : '分享长图' }}</button>
             </div>
             <p v-if="inviteLink" class="sm-hint warn">⚠️ 此链接只能使用 {{ inviteMaxEditors }} 次，请分享给信任的人</p>
           </div>
