@@ -28,7 +28,8 @@ export function useShareExport(opts: {
     exportError.value = ''
 
     const container = document.createElement('div')
-    container.style.cssText = 'position:fixed;left:-9999px;top:-9999px;visibility:hidden;'
+    // 不用 visibility:hidden — 该属性会继承给子元素，导致截图全透明
+    container.style.cssText = 'position:fixed;left:-9999px;top:-9999px;'
     let app: ReturnType<typeof createApp> | null = null
 
     try {
@@ -60,8 +61,9 @@ export function useShareExport(opts: {
       await Promise.all(images.map(loadImage))
 
       // 5. 截图
+      // skipFonts: 跳过跨域 Google Fonts CSS 读取，避免 SecurityError（ShareCard 用系统字体，无需嵌入）
       const cardEl = container.firstElementChild as HTMLElement
-      const dataUrl = await htmlToImage.toPng(cardEl, { width: 750, pixelRatio: 2 })
+      const dataUrl = await htmlToImage.toPng(cardEl, { width: 750, pixelRatio: 2, skipFonts: true })
 
       // 6. 触发下载
       const label = type === 'view' ? '查看' : '邀请编辑'
