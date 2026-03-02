@@ -232,7 +232,7 @@ edit/history tab 完全不受影响。
   - 验证：视觉检查各 templateType 渲染正确
   - 风险：**低**
 
-- [ ] **P4** · 新建 `src/composables/useShareExport.ts`：整合导出流程
+- [x] **P4** · 新建 `src/composables/useShareExport.ts`：整合导出流程 ✓ done
   - 依赖：`qrcode.ts`、`ShareCard.vue`、`html-to-image`
   - 导出 `exportShare('view'|'edit', link)` 函数
   - 离屏挂载 → `htmlToImage.toPng` → `<a download>` → 卸载
@@ -250,35 +250,15 @@ edit/history tab 完全不受影响。
   - 验证：分享 Tab 点击按钮 → 剪贴板有链接 + PNG 文件弹出保存
   - 风险：**低**
 
-- [ ] **P6** · 重写 `src/components/templates/PixelSurfCard.vue` 样式
-  - 文件：`src/components/templates/PixelSurfCard.vue`
-  - 保留：Props 接口、`useLightbox`、横竖屏切换逻辑、lightbox Teleport
-  - 删除：fake 评论数据 `comments`、赞/回复按钮、post-aside（avatar + 匿名用户）
-  - 新模板结构（知乎/互联网论坛风格，白底黑字）：
-    ```
-    ┌─ card（白底，1px 边框，微阴影）─────────────────┐
-    │ ┌─ image-section ──────────────────────────────┐│
-    │ │  [图片，object-fit:cover]                    ││
-    │ └──────────────────────────────────────────────┘│
-    │ ┌─ text-section（左 4px 深蓝色 accent border）─┐│
-    │ │  [tag]  互联网冲浪   ─   2025               ││
-    │ │                                              ││
-    │ │  《h1 主标题》（粗黑，1.5rem）               ││
-    │ │  ─────────────────────                       ││
-    │ │  h2 副标题（灰色，1rem）                     ││
-    │ │  body 正文（浅灰，0.9rem）                   ││
-    │ │                                              ││
-    │ │  ─────────────────────                       ││
-    │ │  片语 · 年度回忆                [slot]       ││
-    │ └──────────────────────────────────────────────┘│
-    └─────────────────────────────────────────────────┘
-    ```
-  - 字体：`'Inter', 'PingFang SC', 'Hiragino Sans GB', system-ui, sans-serif`
-  - 主色：`#1d2129`（近黑），副色：`#374151`，body：`#6b7280`，accent：`#4361ee`
-  - 背景：`#ffffff`，card border：`1px solid #e8eaed`，shadow：`0 2px 12px rgba(0,0,0,0.06)`
-  - 字体大小与其他模板对齐：h1 `1.5rem`，h2 `1rem`，body `0.9rem`
+- [x] **P6** · 重写 `src/components/templates/PixelSurfCard.vue` 样式 ✓ done
+  - 文件：`src/components/templates/PixelSurfCard.vue`（主体）+ `PlayView.vue` + `SharePlayView.vue`（竖屏布局）
+  - 已完成：知乎/论坛风格白底黑字重写，lightbox 保留
+  - **额外修复（本次）**：
+    - 横屏图片区宽度 `55%` → `58%`，与其他模板一致（对齐控制栏 `left:58%`）
+    - 横屏 `.text-section` 加 `padding-bottom: 80px`，确保 `.card-footer` 可滚动至控制栏上方
+    - `PlayView.vue` + `SharePlayView.vue` 竖屏模式：`.main-content.portrait { height: 100dvh; overflow: hidden; }` + `.portrait .card-container { flex: 1; min-height: 0; overflow-y: auto; }`，控制栏固定底侧，正文可滚动
   - 验证：竖屏/横屏切换正常，图片可点击放大，与其他模板视觉比例协调
-  - 风险：**低**（纯样式重写，不影响数据流）
+  - 风险：**低**（纯样式修改，不影响数据流）
 
 - [ ] **P7** · 联调测试
   - 查看链接 → 剪贴板 ✓ + 长图 PNG 下载 ✓（QR 指向查看链接）
@@ -306,13 +286,18 @@ P7 (依赖 P1-P6 全部完成)
 
 ## 当前状态
 
-**已完成**：P1（安装依赖）、P2（新建 `src/utils/qrcode.ts`）、P3（新建 `src/components/ShareCard.vue`，TSC 无报错）。
+**已完成**：P1（安装依赖）、P2（新建 `src/utils/qrcode.ts`）、P3（新建 `src/components/ShareCard.vue`）、P4（新建 `src/composables/useShareExport.ts`）、P6（PixelSurfCard 重写 + 布局修复）。
 
-**下一次执行**：P4 — 新建 `src/composables/useShareExport.ts`，整合导出流程。
-- 依赖：`src/utils/qrcode.ts`、`src/components/ShareCard.vue`、`html-to-image`
-- 流程：复制链接到剪贴板 → 生成 QR DataURL → 离屏挂载 ShareCard → `htmlToImage.toPng` → `<a download>` → 卸载
-- 注意：挂载后先等待图片加载完成（`Promise.all(images.map(loadImage))`），再截图
-- 导出 `{ isExporting, exportError, exportShare }` 供 ShareModal 使用
+**下一次执行**：P5 — 修改 `src/components/ShareModal.vue`，接入 `useShareExport`。
+- 在 `<script setup>` 顶部 import `useShareExport` from `@/composables/useShareExport`
+- 找到 `shareId` 和 当前 episode 的 Ref（需先读 ShareModal.vue 确认变量名）
+- 调用 `const { isExporting, exportError, exportShare } = useShareExport({ shareId, episode })`
+- 将 `copyViewLink()` 替换为 `exportShare('view', viewLink.value)`
+- 将 `copyInviteLink()`（或等效函数）替换为 `exportShare('edit', inviteLink.value)`
+- 删除 `SHARE_MSG`、`INVITE_EXTRA` 两个常量（如存在）
+- 按钮模板：绑定 `:disabled="isExporting"`，加 `v-if="isExporting"` 显示"生成中…"状态
+- edit/history tab 完全不受影响
+- 验证：点击分享按钮 → 剪贴板有链接 + PNG 文件弹出保存
 
 ---
 
