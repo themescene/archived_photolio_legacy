@@ -160,7 +160,7 @@ T11 已将这套逻辑提取为 `useRecorder` composable，ShareModal 作为"过
   - 验证：文风应用和语音转写功能正常，流式输出行为不变
   - 风险：**低**，逻辑等价替换，`readSSEStream` 已在 UploadView 验证；注意 `applyStyle` 中 `streamDone` 标志需用回调返回 `true` 代替
 
-- [ ] **T18** · [3.20 + 3.10] ShareModal 录音模块改用 `useRecorder` composable
+- [x] **T18** · [3.20 + 3.10] ShareModal 录音模块改用 `useRecorder` composable ✓ done
   - 文件：`src/components/ShareModal.vue`
   - 现状：L483–526 有完整的录音状态群（`isRecording`、`recordingTime`、`_mediaRecorder`、`_mediaStream`、`_audioChunks`、`_recTimer`、`startRecording`、`stopRecording`、`formatRecTime`、`onUnmounted` 中的清理代码），共约44行，与 T11 前 UploadView 完全一致
   - 改动：
@@ -221,8 +221,9 @@ T19 (独立，可随时执行)
 - T15 — 新建 `src/constants/api.ts`，导出 `API_BASE`；`auth.ts` / `report.ts` / `ShareModal.vue` / `UploadView.vue` 四处分散的 `VITE_API_BASE_URL || '/api'` 统一替换为常量引用
 - T16 — ShareModal 删除 `_compressForEdit` 函数（24行），改用 `compressImageForUpload` 工具函数，消除重复代码
 - T17 — ShareModal 的 `applyStyle` 和 `runASR` 两处手写 SSE 循环（共约52行）替换为 `readSSEStream` 工具函数调用，消除重复代码
+- T18 — ShareModal 删除 44 行录音状态群（`isRecording`、`recordingTime`、`_mediaRecorder`、`_mediaStream`、`_audioChunks`、`_recTimer`、`formatRecTime`、`startRecording`、`stopRecording`），改用 `useRecorder` composable；同时删除 `handleClose` 和 `onUnmounted` 中的手动清理代码（composable 内部已处理）
 
-**下一次执行**：T18 — ShareModal 录音模块改用 `useRecorder` composable（低中风险）
+**下一次执行**：T19 — UploadView 提取 `findCurrentEp()` 消除重复的 episode 查找循环（低风险）
 
 ---
 
