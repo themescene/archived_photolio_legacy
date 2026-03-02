@@ -217,7 +217,7 @@ edit/history tab 完全不受影响。
   - 验证：`npm ls qrcode html-to-image` 输出正确版本
   - 风险：**极低**
 
-- [ ] **P2** · 新建 `src/utils/qrcode.ts`：封装 `generateQRDataURL(url)`
+- [x] **P2** · 新建 `src/utils/qrcode.ts`：封装 `generateQRDataURL(url)` ✓ done
   - 使用 `import QRCode from 'qrcode'`，配置 `width: 128, margin: 1, color.dark: '#1d2129'`
   - 导出单函数，加 JSDoc 注释
   - 验证：TypeScript 编译无报错
@@ -306,9 +306,13 @@ P7 (依赖 P1-P6 全部完成)
 
 ## 当前状态
 
-**已完成**：P1 — 安装 `qrcode@1.5.4`、`html-to-image@1.11.13`、`@types/qrcode`，package.json 已更新。
+**已完成**：P1（安装依赖）、P2（新建 `src/utils/qrcode.ts`，导出 `generateQRDataURL`，TSC 无报错）。
 
-**下一次执行**：P2 — 新建 `src/utils/qrcode.ts`，封装 `generateQRDataURL(url: string): Promise<string>`，配置 `width: 128, margin: 1, color.dark: '#1d2129'`，加 JSDoc 注释，验证 TypeScript 编译无报错。
+**下一次执行**：P3 — 新建 `src/components/ShareCard.vue`，长图布局组件（750px 宽，离屏渲染）。
+- 图片区：flex row，height 180px，最多 4 张等宽
+- 文案区：根据 templateType 切换主题色（见技术选型主题色表）
+- 底部区：左邀请语 2 句 + 右 QR 图（128×128）+ 左下"片语 · 年度回忆"
+- 无交互，纯静态布局
 
 ---
 
