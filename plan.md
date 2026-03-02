@@ -223,7 +223,7 @@ edit/history tab 完全不受影响。
   - 验证：TypeScript 编译无报错
   - 风险：**极低**
 
-- [ ] **P3** · 新建 `src/components/ShareCard.vue`：长图布局组件
+- [x] **P3** · 新建 `src/components/ShareCard.vue`：长图布局组件 ✓ done
   - 宽 750px，fixed 离屏位置（`position:fixed; left:-9999px; top:-9999px; visibility:hidden`）
   - 图片区：flex row，`height:180px`，`object-fit:cover`，最多 4 张等宽
   - 文案区：根据 `templateType` 切换背景色+主字色+装饰色（见技术选型主题色表）
@@ -306,13 +306,13 @@ P7 (依赖 P1-P6 全部完成)
 
 ## 当前状态
 
-**已完成**：P1（安装依赖）、P2（新建 `src/utils/qrcode.ts`，导出 `generateQRDataURL`，TSC 无报错）。
+**已完成**：P1（安装依赖）、P2（新建 `src/utils/qrcode.ts`）、P3（新建 `src/components/ShareCard.vue`，TSC 无报错）。
 
-**下一次执行**：P3 — 新建 `src/components/ShareCard.vue`，长图布局组件（750px 宽，离屏渲染）。
-- 图片区：flex row，height 180px，最多 4 张等宽
-- 文案区：根据 templateType 切换主题色（见技术选型主题色表）
-- 底部区：左邀请语 2 句 + 右 QR 图（128×128）+ 左下"片语 · 年度回忆"
-- 无交互，纯静态布局
+**下一次执行**：P4 — 新建 `src/composables/useShareExport.ts`，整合导出流程。
+- 依赖：`src/utils/qrcode.ts`、`src/components/ShareCard.vue`、`html-to-image`
+- 流程：复制链接到剪贴板 → 生成 QR DataURL → 离屏挂载 ShareCard → `htmlToImage.toPng` → `<a download>` → 卸载
+- 注意：挂载后先等待图片加载完成（`Promise.all(images.map(loadImage))`），再截图
+- 导出 `{ isExporting, exportError, exportShare }` 供 ShareModal 使用
 
 ---
 
