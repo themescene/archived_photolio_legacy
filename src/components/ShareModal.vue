@@ -17,6 +17,7 @@ import { API_BASE } from '@/constants/api'
 import { compressImageForUpload } from '@/utils/image'
 import { readSSEStream } from '@/utils/sse'
 import { useRecorder } from '@/composables/useRecorder'
+import { useShareExport } from '@/composables/useShareExport'
 import type { EditPermissions, VersionSnapshot, AnnualReportData, Episode } from '@/types'
 import type { StyleKey, TemplateId } from '@/constants/editor'
 
@@ -40,8 +41,6 @@ const themeStore = useThemeStore()
 const activeTab = ref<TabKey>(props.initialTab ?? 'share')
 
 // ── 分享链接 ──
-const viewLinkCopied = ref(false)
-const inviteLinkCopied = ref(false)
 const inviteMaxEditors = ref(1)
 const inviteCode = ref('')
 const inviteLoading = ref(false)
@@ -52,29 +51,6 @@ const inviteLink = computed(() =>
   inviteCode.value ? `${window.location.origin}/share/${props.shareId}/${inviteCode.value}` : ''
 )
 
-const copyText = async (text: string, onSuccess: () => void) => {
-  try {
-    await navigator.clipboard.writeText(text)
-  } catch {
-    const el = document.createElement('input')
-    el.value = text
-    document.body.appendChild(el)
-    el.select()
-    document.execCommand('copy')
-    document.body.removeChild(el)
-  }
-  onSuccess()
-}
-
-const SHARE_MSG = `\n\n亲爱的朋友：\n\n新年快乐！好久不见，十分想念，不知道你近来如何？\n\n辞旧迎新之际，我把这一年的回忆做成了"记忆海报"分享给你 ，也想看看你这一年过得怎么样？\n\n看一看：点开链接，看看年终总结，重温那些记忆与时光。`
-const INVITE_EXTRA = `\n\n传一个：也期盼你分享你的瞬间，让我们共创一段专属的记忆 。`
-
-const copyViewLink = () => {
-  copyText(viewLink.value + SHARE_MSG, () => {
-    viewLinkCopied.value = true
-    setTimeout(() => { viewLinkCopied.value = false }, 2500)
-  })
-}
 
 const generateInviteLink = async () => {
   if (!authStore.isLoggedIn) {
@@ -106,12 +82,6 @@ const generateInviteLink = async () => {
   }
 }
 
-const copyInviteLink = () => {
-  copyText(inviteLink.value + SHARE_MSG + INVITE_EXTRA, () => {
-    inviteLinkCopied.value = true
-    setTimeout(() => { inviteLinkCopied.value = false }, 2500)
-  })
-}
 
 // ── 编辑权限 ──
 const editPerms = ref<EditPermissions | null>(null)
@@ -285,6 +255,22 @@ const currentEp = computed((): Episode | null => {
   if (!fullReport.value) return null
   return fullReport.value.episodes[selectedEpIdx.value] ?? null
 })
+
+// ── 分享导出 ──
+const { isExporting, exportError: shareExportError, exportShare } = useShareExport({
+  shareId: computed(() => props.shareId),
+  episode: currentEp,
+})
+
+const copyViewLink = async () => {
+  if (!fullReport.value) await loadReportForEdit()
+  await exportShare('view', viewLink.value)
+}
+
+const copyInviteLink = async () => {
+  if (!fullReport.value) await loadReportForEdit()
+  await exportShare('edit', inviteLink.value)
+}
 
 const loadReportForEdit = async () => {
   reportLoading.value = true
@@ -660,7 +646,7 @@ onUnmounted(async () => {
             <div class="sm-section-label">查看链接</div>
             <div class="sm-link-row">
               <input class="sm-link-input" readonly :value="viewLink" @focus="($event.target as HTMLInputElement).select()" />
-              <button class="sm-copy-btn" @click="copyViewLink">{{ viewLinkCopied ? '✓ 已复制' : '复制' }}</button>
+              <button class="sm-copy-btn" @click="copyViewLink" :disabled="isExporting">{{ isExporting ? '生成中…' : '复制' }}</button>
             </div>
             <p class="sm-hint">获得此链接的任何人均可查看</p>
           </div>
@@ -690,10 +676,11 @@ onUnmounted(async () => {
 
             <div v-if="inviteLink" class="sm-link-row mt-8">
               <input class="sm-link-input" readonly :value="inviteLink" @focus="($event.target as HTMLInputElement).select()" />
-              <button class="sm-copy-btn" @click="copyInviteLink">{{ inviteLinkCopied ? '✓ 已复制' : '复制' }}</button>
+              <button class="sm-copy-btn" @click="copyInviteLink" :disabled="isExporting">{{ isExporting ? '生成中…' : '复制' }}</button>
             </div>
             <p v-if="inviteLink" class="sm-hint warn">⚠️ 此链接只能使用 {{ inviteMaxEditors }} 次，请分享给信任的人</p>
           </div>
+          <p v-if="shareExportError" class="sm-error" style="margin-top:12px">导出失败：{{ shareExportError }}</p>
         </div>
 
         <!-- ── 编辑 Tab ── -->
@@ -911,7 +898,7 @@ onUnmounted(async () => {
           </div>
 
           <div v-else-if="versions.length === 0" class="sm-notice">
-            <p>暂无版本快照。<br>每次编辑保存后会自动生成快照（最多保留 5 个）。</p>
+            <p>暂无版本快照。<br>每次编辑保存后���自动生成快照（最多保留 5 个）。</p>
           </div>
 
           <div v-else class="sm-version-list">
