@@ -178,7 +178,7 @@ T11 已将这套逻辑提取为 `useRecorder` composable，ShareModal 作为"过
   - 验证：录音、停止、ASR 转写功能正常；onUnmounted 清理正确释放 MediaStream
   - 风险：**低中**（需确认 `onAudioReady` 回调中 `runASR` 的参数顺序与 useRecorder 预期一致）
 
-- [ ] **T19** · [3.17] UploadView 提取 `findCurrentEp()` 消除重复的 episode 查找循环
+- [x] **T19** · [3.17] UploadView 提取 `findCurrentEp()` 消除重复的 episode 查找循环 ✓ done
   - 文件：`src/views/UploadView.vue`
   - 现状：`_generateReport`（约 L481–487）和 `handleFinish`（约 L532–538）各有相同的 6 行 for 循环，查找 `reportData.episodes` 中 `round_index` 等于当前 round 的 episode
   - 提取（在 `_setupRoundForGeneration` 上方）：
@@ -223,7 +223,9 @@ T19 (独立，可随时执行)
 - T17 — ShareModal 的 `applyStyle` 和 `runASR` 两处手写 SSE 循环（共约52行）替换为 `readSSEStream` 工具函数调用，消除重复代码
 - T18 — ShareModal 删除 44 行录音状态群（`isRecording`、`recordingTime`、`_mediaRecorder`、`_mediaStream`、`_audioChunks`、`_recTimer`、`formatRecTime`、`startRecording`、`stopRecording`），改用 `useRecorder` composable；同时删除 `handleClose` 和 `onUnmounted` 中的手动清理代码（composable 内部已处理）
 
-**下一次执行**：T19 — UploadView 提取 `findCurrentEp()` 消除重复的 episode 查找循环（低风险）
+- T19 — UploadView 提取 `findCurrentEp()` 单行辅助函数，`_generateReport` 和 `handleFinish` 两处相同的 6 行 for 循环各替换为 2 行（`.find()` + 赋值），消除重复代码
+
+**下一次执行**：T15–T19 全部完成，第三轮重构结束。如需继续，参考文末"元 Prompt"开启 refactor4.md。
 
 ---
 

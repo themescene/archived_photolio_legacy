@@ -461,6 +461,12 @@ const _setupRoundForGeneration = () => {
   }
 }
 
+/** 查找当前 Round 对应的 Episode */
+const findCurrentEp = () =>
+  reportStore.reportData?.episodes.find(
+    ep => (ep as any).round_index === (reportStore.currentRound?.round_index ?? 0)
+  ) ?? null
+
 /**
  * 生成完整报告（异步，管理 isGenerating 状态）。
  * 调用方不 await，让它在后台运行；isGenerating 会在同步阶段立即置 true，
@@ -478,14 +484,9 @@ const _generateReport = async () => {
   try {
     await reportStore.generateReport()
     // 将原始正文写入对应 episode 的 copywriting.original_body
-    if (reportStore.reportData && snapshotOriginalText) {
-      const roundIdx = reportStore.currentRound?.round_index ?? 0
-      for (const ep of reportStore.reportData.episodes) {
-        if ((ep as any).round_index === roundIdx) {
-          ;(ep.copywriting as any).original_body = snapshotOriginalText
-          break
-        }
-      }
+    if (snapshotOriginalText) {
+      const ep = findCurrentEp()
+      if (ep) (ep.copywriting as any).original_body = snapshotOriginalText
     }
     if (shouldNavigate) router.push('/play')
   } catch (e: any) {
@@ -544,15 +545,8 @@ const handleFinish = async () => {
 
     if (diff < 10) {
       // 字数变化极小：直接把当前文字写入已有报告的 body，零 AI 调用，直接跳转
-      if (reportStore.currentRound) {
-        const roundIdx = reportStore.currentRound.round_index ?? 0
-        for (const ep of reportStore.reportData.episodes) {
-          if ((ep as any).round_index === roundIdx) {
-            ep.copywriting.body = textContent.value
-            break
-          }
-        }
-      }
+      const ep = findCurrentEp()
+      if (ep) ep.copywriting.body = textContent.value
       router.push('/play')
     } else {
       // 字数变化较大（≥10字）：需要重新套当前文风再保存
