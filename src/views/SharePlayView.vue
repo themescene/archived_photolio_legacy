@@ -486,6 +486,7 @@ onMounted(async () => {
 /* ====== 主内容 ====== */
 .main-content { width: 100%; display: flex; flex-direction: column; }
 .main-content.landscape { height: 100vh; position: relative; }
+.main-content.portrait { height: 100dvh; overflow: hidden; }
 
 /* 横屏：控制栏贴在文字列底部（右侧 42%）*/
 .landscape .controls {
@@ -509,6 +510,7 @@ onMounted(async () => {
 /* ====== 卡片容器 ====== */
 .card-container { position: relative; overflow: hidden; }
 .landscape .card-container { flex: 1; min-height: 0; }
+.portrait .card-container { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .episode-slide-wrapper { display: contents; }
 .episode-author-badge {
   position: absolute; bottom: 3.2rem; left: 50%; transform: translateX(-50%);

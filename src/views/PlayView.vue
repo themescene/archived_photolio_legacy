@@ -528,7 +528,8 @@ onMounted(() => {
   position: relative;
 }
 .main-content.portrait {
-  /* 自然流动，整页滚动 */
+  height: 100dvh;
+  overflow: hidden;
 }
 
 /* ====== 卡片容器 ====== */
@@ -542,7 +543,10 @@ onMounted(() => {
   height: 100vh;
 }
 .portrait .card-container {
-  /* 自然高度 */
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 .episode-slide-wrapper { display: contents; }
 .episode-author-badge {
