@@ -240,7 +240,7 @@ edit/history tab 完全不受影响。
   - 验证：控制台无报错，PNG 文件正常保存
   - 风险：**低中**（html-to-image 截图时需等待图片加载完成，可能需要 `waitForDomStability`）
 
-- [ ] **P5** · 修改 `src/components/ShareModal.vue`：接入 `useShareExport`
+- [x] **P5** · 修改 `src/components/ShareModal.vue`：接入 `useShareExport` ✓ done
   - 文件：`src/components/ShareModal.vue`
   - 删除 `SHARE_MSG`、`INVITE_EXTRA` 两个常量
   - 在 `<script setup>` 顶部 import `useShareExport`
@@ -286,18 +286,15 @@ P7 (依赖 P1-P6 全部完成)
 
 ## 当前状态
 
-**已完成**：P1（安装依赖）、P2（新建 `src/utils/qrcode.ts`）、P3（新建 `src/components/ShareCard.vue`）、P4（新建 `src/composables/useShareExport.ts`）、P6（PixelSurfCard 重写 + 布局修复）。
+**已完成**：P1–P6 全部完成。
 
-**下一次执行**：P5 — 修改 `src/components/ShareModal.vue`，接入 `useShareExport`。
-- 在 `<script setup>` 顶部 import `useShareExport` from `@/composables/useShareExport`
-- 找到 `shareId` 和 当前 episode 的 Ref（需先读 ShareModal.vue 确认变量名）
-- 调用 `const { isExporting, exportError, exportShare } = useShareExport({ shareId, episode })`
-- 将 `copyViewLink()` 替换为 `exportShare('view', viewLink.value)`
-- 将 `copyInviteLink()`（或等效函数）替换为 `exportShare('edit', inviteLink.value)`
-- 删除 `SHARE_MSG`、`INVITE_EXTRA` 两个常量（如存在）
-- 按钮模板：绑定 `:disabled="isExporting"`，加 `v-if="isExporting"` 显示"生成中…"状态
-- edit/history tab 完全不受影响
-- 验证：点击分享按钮 → 剪贴板有链接 + PNG 文件弹出保存
+**下一次执行**：P7 — 联调测试（用户手动验证）。
+- 查看链接复制按钮 → 剪贴板有链接 + PNG 长图下载 ✓（QR 指向查看链接）
+- 邀请链接复制按钮 → 剪贴板有链接 + PNG 长图下载 ✓（QR 指向编辑链接）
+- 1 张 / 多张 / 0 张图片场景均正常
+- 各 templateType 在 ShareCard 中主题色正确
+- PixelSurfCard 横竖屏切换、lightbox 放大正常
+- 若发现问题请在此文件补记 bug 描述，下一个 Claude 优先修复
 
 ---
 
