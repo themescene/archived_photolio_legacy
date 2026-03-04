@@ -641,19 +641,7 @@ onUnmounted(async () => {
 
         <!-- ── 分享 Tab ── -->
         <div v-if="activeTab === 'share'" class="sm-body">
-          <!-- 查看链接 -->
-          <div class="sm-section">
-            <div class="sm-section-label">查看链接</div>
-            <div class="sm-link-row">
-              <input class="sm-link-input" readonly :value="viewLink" @focus="($event.target as HTMLInputElement).select()" />
-              <button class="sm-copy-btn" @click="copyViewLink" :disabled="isExporting">{{ isExporting ? '生成中…' : '分享长图' }}</button>
-            </div>
-            <p class="sm-hint">获得此链接的任何人均可查看</p>
-          </div>
-
-          <div class="sm-divider"></div>
-
-          <!-- 邀请编辑 -->
+          <!-- 邀请共同回忆（放上方） -->
           <div class="sm-section">
             <div class="sm-section-label">邀请共同回忆</div>
             <p class="sm-hint">获得邀请链接后，登录即可编辑此片语</p>
@@ -680,6 +668,19 @@ onUnmounted(async () => {
             </div>
             <p v-if="inviteLink" class="sm-hint warn">⚠️ 此链接只能使用 {{ inviteMaxEditors }} 次，请分享给信任的人</p>
           </div>
+
+          <div class="sm-divider"></div>
+
+          <!-- 查看链接（放下方） -->
+          <div class="sm-section">
+            <div class="sm-section-label">查看链接</div>
+            <div class="sm-link-row">
+              <input class="sm-link-input" readonly :value="viewLink" @focus="($event.target as HTMLInputElement).select()" />
+              <button class="sm-copy-btn" @click="copyViewLink" :disabled="isExporting">{{ isExporting ? '生成中…' : '分享长图' }}</button>
+            </div>
+            <p class="sm-hint">获得此链接的任何人均可查看</p>
+          </div>
+
           <p v-if="shareExportError" class="sm-error" style="margin-top:12px">导出失败：{{ shareExportError }}</p>
         </div>
 

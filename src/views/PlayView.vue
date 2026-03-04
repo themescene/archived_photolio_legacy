@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { useReportStore } from '@/stores/report'
 import { useAuthStore } from '@/stores/auth'
 import { usePlayer } from '@/composables/usePlayer'
+import { useShareExport } from '@/composables/useShareExport'
 import ShareModal from '@/components/ShareModal.vue'
 import type { ShareInfo } from '@/types'
 
@@ -146,6 +147,17 @@ const autoSaveShare = async () => {
   }
 }
 
+// 分享导出（发送给朋友 = 复制链接 + 保存长图）
+const { isExporting, exportShare } = useShareExport({
+  shareId: computed(() => shareInfo.value?.share_id || ''),
+  report: reportData,
+})
+
+const sendToFriend = async () => {
+  if (!fullShareUrl.value) return
+  await exportShare('view', fullShareUrl.value)
+}
+
 const SHARE_MSG = `\n\n亲爱的朋友：\n\n新年快乐！好久不见，十分想念，不知道你近来如何？\n\n辞旧迎新之际，我把这一年的回忆做成了"记忆海报"分享给你 ，也想看看你这一年过得怎么样？\n\n看一看：点开链接，阅览由 AI 辅助生成的记忆描写，重温那些跃然纸上的时光 。`
 
 const copyLink = async () => {
@@ -220,14 +232,10 @@ onMounted(() => {
             <span>{{ reportStore.isProcessing ? '正在整理回忆中...' : '开启回忆之旅' }}</span>
           </button>
           <div class="share-section" v-if="shareInfo">
-            <div class="share-link-row">
-              <input class="share-input" readonly :value="fullShareUrl"
-                @click="($event.target as HTMLInputElement)?.select()" />
-              <button @click="copyLink" class="share-btn">{{ copySuccess ? '已复制!' : '复制链接' }}</button>
-            </div>
             <div class="share-action-row">
-              <button @click="openShareModal('edit')" class="share-btn share-btn-edit">编辑</button>
-              <button @click="openShareModal('share')" class="share-btn share-btn-secondary">分享设置</button>
+              <button @click="openShareModal('edit')" class="share-btn share-btn-edit">编辑内容</button>
+              <button @click="sendToFriend" class="share-btn" :disabled="isExporting">{{ isExporting ? '生成中…' : '发送给朋友' }}</button>
+              <button @click="openShareModal('share')" class="share-btn share-btn-secondary">邀请TA共创</button>
             </div>
           </div>
           <div class="share-section" v-else-if="isSaving">

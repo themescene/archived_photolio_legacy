@@ -37,9 +37,6 @@ defineProps<Props>()
         <h3 class="card-title">{{ title }}</h3>
         <span v-if="subtitle" class="card-subtitle">{{ subtitle }}</span>
       </div>
-      <svg class="card-arrow" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.25 4.5l7.5 7.5-7.5 7.5"/>
-      </svg>
     </div>
   </div>
 </template>
