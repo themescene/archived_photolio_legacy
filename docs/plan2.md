@@ -1,0 +1,453 @@
+# 开发计划：群组·片语集 — 多人共创与分享体验重构
+
+> **基于**：plan1.md P1–P7 全部完成后的下一阶段
+> **目标**：引入"群组"概念，重构主页 Tab 体系，让多人共创体验系统化、自洽
+
+---
+
+## 🤖 给下一个 Claude 的自动化协议
+
+**触发词**：用户说"读 plan2.md 然后执行"时，你必须：
+
+1. **通读本文件全部内容**（协议 + 背景 + 设计决策 + 任务列表）
+2. **定位第一个 `[ ]` 状态的任务**（A → B → C → D → E 顺序）
+3. **用 Read 工具读取该任务标注的所有源文件**，理解上下文（行号精确到位）
+4. **执行开发**（Edit / Write 工具修改/新建代码）
+5. **将该任务标记为 `[x]`**，在任务行末追加 ` ✓ done`
+6. **更新本文件底部的 `## 当前状态`** 一节（本次做了什么、下次是什么）
+7. **git commit**，message 格式：`feat: <任务简述>`
+8. **保存本文件**（Write 工具覆盖写入更新后的 plan2.md）
+9. 向用户输出：完成了什么 + 下一次执行会做什么
+
+**约束**：每次只完成**一个任务**。完成后停止，等待用户再次触发。
+
+**安全底线**：
+- 不破坏任何现有功能（播放器、对联游戏、文风切换、ASR、分享链接可访问性）
+- 后端数据文件向后兼容：旧 share JSON 缺少新字段时，代码用 `.get('group_id')` 安全读取
+- 每次开始任务前，必须先 Read 标注的所有源文件，理解现状再动手
+- 遇到不确定的地方先读代码再动手，不猜测
+
+---
+
+## 项目背景（当前状态快照）
+
+**路径**：`f:\xiedao\vue\demo\annualreport`（前端）/ `f:\xiedao\vue\demo\arbackend`（后端）
+**栈**：Vue 3.5 + TypeScript + Pinia + Vite 7 + Tailwind CSS v4
+**后端**：Python Flask 3 层架构（Presentation / Business / Data）
+
+**核心文件当前行数（plan1 完成后）**：
+| 文件 | 约行数 | 主要职责 |
+|---|---|---|
+| `src/views/UploadView.vue` | ~645 | 主页，三状态机 HOME/UPLOAD/COMPOSE |
+| `src/components/ShareModal.vue` | ~946 | 分享/编辑/协同弹窗 |
+| `src/stores/report.ts` | ~577 | 报告数据 + API 调用 |
+| `src/views/PlayView.vue` | ~500 | 播放器主页面 |
+| `src/views/MySharesView.vue` | ~200 | 片语集列表页（当前方案，本轮废弃/重构） |
+| `src/components/CollectionCard.vue` | ~150 | 片语集卡片 |
+| `arbackend/src/data/entities/share_entity.py` | ~60 | 分享数据实体 |
+| `arbackend/src/business/services/share_service.py` | ~200 | 分享业务逻辑 |
+| `arbackend/src/presentation/controllers/share_controller.py` | ~150 | 分享 API 路由 |
+
+---
+
+## 设计决策（已确认，请勿修改）
+
+### D1 · 群组的形成方式
+
+- 一个"群组"由一个原始片语（`origin_share_id`）标识
+- 当有人通过邀请链接加入该片语后，系统自动创建 Group 记录
+- Group 的 `group_id` = 原始片语的 `share_id`（不新增 ID 体系）
+- 所有加入该群的成员**新建自己的片语**（独立 share_id），并在该片语上设置 `group_id`
+- 原始片语也属于该 group（`group_id = share_id` 自引用），是第 1 章
+
+### D2 · "追加章节" 的新含义
+
+- **旧行为**：`/api/share/:id/append-section` 把别人的 episode 追加到原始 share 的 episodes 数组里
+- **新行为**：接受邀请后，系统引导用户**新建一个完整的片语**（走完 UPLOAD → COMPOSE → SAVE 流程），保存时带上 `group_id`。该片语作为群组的新"章"
+- 旧的 `append-section` 接口**废弃**（保留代码兼容旧数据，不再从 UI 暴露）
+- 新接口：`POST /api/share/:share_id/join-group`（接受邀请，返回 group_id 供前端新建片语时携带）
+
+### D3 · 合并片语标题格式废除
+
+- 旧格式：CollectionCard 标题 `"标题A · 标题B · 标题C"`（多 episode 合并）
+- 新格式：每个片语卡片只显示自己的标题，无论是否在群组里
+- 群组文件夹卡片（GroupFolderCard）单独展示群组级信息
+
+### D4 · 播放器"章"的新定义
+
+- 旧"章"= episode（一个 share 里的多个段落）
+- 新"章"= 群组里的每个成员片语（即每个 share）
+- "第 N/M 章"中 M = 群组里的片语数，N = 当前片语在群组中的排序位
+- 上一章/下一章 = 切换到群组中相邻的片语（通过路由跳转 `/share/:other_share_id`）
+- 一个 share 内部仍可有多个 episode（如用户多次追加），使用原有的 episode 导航
+- 汉堡目录显示群组所有片语（按创建时间排序），点击直接跳转
+
+### D5 · 人数显示规则
+
+- `max_members = null`（默认）：显示 `(N)` 其中 N = 该群组已有片语数（含创始人）
+- `max_members = M`（已设限）：显示 `(N/M)`
+- 注意：N 是**创建了片语的成员数**，不是浏览链接的人数
+
+### D6 · 主页三 Tab 定义
+
+| Tab | 显示内容 | 数据来源 |
+|-----|---------|---------|
+| **我的片语** | 当前用户创建的、未加入任何群组的片语（`group_id = null`） | `GET /api/user/shares?type=personal` |
+| **活动** | 所有对联挑战记录（含已完成、等待对方） | `GET /api/couplet-game/list`（已有） |
+| **群组·片语集** | 当前用户所在的所有群组，每个群组显示为一个文件夹卡片 | `GET /api/user/groups` |
+
+> **"活动"Tab 不在本轮开发**（对联功能已完善，Tab 入口只需挪位，不改业务逻辑）。本轮重点：A（后端群组模型）+ B（主页 Tab）+ C（播放器群组导航）+ D（ShareModal 更新）。
+
+### D7 · 作者署名规则
+
+- 如果片语所在群组有 `group_id`（即是群组成员），播放时**在 episode 右上角**显示：
+  - 该片语的作者（创建者）username 或 display_name（如已自定义署名）
+- 纯个人片语（`group_id = null`）不显示作者标签（行为同旧版）
+
+---
+
+## 新增文件
+
+```
+arbackend/src/
+├── business/
+│   ├── services/
+│   │   └── group_service.py       # 群组业务逻辑（创建/查询/更新/成员管理）
+│   └── models/
+│       └── group.py               # GroupData dataclass
+├── data/
+│   ├── entities/
+│   │   └── group_entity.py        # GroupEntity dataclass
+│   └── repositories/
+│       ├── interfaces/
+│       │   └── i_group_repository.py
+│       └── file/
+│           └── file_group_repository.py  # data/groups/{group_id}.json
+
+src/
+├── components/
+│   └── GroupFolderCard.vue        # 群组文件夹卡片（点击进入群组）
+└── views/
+    └── GroupView.vue              # 群组内部列表页（展示该群组的所有片语）
+```
+
+---
+
+## 改动现有文件（简表）
+
+| 文件 | 改动摘要 |
+|------|---------|
+| `arbackend/src/data/entities/share_entity.py` | 新增 `group_id: Optional[str]`、`max_members: Optional[int]` 字段 |
+| `arbackend/src/business/services/share_service.py` | 新增 `join_group()`，废弃 UI 层 `append_section()`，保留代码兼容旧数据 |
+| `arbackend/src/presentation/controllers/share_controller.py` | 新增 `POST /join-group`，`GET /api/user/groups` |
+| `arbackend/src/infrastructure/container.py` | 注入 GroupRepository + GroupService |
+| `src/views/UploadView.vue` | 添加三 Tab 切换逻辑 + Tab UI |
+| `src/views/PlayView.vue` | 群组章节导航（prev/next 切换 share_id + 汉堡目录） |
+| `src/views/SharePlayView.vue` | 同 PlayView，公开分享页也支持群组导航 |
+| `src/components/ShareModal.vue` | 人数显示改造 + max_members 设置（默认无限） + 移除旧 append-section UI |
+| `src/stores/report.ts` | 保存片语时携带 `group_id`（如果是通过邀请加入） |
+| `src/router/index.ts` | 新增 `/group/:groupId` 路由 |
+| `src/types/index.ts` | 新增 `GroupInfo`、`GroupMemory` 类型 |
+
+---
+
+## 任务列表
+
+### A 阶段：后端 — 群组数据模型与接口
+
+- [ ] **A1** · 扩展 ShareEntity，新增 group 相关字段
+  - 文件：`arbackend/src/data/entities/share_entity.py`
+  - 改动：
+    - `group_id: Optional[str] = None` — 所属群组 ID（= 发起邀请的原始 share_id）
+    - `max_members: Optional[int] = None` — None 表示无限制
+    - `author_display_name: Optional[str] = None` — 作者自定义署名（覆盖 username）
+  - 向后兼容：`from_dict` 用 `.get('group_id')` 安全读取，旧数据默认 None
+  - 验证：`pytest arbackend/tests/data/repositories/test_file_share_repository.py -v`
+  - 风险：**极低**（纯加字段，不改已有逻辑）
+
+- [ ] **A2** · 新建 GroupEntity + FileGroupRepository
+  - 新文件：
+    - `arbackend/src/data/entities/group_entity.py`
+    - `arbackend/src/data/repositories/interfaces/i_group_repository.py`
+    - `arbackend/src/data/repositories/file/file_group_repository.py`
+  - GroupEntity 字段：
+    ```python
+    @dataclass
+    class GroupEntity:
+        group_id: str        # = 原始 share_id
+        creator_user_id: str
+        max_members: Optional[int]  # None = 无限制
+        created_at: str      # ISO 8601
+        invite_code: str     # 邀请码（复用原 share 的 invite_code）
+    ```
+  - 存储：`data/groups/{group_id}.json`（仅存群组元数据，成员列表从 shares 动态查询）
+  - IGroupRepository 方法：`create_group`, `find_by_group_id`, `update_group`
+  - 风险：**低**（纯新增文件）
+
+- [ ] **A3** · 新建 GroupService
+  - 新文件：`arbackend/src/business/services/group_service.py`
+  - 方法：
+    - `create_group(share_id, creator_user_id, invite_code) → GroupEntity` — 首次有人接受邀请时调用
+    - `get_group_memories(group_id) → List[dict]` — 返回按 created_at 排序的所有 shares（`group_id` 匹配 + 原始 share_id 匹配），附带作者信息
+    - `get_user_groups(user_id) → List[dict]` — 返回用户参与的所有群组（含成员数、封面等）
+    - `update_max_members(group_id, max_members, requesting_user_id) → GroupEntity` — 任意成员可修改
+    - `get_member_count(group_id) → int` — 动态统计（不缓存）
+  - 风险：**低**（新文件，不改现有服务）
+
+- [ ] **A4** · 新建 join-group 接口，改造保存片语接口
+  - 文件：`arbackend/src/presentation/controllers/share_controller.py`
+  - 新增端点：
+    - `POST /api/share/<share_id>/join-group` — 验证邀请码有效 + 人数未满 → 返回 `{group_id, group_name}` 供前端新建片语时携带
+    - `GET /api/user/groups` — 返回当前用户所在的所有群组列表（含成员数、最新封面、群组名）
+    - `GET /api/group/<group_id>/memories` — 返回该群组所有片语（公开，无需登录，用于播放器导航）
+    - `PUT /api/group/<group_id>/max-members` — 更新人数上限（@require_auth，任意成员可改）
+  - 修改 `POST /api/share/save`（现有）：请求体新增可选字段 `group_id`；若有则同时创建/加入 group
+  - 废弃但保留：`POST /api/share/<id>/append-section` 接口代码保留（旧数据兼容），不在新 UI 暴露
+  - 风险：**中**（新增接口，需注意权限校验和人数限制逻辑）
+
+- [ ] **A5** · 注入 GroupService，更新 container.py，补充测试
+  - 文件：`arbackend/src/infrastructure/container.py`
+  - 改动：注册 `FileGroupRepository` → `GroupService`，确保依赖链正确
+  - 新增测试：`arbackend/tests/business/services/test_group_service.py`（覆盖创建群组、查询成员、人数限制）
+  - 验证：`pytest arbackend/tests/ -v`（原 131 个测试全部通过 + 新增测试通过）
+  - 风险：**低**
+
+---
+
+### B 阶段：前端 — 主页三 Tab 体系
+
+- [ ] **B1** · 新增 Tab 状态 + 类型定义
+  - 文件：`src/views/UploadView.vue`、`src/types/index.ts`
+  - 在 `types/index.ts` 末尾追加：
+    ```ts
+    export type HomeTab = 'personal' | 'activity' | 'groups'
+    export interface GroupInfo {
+      group_id: string
+      group_name: string      // = 发起片语的 h1 标题
+      member_count: number
+      max_members: number | null
+      cover_url: string
+      latest_created_at: string
+      my_role: 'creator' | 'member'
+    }
+    export interface GroupMemory {
+      share_id: string
+      title: string
+      author_name: string
+      created_at: string
+      cover_url: string
+      chapter_index: number   // 在群组中的排序位（1-based）
+    }
+    ```
+  - `UploadView.vue` 新增：`const activeTab = ref<HomeTab>('personal')`
+  - 风险：**极低**
+
+- [ ] **B2** · 主页 Tab UI（含移动端滑动）
+  - 文件：`src/views/UploadView.vue`、`src/styles/UploadView.css`
+  - 在 `NewPianyuCard` 下方、片语集列表上方，新增 Tab 栏 HTML：
+    ```html
+    <div class="home-tabs" @touchstart="onTabTouchStart" @touchend="onTabTouchEnd">
+      <button :class="{active: activeTab==='personal'}" @click="activeTab='personal'">我的片语</button>
+      <button :class="{active: activeTab==='activity'}" @click="activeTab='activity'">活动</button>
+      <button :class="{active: activeTab==='groups'}" @click="activeTab='groups'">群组·片语集</button>
+    </div>
+    ```
+  - 触摸滑动：`onTabTouchStart` 记录 startX，`onTabTouchEnd` 若位移 > 50px 则切换相邻 Tab
+  - CSS：Tab 栏左对齐，`gap: 8px`，激活项带下划线/色块，不可换行
+  - 风险：**低**
+
+- [ ] **B3** · "我的片语" Tab 内容
+  - 文件：`src/views/UploadView.vue`、`src/stores/report.ts`（或 `src/stores/auth.ts`）
+  - `fetchShares()` 现有逻辑改为按 Tab 过滤：调用 `GET /api/user/shares?type=personal`（后端只返回 `group_id = null` 的 shares）
+  - Tab 内容通过 `v-show="activeTab === 'personal'"` 控制显示（已有片语集列表直接复用 CollectionCard，无需重写）
+  - 风险：**低**（改查询参数，后端现有接口加可选 `type` 过滤）
+  - 后端对应：`GET /api/user/shares` 新增可选 query param `?type=personal`（无此参数返回全部，向后兼容）
+
+- [ ] **B4** · "活动" Tab 内容
+  - 文件：`src/views/UploadView.vue`
+  - 复用现有 CoupletGameView 的卡片展示逻辑，或简单列表展示对联记录
+  - 调用已有接口 `GET /api/couplet-game/list`（如不存在则暂显示"暂无活动"占位文案）
+  - 风险：**低**（主要是搬运已有逻辑到 Tab 下方）
+
+- [ ] **B5** · 新建 GroupFolderCard 组件
+  - 新文件：`src/components/GroupFolderCard.vue`
+  - Props：`GroupInfo`（含 group_id, group_name, member_count, max_members, cover_url）
+  - 样式：类似 CollectionCard，但右上角显示人数标签 `(N)` 或 `(N/M)`
+  - 点击整张卡片 → 路由跳转 `/group/:group_id`
+  - 右侧操作按钮：「分享」（复制邀请链接）、「删除」（仅 creator 可见）
+  - 风险：**低**（纯新增组件，参考 CollectionCard 写法）
+
+- [ ] **B6** · "群组·片语集" Tab 内容 + GroupView 页面
+  - 文件：`src/views/UploadView.vue`（Tab 数据加载）、新建 `src/views/GroupView.vue`
+  - `UploadView.vue`：`activeTab === 'groups'` 时调用 `GET /api/user/groups`，渲染 `<GroupFolderCard>` 列表
+  - `GroupView.vue`（`/group/:groupId` 路由）：
+    - 顶部：群组名称 + 人数标签 + 编辑人数上限按钮（所有成员可见）
+    - 列表：调用 `GET /api/group/:groupId/memories`，渲染 CollectionCard 列表（每个成员的片语）
+    - 点击卡片 → 进入播放（传递 group_id 以便播放器知道群组上下文）
+  - 路由注册：`src/router/index.ts` 新增 `{ path: '/group/:groupId', component: GroupView }`
+  - 风险：**低中**（新页面，涉及新 API 调用）
+
+---
+
+### C 阶段：前端 — 播放器群组章节导航
+
+- [ ] **C1** · 播放器加载群组上下文
+  - 文件：`src/views/PlayView.vue`、`src/views/SharePlayView.vue`
+  - 如果当前 share 有 `group_id`，则在加载 share 数据后，额外调用 `GET /api/group/:group_id/memories` 拿到群组章节列表（`groupMemories: GroupMemory[]`）
+  - 计算当前 share 在章节列表中的位置：`currentChapterIndex = groupMemories.findIndex(m => m.share_id === shareId) + 1`
+  - 风险：**低**（仅加载数据，不改现有渲染逻辑）
+
+- [ ] **C2** · 播放器群组章节导航按钮
+  - 文件：`src/views/PlayView.vue`、`src/views/SharePlayView.vue`
+  - 现有的"上一章/下一章"改为在有群组上下文时，导航到群组中相邻 share（路由跳转到 `/share/:other_share_id`）
+  - 无群组上下文时，按原 episode 导航逻辑（向后兼容）
+  - 章节标签改为：有群组时显示 `第 N/M 章`（N=当前章，M=群组总章数）；无群组时显示 `第 N/M 段`（原 episode 导航）
+  - 风险：**中**（需要准确区分两种导航模式，注意不破坏纯个人片语的播放）
+
+- [ ] **C3** · 播放器汉堡菜单（目录）
+  - 文件：`src/views/PlayView.vue`、`src/views/SharePlayView.vue`
+  - 播放器右上角（现有位置附近）增加汉堡图标按钮（`≡`），点击打开侧边/底部目录抽屉
+  - 目录内容：列出 `groupMemories` 中所有片语（章节 N · 标题 · 作者名），当前章高亮
+  - 点击目录项 → 路由跳转到对应 share
+  - 无群组时汉堡按钮不显示（纯个人片语不需要目录）
+  - 风险：**低中**（新增 UI 元素，不影响数据流）
+
+- [ ] **C4** · 播放器作者署名显示
+  - 文件：`src/views/PlayView.vue`、`src/views/SharePlayView.vue`
+  - 如果 share 有 `group_id`（群组成员片语）：在卡片右下角或右上角显示「作者：${author_display_name || username}」标签
+  - 如果 share 无 `group_id`（纯个人）：不显示作者标签（同旧版）
+  - 风险：**低**（纯 UI 新增，不改数据流）
+
+---
+
+### D 阶段：前端 — ShareModal 更新
+
+- [ ] **D1** · ShareModal 人数显示改造
+  - 文件：`src/components/ShareModal.vue`
+  - 在分享 Tab 的"邀请编辑"区域，根据 share 是否有 group_id：
+    - 无 group_id（尚未有人加入）：显示「还没有人加入」提示
+    - 有 group_id：调用 `GET /api/group/:group_id/memories` 拿到成员数 N，显示 `(N)` 或 `(N/M)`
+  - 风险：**低**
+
+- [ ] **D2** · ShareModal 人数上限设置
+  - 文件：`src/components/ShareModal.vue`
+  - 在邀请编辑区域新增「设置人数上限」折叠输入（默认不展开）：
+    - 不设置 = 无限制（默认，显示为"不限"）
+    - 输入数字（≥ 当前成员数）→ 调用 `PUT /api/group/:group_id/max-members`
+  - 旧的 max_participants（10 人上限）逻辑废弃，改为本新逻辑
+  - 风险：**低**
+
+- [ ] **D3** · 移除旧合并片语 UI + append-section 入口
+  - 文件：`src/components/ShareModal.vue`、`src/views/MySharesView.vue`（如有合并 UI）
+  - 删除 ShareModal 中"追加章节"按钮（旧 append-section 入口）
+  - 删除 MySharesView 中手动合并片语的 UI（如有）
+  - 保留后端接口代码（旧数据兼容），仅移除前端入口
+  - 风险：**低**（删除 UI，不破坏数据）
+
+- [ ] **D4** · 接受邀请后引导新建片语（含 group_id 传递）
+  - 文件：`src/views/SharePlayView.vue`、`src/views/UploadView.vue`、`src/stores/report.ts`
+  - 访问 `/share/:shareId/:inviteCode` 时：
+    1. 调用 `POST /api/share/:shareId/join-group`（验证邀请码+人数），返回 `group_id`
+    2. 提示用户「已加入群组！开始写你的片语」，点击后跳转首页 UPLOAD 流程
+    3. `group_id` 存入 Pinia（`report.pendingGroupId`）
+    4. 保存片语时，`POST /api/share/save` body 附带 `group_id`
+  - 风险：**中**（涉及多文件联动，需要仔细读懂现有的邀请链接处理逻辑再动手）
+
+---
+
+### E 阶段：联调测试
+
+- [ ] **E1** · 联调测试（用户手动验证）
+  - 群组创建：A 用户创建片语 → 生成邀请链接 → B 用户访问链接 → B 新建片语 → 片语集出现群组文件夹
+  - 章节导航：进入群组文件夹 → 点击 B 的片语 → 播放器显示「第 2/2 章」→ 点上一章跳到 A 的片语
+  - 汉堡目录：打开目录，显示 A、B 各一章，点击 A 的章节跳转
+  - 人数显示：邀请链接设置 5 人上限，2 人加入后显示 `(2/5)` ；无上限显示 `(2)`
+  - "我的片语" Tab：A 的群组片语不出现在"我的片语"Tab（因为有 group_id），只出现在"群组·片语集"
+  - 旧数据兼容：旧片语（无 group_id）在"我的片语" Tab 正常显示，播放器无汉堡菜单，上一章/下一章按旧 episode 逻辑
+  - 作者署名：群组片语播放时右下角显示作者名，纯个人片语不显示
+  - 风险：**低**
+
+---
+
+## 任务依赖关系
+
+```
+A1 (扩展 ShareEntity，独立)
+A2 (依赖 A1，新增 GroupEntity + Repository)
+A3 (依赖 A2，新增 GroupService)
+A4 (依赖 A3，新增 API 接口)
+A5 (依赖 A1-A4，注入 + 测试)
+
+B1 (独立，加类型定义)
+B2 (依赖 B1，Tab UI)
+B3 (依赖 B2 + A4，"我的片语" Tab)
+B4 (依赖 B2，"活动" Tab，独立)
+B5 (独立，GroupFolderCard 组件)
+B6 (依赖 B2 + B5 + A4，群组 Tab + GroupView)
+
+C1 (依赖 A4，加载群组上下文)
+C2 (依赖 C1，章节导航)
+C3 (依赖 C1，汉堡目录)
+C4 (依赖 C1，作者署名)
+
+D1 (依赖 A4，人数显示)
+D2 (依赖 A4，人数上限设置)
+D3 (独立，移除旧 UI)
+D4 (依赖 A4 + B1，接受邀请新建片语)
+
+E1 (依赖 A1-A5 + B1-B6 + C1-C4 + D1-D4)
+```
+
+---
+
+## API 变更速查
+
+### 新增接口
+
+| 接口 | 方法 | 认证 | 说明 |
+|------|------|------|------|
+| `/api/share/<id>/join-group` | POST | 可选 | 验证邀请码，返回 group_id。Body: `{invite_code}` |
+| `/api/user/groups` | GET | 必须 | 返回用户所在的所有群组（含成员数、封面、最新片语时间） |
+| `/api/group/<id>/memories` | GET | 无 | 返回群组所有片语（按 created_at 升序），含作者名 |
+| `/api/group/<id>/max-members` | PUT | 必须（任意成员） | 更新人数上限。Body: `{max_members: int \| null}` |
+
+### 修改接口
+
+| 接口 | 方法 | 改动 |
+|------|------|------|
+| `/api/share/save` | POST | 新增可选字段 `group_id: str`（有则加入/创建群组） |
+| `/api/user/shares` | GET | 新增可选 query param `?type=personal`（过滤掉 group_id 非 null 的 share） |
+
+### 废弃接口（保留代码，不暴露 UI）
+
+| 接口 | 说明 |
+|------|------|
+| `/api/share/<id>/append-section` | 旧协作追加，旧数据兼容，新 UI 不使用 |
+
+---
+
+## 注意事项
+
+**旧数据兼容**：旧 share JSON 没有 `group_id`/`max_members` 字段，所有读取处必须用 `.get('group_id')` / `Optional` 默认值，确保旧片语正常工作。
+
+**group_id = share_id 自引用**：原始片语（发起邀请的那条）本身也属于 group，查询 group members 时需要同时匹配 `share_id == group_id`（原始片语）和 `share['group_id'] == group_id`（加入的片语）。
+
+**群组章节排序**：按 `created_at` 升序，原始片语永远是第 1 章。
+
+**播放器两种导航模式**：播放一个有 `group_id` 的 share 时，"上一章/下一章"在群组层面导航（跨 share）；播放一个无 `group_id` 的 share 时，"上一章/下一章"在 episode 层面导航（同旧版）。两种模式互斥，通过 `groupMemories.length > 1` 判断。
+
+**CollectionCard 标题**：所有卡片只显示本片语自己的 h1 标题，不再有 "A · B · C" 合并格式（`CollectionCard.vue` 需删除拼接逻辑）。
+
+---
+
+## 当前状态
+
+**已完成**：无（本轮尚未开始）。
+
+**下一次执行**：A1 — 扩展 ShareEntity，新增 `group_id`、`max_members`、`author_display_name` 字段（`arbackend/src/data/entities/share_entity.py`）。
+- 向后兼容：`from_dict` 用 `.get()` 读取，旧数据不受影响
+- 执行完 A1 后，运行 `pytest arbackend/tests/ -v` 确认 131 个旧测试全部通过
+
+---
+
+*此文件由 Claude Code 维护，每次完成任务后自动更新。*

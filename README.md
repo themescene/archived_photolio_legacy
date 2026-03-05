@@ -13,10 +13,11 @@ annualreport/
 │   ├── App.vue                   # 根组件，包含路由出口和全局加载遮罩
 │   │
 │   ├── views/                    # 页面级组件（路由直接映射）
-│   │   ├── UploadView.vue        # ★ 主页面（HOME / UPLOAD / COMPOSE 三状态机）
-│   │   ├── PlayView.vue          # 年度报告播放器页面
-│   │   ├── SharePlayView.vue     # 分享链接对应的只读播放页
-│   │   └── MySharesView.vue      # 我的片语集列表页（已登录时）
+│   │   ├── UploadView.vue        # ★ 主页面（HOME / UPLOAD / COMPOSE 三状态机 + 三 Tab 内容区）
+│   │   ├── PlayView.vue          # 年度报告播放器页面（支持群组章节导航）
+│   │   ├── SharePlayView.vue     # 分享链接对应的只读播放页（支持邀请入组）
+│   │   ├── GroupView.vue         # 群组片语集列表页（/group/:groupId）
+│   │   └── MySharesView.vue      # 片语库（已登录时，仅个人片语）
 │   │
 │   ├── components/
 │   │   ├── globals/              # 全局/可复用组件
@@ -27,8 +28,9 @@ annualreport/
 │   │   │   └── Notification.vue  # 全屏加载遮罩（处理图片 / 保存回忆）
 │   │   ├── auth/                 # 认证相关组件
 │   │   │   └── AuthControl.vue   # ★ 登录/注册面板 + 用户菜单（头像/下拉）
-│   │   ├── CollectionCard.vue    # ★ 片语集卡片（带背景图、标题、副标题）
-│   │   ├── ShareModal.vue        # ★ 片语编辑/协同编辑弹窗（文风切换、ASR、追加段落）
+│   │   ├── CollectionCard.vue    # ★ 单个片语卡片（带背景图、标题、作者名）
+│   │   ├── GroupFolderCard.vue   # 群组文件夹卡片（显示群组名 + 人数标签）
+│   │   ├── ShareModal.vue        # ★ 片语编辑/协同编辑弹窗（文风切换、ASR、邀请入组）
 │   │   ├── templates/            # 播放器模板卡片（7种主题）
 │   │   │   ├── FoodCard.vue      # 美食主题
 │   │   │   ├── WorkCard.vue      # 工作主题
@@ -49,7 +51,7 @@ annualreport/
 │   │   └── usePlayer.ts          # 播放器逻辑（音频时间轴、图片切换）
 │   │
 │   ├── router/
-│   │   └── index.ts              # 路由配置（/, /play, /share/:id, /my-shares）
+│   │   └── index.ts              # 路由配置（/, /play, /share/:id, /my-shares, /group/:groupId）
 │   │
 │   ├── types/
 │   │   └── index.ts              # ★ 全局 TypeScript 类型定义
@@ -84,9 +86,19 @@ annualreport/
 
 | 状态 | 说明 |
 |------|------|
-| `HOME` | 主页，展示打字机标语 + "新建片语"按钮 + 片语集卡片列表 |
+| `HOME` | 主页，展示打字机标语 + "新建片语"按钮 + **三 Tab 内容区** |
 | `UPLOAD` | 图片选择页，点击区域触发文件选择 |
 | `COMPOSE` | 创作页，显示图片预览 + AI 评论 + 引导问题 + 录音/打字输入 |
+
+HOME 状态下的三 Tab：
+
+| Tab | 显示内容 |
+|-----|---------|
+| **我的片语** | 当前用户的纯个人片语（未加入群组，`group_id = null`） |
+| **活动** | 对联挑战记录（春联功能）及未来节日活动 |
+| **群组·片语集** | 用户所在的所有群组，每个群组为一个 GroupFolderCard |
+
+桌面端点击切换 Tab，移动端支持左右滑动切换。
 
 关键逻辑：
 - `handleImageSelect`：选图后压缩为双版本（高保真 1920px/90% + 缩略图 600×200/20%）
@@ -114,11 +126,21 @@ annualreport/
 
 读取 `reportStore.reportData`，按时间轴依次播放 Episode，每个 Episode 对应一张模板卡片。
 
+**群组章节导航**：若当前片语属于一个群组（`share.group_id` 非 null），"上一章/下一章"在群组成员的片语之间跳转（路由级切换）；右上角汉堡按钮（≡）打开群组目录，显示所有成员的片语。
+
+无群组时，上一章/下一章按原 episode 内部导航（向后兼容旧数据）。
+
 ### SharePlayView.vue — 分享页
 
 无需登录可访问 `/share/:id`，从后端拉取分享数据后渲染，逻辑与 PlayView 基本相同。
 
-点击卡片右上角"编辑"按钮可打开 **ShareModal**（需登录）。
+支持群组章节导航。点击"编辑"按钮可打开 **ShareModal**（需登录）。
+
+访问 `/share/:shareId/:inviteCode` 时，自动调用 `POST /api/share/:shareId/join-group` 验证邀请码并加入群组，然后引导用户新建自己的片语。
+
+### GroupView.vue — 群组片语集页
+
+路由：`/group/:groupId`。展示一个群组内所有成员的片语列表，支持修改人数上限（任意成员可改）。
 
 ### ShareModal.vue — 编辑 / 协同编辑弹窗
 
@@ -127,8 +149,9 @@ annualreport/
 | 文风切换 | 家书 / 独白，切换时 AI 流式重写当前段落（`POST /api/share/:id/apply-style`） |
 | 原文恢复 | 还原为未加文风的原始内容 |
 | 录音追加 | 在编辑框内录制新音频，ASR 转写后流式注入文本 |
-| 协同编辑 | 非拥有者只读他人段落，可追加自己的新段落（`POST /api/share/:id/append-section`） |
-| 署名设置 | 协作者可通过 `PUT /api/share/:id/editor-profile` 更新显示名 |
+| 协同邀请 | 生成邀请链接；被邀请者加入后**各自新建片语**，加入同一群组 |
+| 人数显示 | 无上限时显示 `(N)` 其中 N 为已创建片语的成员数；有上限时显示 `(N/M)` |
+| 署名设置 | 可通过 `PUT /api/share/:id/editor-profile` 更新显示名（群组片语播放时展示） |
 | ASR 锁 | ASR 转写进行中时，episode 切换按钮自动禁用 |
 
 **文风权威字段**：`episode.copywriting.style`，与 body 同时写入，保存时不丢失。
@@ -341,9 +364,12 @@ ZHIPU_API_KEY=你的智谱APIKey
 | `/api/share/:id` | GET | SharePlayView | 读取已保存的分享数据 |
 | `/api/share/:id` | PUT | ShareModal | 更新已有段落内容（需 Bearer Token） |
 | `/api/share/:id/apply-style` | POST | ShareModal | AI 流式重写指定 episode 文风 |
-| `/api/share/:id/append-section` | POST | ShareModal | 协作者追加新段落 |
+| `/api/share/:id/join-group` | POST | SharePlayView | 验证邀请码，加入群组，返回 group_id |
 | `/api/share/:id/editor-profile` | PUT | ShareModal | 更新协作者署名 |
-| `/api/user/shares` | GET | auth.ts | 获取当前用户所有分享（需 Bearer Token） |
+| `/api/user/shares` | GET | auth.ts | 获取当前用户所有分享（需 Bearer Token，支持 `?type=personal`） |
+| `/api/user/groups` | GET | UploadView | 获取用户所在的所有群组（需 Bearer Token） |
+| `/api/group/:id/memories` | GET | PlayView/GroupView | 获取群组所有片语（公开） |
+| `/api/group/:id/max-members` | PUT | ShareModal/GroupView | 更新群组人数上限（任意成员） |
 | `/api/auth/register` | POST | AuthControl | 注册 |
 | `/api/auth/login` | POST | AuthControl | 登录，返回 Token |
 
