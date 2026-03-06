@@ -84,6 +84,12 @@ const myShares = ref<ShareListItem[]>([])
 const loadingShares = ref(false)
 const isCachingThumbnails = ref(false) // 首次后台压缩缓存时显示遮罩
 
+// 对联记录过滤（标题含"春联"或"对联"的视为活动记录）
+const isCoupletShare = (s: ShareListItem) =>
+  !!(s.report_title?.includes('春联') || s.report_title?.includes('对联'))
+const myActivities = computed(() => myShares.value.filter(isCoupletShare))
+const myPersonalShares = computed(() => myShares.value.filter(s => !isCoupletShare(s)))
+
 // 删除片语
 const deleteConfirmId = ref<string | null>(null)
 const isDeleting = ref(false)
@@ -717,13 +723,13 @@ watch(() => authStore.isLoggedIn, (val) => {
             </div>
           </div>
 
-          <template v-if="authStore.isLoggedIn && myShares.length > 0">
-            <div v-for="share in myShares" :key="share.share_id" class="card-wrapper">
+          <template v-if="authStore.isLoggedIn && myPersonalShares.length > 0">
+            <div v-for="share in myPersonalShares" :key="share.share_id" class="card-wrapper">
               <CollectionCard
                 :title="share.report_title"
                 :subtitle="share.subtitle || share.created_at?.slice(0, 10)"
                 :cover-image="share.cover_image"
-                @click="(share.report_title?.includes('春联') || share.report_title?.includes('对联')) ? router.push(`/couplet-game/${share.share_id}`) : router.push(`/share/${share.share_id}`)"
+                @click="router.push(`/share/${share.share_id}`)"
                 class="item-card"
               />
               <div class="card-actions-bar">
@@ -738,9 +744,25 @@ watch(() => authStore.isLoggedIn, (val) => {
           </div>
         </div>
 
-        <!-- ── 活动 Tab（B4 实现具体内容） ── -->
-        <div v-show="activeTab === 'activity'" class="tab-content-placeholder">
-          <p class="tab-placeholder-text">活动记录</p>
+        <!-- ── 活动 Tab ── -->
+        <div v-show="activeTab === 'activity'" class="shares-list-flow">
+          <template v-if="authStore.isLoggedIn && myActivities.length > 0">
+            <div v-for="share in myActivities" :key="share.share_id" class="card-wrapper">
+              <CollectionCard
+                :title="share.report_title"
+                :subtitle="share.subtitle || share.created_at?.slice(0, 10)"
+                :cover-image="share.cover_image"
+                @click="router.push(`/couplet-game/${share.share_id}`)"
+                class="item-card"
+              />
+              <div class="card-actions-bar">
+                <button class="card-action-btn card-delete-btn" @click.stop="confirmDeleteShare(share.share_id, $event)">删除</button>
+              </div>
+            </div>
+          </template>
+          <div v-else class="empty-placeholder-list">
+            <p class="tab-placeholder-text">暂无活动</p>
+          </div>
         </div>
 
         <!-- ── 群组·片语集 Tab（B6 实现具体内容） ── -->
