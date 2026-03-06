@@ -242,7 +242,7 @@ src/
   - `UploadView.vue` 新增：`const activeTab = ref<HomeTab>('personal')`
   - 风险：**极低**
 
-- [ ] **B2** · 主页 Tab UI（含移动端滑动）
+- [x] **B2** · 主页 Tab UI（含移动端滑动） ✓ done
   - 文件：`src/views/UploadView.vue`、`src/styles/UploadView.css`
   - 在 `NewPianyuCard` 下方、片语集列表上方，新增 Tab 栏 HTML：
     ```html
@@ -450,8 +450,9 @@ E1 (依赖 A1-A5 + B1-B6 + C1-C4 + D1-D4)
 - A5 — 新增 `test_group_service.py`，29 个用例全部通过（`create_group` 幂等、`get_group_memories` 排序+chapter_index、`get_member_count`、`update_max_members` 权限+数量校验、`validate_join` 邀请码+人数限制、`get_user_groups` creator/member 角色）。总计：159 passed，1 pre-existing fail（无关）。
 
 - B1 — `types/index.ts` 新增 `HomeTab`、`GroupInfo`、`GroupMemory` 类型；`UploadView.vue` 新增 `activeTab = ref<HomeTab>('personal')`。
+- B2 — `UploadView.vue` 替换 `section-divider-label` 为三 Tab 按钮栏（`home-tabs`）；原 `shares-list-flow` 加 `v-show="activeTab==='personal'"`；新增"活动"和"群组·片语集"占位 div；添加 `onTabTouchStart/End` 移动端滑动切换逻辑。`UploadView.css` 新增 `.home-tabs`、`.tab-content-placeholder` 等样式。
 
-**下一次执行**：B2 — 主页 Tab UI（含移动端滑动）：在 `NewPianyuCard` 下方新增 Tab 栏 HTML + CSS + touchstart/touchend 滑动切换逻辑。
+**下一次执行**：B3 — "我的片语" Tab 内容：`fetchShares()` 改为调用 `GET /api/user/shares?type=personal`，后端 `get_user_shares()` 新增 `type=personal` 过滤（只返回 `group_id == null` 的 shares）。
 
 ---
 

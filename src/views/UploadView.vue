@@ -40,6 +40,26 @@ const currentView = ref<ViewState>('HOME')
 // ==================== 主页 Tab ====================
 const activeTab = ref<HomeTab>('personal')
 
+// ── Tab 触摸滑动 ──
+let _tabTouchStartX = 0
+const TAB_ORDER: HomeTab[] = ['personal', 'activity', 'groups']
+
+const onTabTouchStart = (e: TouchEvent) => {
+  _tabTouchStartX = e.touches[0]?.clientX ?? 0
+}
+
+const onTabTouchEnd = (e: TouchEvent) => {
+  const endX = e.changedTouches[0]?.clientX ?? 0
+  const diff = endX - _tabTouchStartX
+  if (Math.abs(diff) < 50) return
+  const idx = TAB_ORDER.indexOf(activeTab.value)
+  if (diff < 0 && idx < TAB_ORDER.length - 1) {
+    activeTab.value = TAB_ORDER[idx + 1]!
+  } else if (diff > 0 && idx > 0) {
+    activeTab.value = TAB_ORDER[idx - 1]!
+  }
+}
+
 // ==================== 背景图轮播 ====================
 const bgImages = [bg1, bg2, bg3]
 const currentBgIndex = ref(0)
@@ -677,12 +697,15 @@ watch(() => authStore.isLoggedIn, (val) => {
           </div>
         </button>
 
-        <div class="section-divider-label">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
-          <span>片语集</span>
+        <!-- ══ 主页 Tab 栏 ══ -->
+        <div class="home-tabs" @touchstart="onTabTouchStart" @touchend="onTabTouchEnd">
+          <button :class="{ active: activeTab === 'personal' }" @click="activeTab = 'personal'">我的片语</button>
+          <button :class="{ active: activeTab === 'activity' }" @click="activeTab = 'activity'">活动</button>
+          <button :class="{ active: activeTab === 'groups' }" @click="activeTab = 'groups'">群组·片语集</button>
         </div>
 
-        <div class="shares-list-flow">
+        <!-- ── 我的片语 Tab ── -->
+        <div v-show="activeTab === 'personal'" class="shares-list-flow">
           <!-- 未登录时，显示刚生成的回忆预览 -->
           <div v-if="!authStore.isLoggedIn && reportStore.reportData"
             class="pending-preview-card"
@@ -713,6 +736,16 @@ watch(() => authStore.isLoggedIn, (val) => {
              <div class="dummy-card"></div>
              <div class="dummy-card"></div>
           </div>
+        </div>
+
+        <!-- ── 活动 Tab（B4 实现具体内容） ── -->
+        <div v-show="activeTab === 'activity'" class="tab-content-placeholder">
+          <p class="tab-placeholder-text">活动记录</p>
+        </div>
+
+        <!-- ── 群组·片语集 Tab（B6 实现具体内容） ── -->
+        <div v-show="activeTab === 'groups'" class="tab-content-placeholder">
+          <p class="tab-placeholder-text">群组·片语集</p>
         </div>
       </main>
 

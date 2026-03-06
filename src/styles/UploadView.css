@@ -943,6 +943,62 @@
   opacity: 0.8;
 }
 
+/* ══ 主页 Tab 栏 ══ */
+.home-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 1.5rem 0 1rem;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.home-tabs::-webkit-scrollbar { display: none; }
+
+.home-tabs button {
+  position: relative;
+  padding: 0.45rem 1rem;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  opacity: 0.38;
+  transition: opacity 0.2s;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.is-dark .home-tabs button { color: #fff; }
+.is-light .home-tabs button { color: #333; }
+
+.home-tabs button.active {
+  opacity: 1;
+}
+.home-tabs button.active::after {
+  content: '';
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 60%;
+  height: 2px;
+  border-radius: 2px;
+}
+.is-dark .home-tabs button.active::after { background: #fff; }
+.is-light .home-tabs button.active::after { background: #333; }
+
+/* Tab 占位符 */
+.tab-content-placeholder {
+  padding: 3rem 0 4rem;
+  text-align: center;
+  opacity: 0.35;
+}
+.tab-placeholder-text {
+  font-size: 0.9rem;
+}
+.is-dark .tab-placeholder-text { color: #fff; }
+.is-light .tab-placeholder-text { color: #333; }
+
 /* ==================== 春联卡片 ==================== */
 .couplet-card {
   background: linear-gradient(135deg, #AA381E 0%, #C41E3A 100%) !important;
