@@ -194,7 +194,7 @@ src/
     - `get_member_count(group_id) → int` — 动态统计（不缓存）
   - 风险：**低**（新文件，不改现有服务）
 
-- [ ] **A4** · 新建 join-group 接口，改造保存片语接口
+- [x] **A4** · 新建 join-group 接口，改造保存片语接口 ✓ done
   - 文件：`arbackend/src/presentation/controllers/share_controller.py`
   - 新增端点：
     - `POST /api/share/<share_id>/join-group` — 验证邀请码有效 + 人数未满 → 返回 `{group_id, group_name}` 供前端新建片语时携带
@@ -445,10 +445,10 @@ E1 (依赖 A1-A5 + B1-B6 + C1-C4 + D1-D4)
 **已完成**：
 - A1 — 扩展 ShareEntity，新增 `group_id`、`max_members`、`author_display_name` 字段。
 - A2 — 新建 `GroupEntity`、`IGroupRepository`、`FileGroupRepository`（存储于 `data/groups/{group_id}.json`）；Config 新增 `GROUPS_FOLDER` 并在 `init_folders` 中自动创建目录。测试：130 passed，1 pre-existing fail（无关）。
-
 - A3 — 新建 `GroupService`（`group_service.py`），实现 `create_group`、`get_group_memories`、`get_user_groups`、`update_max_members`、`get_member_count`、`validate_join`。成员列表从 shares 动态聚合，无缓存。测试：130 passed。
+- A4 — 新增 4 个 API 端点：`POST /api/share/<id>/join-group`、`GET /api/user/groups`、`GET /api/group/<id>/memories`、`PUT /api/group/<id>/max-members`。同时：`container.py` 注入 `FileGroupRepository` + `GroupService`；`ShareService.save_share()` 新增可选 `group_id` 参数；`ShareService.get_user_shares()` 新增 `share_type` 过滤（`?type=personal`）。测试：130 passed，1 pre-existing fail（无关）。
 
-**下一次执行**：A4 — 在 `share_controller.py` 新增 4 个端点（`POST /join-group`、`GET /user/groups`、`GET /group/<id>/memories`、`PUT /group/<id>/max-members`），并修改 `POST /share/save` 支持可选 `group_id` 字段。
+**下一次执行**：A5 — 补充 `GroupService` 测试（`arbackend/tests/business/services/test_group_service.py`），覆盖创建群组、查询成员、人数限制等核心逻辑。验证 131 个测试全部通过（含新增）。
 
 ---
 
