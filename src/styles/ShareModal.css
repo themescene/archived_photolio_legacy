@@ -148,6 +148,10 @@
 .sm-hint { font-size: 0.78rem; opacity: 0.5; line-height: 1.5; }
 .sm-hint.warn { opacity: 0.75; color: #f0a500; }
 
+/* 群组成员数 */
+.sm-member-status { font-size: 0.85rem; }
+.sm-member-none { opacity: 0.45; font-size: 0.82rem; }
+
 /* Stepper */
 .sm-invite-count-row { display: flex; align-items: center; justify-content: space-between; }
 .sm-invite-count-label { font-size: 0.88rem; }

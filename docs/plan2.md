@@ -322,7 +322,7 @@ src/
 
 ### D 阶段：前端 — ShareModal 更新
 
-- [ ] **D1** · ShareModal 人数显示改造
+- [x] **D1** · ShareModal 人数显示改造 ✓ done
   - 文件：`src/components/ShareModal.vue`
   - 在分享 Tab 的"邀请编辑"区域，根据 share 是否有 group_id：
     - 无 group_id（尚未有人加入）：显示「还没有人加入」提示
@@ -465,7 +465,9 @@ E1 (依赖 A1-A5 + B1-B6 + C1-C4 + D1-D4)
 - C3 — `PlayView.vue` + `SharePlayView.vue` 各新增 `onGroupChapterSelect(shareId)`；章节按钮条件改为 `isGroupMode || reportData?.chapters`；目录面板内容双分支：群组模式显示 `groupMemories`（第 N 章 · 标题 · 作者名，当前章高亮，点击路由跳转），旧式 `chapters` 分支保留向后兼容。
 - C4 — `PlayView.vue` + `SharePlayView.vue` 各新增 `currentShareAuthorName` computed（`groupId` 存在时从 `groupMemories` 中找当前 share 的 `author_name`，否则 null）；template 中 badge 改为 `v-if="currentShareAuthorName"`，文案改为「作者：${name}」；纯个人片语（无 `group_id`）不显示徽章。
 
-**下一次执行**：D1 — ShareModal 人数显示改造：无 group_id 时显示"还没有人加入"；有 group_id 时显示 (N) 或 (N/M)。
+- D1 — 后端 `GET /api/share/:shareId` 新增自引用检测（原始片语若有群组实体则返回 `group_id = share_id`）；`GET /api/group/:id/memories` 响应新增 `max_members` 字段；`ShareModal.vue` 新增 `fetchGroupInfo()`（mount 时 fire & forget），"邀请共同回忆"区域显示：无 `group_id` → "还没有人加入"，有 → `(N)` 或 `(N/M)`。
+
+**下一次执行**：D2 — ShareModal 人数上限设置：在邀请编辑区域新增"设置人数上限"折叠输入，调用 `PUT /api/group/:group_id/max-members`。
 
 ---
 

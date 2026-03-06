@@ -83,6 +83,33 @@ const generateInviteLink = async () => {
 }
 
 
+// ── 群组信息（分享 Tab）──
+const shareGroupId = ref<string | null>(null)
+const groupMemberCount = ref(0)
+const groupMaxMembers = ref<number | null>(null)
+const groupInfoLoaded = ref(false)
+
+const fetchGroupInfo = async () => {
+  if (groupInfoLoaded.value) return
+  try {
+    const res = await fetch(`${API_BASE}/share/${props.shareId}`)
+    const j = await res.json()
+    if (j.status === 'success') {
+      const gid = j.data.group_id || null
+      shareGroupId.value = gid
+      if (gid) {
+        const r2 = await fetch(`${API_BASE}/group/${gid}/memories`)
+        const j2 = await r2.json()
+        if (j2.status === 'success') {
+          groupMemberCount.value = (j2.data.memories || []).length
+          groupMaxMembers.value = j2.data.max_members ?? null
+        }
+      }
+    }
+  } catch { /* ignore */ }
+  groupInfoLoaded.value = true
+}
+
 // ── 编辑权限 ──
 const editPerms = ref<EditPermissions | null>(null)
 const permsLoading = ref(false)
@@ -327,6 +354,7 @@ const onTabChange = async (tab: TabKey) => {
 // 如果 initialTab 为 edit/history，组件挂载时自动加载
 import { onMounted } from 'vue'
 onMounted(async () => {
+  fetchGroupInfo()  // fire & forget，不阻塞弹窗打开
   if (props.initialTab === 'edit') {
     await fetchPerms()
     await loadReportForEdit()
@@ -646,7 +674,15 @@ onUnmounted(async () => {
             <div class="sm-section-label">邀请共同回忆</div>
             <p class="sm-hint">获得邀请链接后，登录即可编辑此片语</p>
 
-            <!-- 人数选择 -->
+            <!-- 群组成员数 -->
+            <div v-if="groupInfoLoaded" class="sm-member-status">
+              <template v-if="shareGroupId">
+                当前成员：<strong v-if="groupMaxMembers !== null">({{ groupMemberCount }}/{{ groupMaxMembers }})</strong><strong v-else>({{ groupMemberCount }})</strong>
+              </template>
+              <span v-else class="sm-member-none">还没有人加入</span>
+            </div>
+
+          <!-- 人数选择 -->
             <div class="sm-invite-count-row">
               <span class="sm-invite-count-label">可邀请人数</span>
               <div class="sm-stepper">
