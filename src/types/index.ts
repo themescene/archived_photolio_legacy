@@ -256,3 +256,26 @@ export interface GenerateReportResponse {
   error_code?: string
   message?: string
 }
+
+// ==================== 群组·片语集 ====================
+
+export type HomeTab = 'personal' | 'activity' | 'groups'
+
+export interface GroupInfo {
+  group_id: string
+  group_name: string      // = 发起片语的 h1 标题
+  member_count: number
+  max_members: number | null
+  cover_url: string
+  latest_created_at: string
+  my_role: 'creator' | 'member'
+}
+
+export interface GroupMemory {
+  share_id: string
+  title: string
+  author_name: string
+  created_at: string
+  cover_url: string
+  chapter_index: number   // 在群组中的排序位（1-based）
+}

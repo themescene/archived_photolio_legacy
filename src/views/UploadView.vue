@@ -5,7 +5,7 @@ import { useReportStore } from '@/stores/report'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
 import { useCoupletStore } from '@/stores/couplet'
-import type { ImageAnalysis, ShareListItem } from '@/types'
+import type { ImageAnalysis, ShareListItem, HomeTab } from '@/types'
 import { TEMPLATES, STYLE_LABELS } from '@/constants/editor'
 import type { StyleKey, TemplateId } from '@/constants/editor'
 import { useThumbnailCache } from '@/composables/useThumbnailCache'
@@ -36,6 +36,9 @@ const coupletStore = useCoupletStore()
 // ==================== 视图状态机 ====================
 type ViewState = 'HOME' | 'UPLOAD' | 'COMPOSE'
 const currentView = ref<ViewState>('HOME')
+
+// ==================== 主页 Tab ====================
+const activeTab = ref<HomeTab>('personal')
 
 // ==================== 背景图轮播 ====================
 const bgImages = [bg1, bg2, bg3]
