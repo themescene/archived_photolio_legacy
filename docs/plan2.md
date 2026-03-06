@@ -184,7 +184,7 @@ src/
   - IGroupRepository 方法：`create_group`, `find_by_group_id`, `update_group`
   - 风险：**低**（纯新增文件）
 
-- [ ] **A3** · 新建 GroupService
+- [x] **A3** · 新建 GroupService ✓ done
   - 新文件：`arbackend/src/business/services/group_service.py`
   - 方法：
     - `create_group(share_id, creator_user_id, invite_code) → GroupEntity` — 首次有人接受邀请时调用
@@ -446,8 +446,9 @@ E1 (依赖 A1-A5 + B1-B6 + C1-C4 + D1-D4)
 - A1 — 扩展 ShareEntity，新增 `group_id`、`max_members`、`author_display_name` 字段。
 - A2 — 新建 `GroupEntity`、`IGroupRepository`、`FileGroupRepository`（存储于 `data/groups/{group_id}.json`）；Config 新增 `GROUPS_FOLDER` 并在 `init_folders` 中自动创建目录。测试：130 passed，1 pre-existing fail（无关）。
 
-**下一次执行**：A3 — 新建 `GroupService`（`arbackend/src/business/services/group_service.py`）。
-- 方法：`create_group`、`get_group_memories`、`get_user_groups`、`update_max_members`、`get_member_count`
+- A3 — 新建 `GroupService`（`group_service.py`），实现 `create_group`、`get_group_memories`、`get_user_groups`、`update_max_members`、`get_member_count`、`validate_join`。成员列表从 shares 动态聚合，无缓存。测试：130 passed。
+
+**下一次执行**：A4 — 在 `share_controller.py` 新增 4 个端点（`POST /join-group`、`GET /user/groups`、`GET /group/<id>/memories`、`PUT /group/<id>/max-members`），并修改 `POST /share/save` 支持可选 `group_id` 字段。
 
 ---
 
