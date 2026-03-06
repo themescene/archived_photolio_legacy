@@ -205,7 +205,7 @@ src/
   - 废弃但保留：`POST /api/share/<id>/append-section` 接口代码保留（旧数据兼容），不在新 UI 暴露
   - 风险：**中**（新增接口，需注意权限校验和人数限制逻辑）
 
-- [ ] **A5** · 注入 GroupService，更新 container.py，补充测试
+- [x] **A5** · 注入 GroupService，更新 container.py，补充测试 ✓ done
   - 文件：`arbackend/src/infrastructure/container.py`
   - 改动：注册 `FileGroupRepository` → `GroupService`，确保依赖链正确
   - 新增测试：`arbackend/tests/business/services/test_group_service.py`（覆盖创建群组、查询成员、人数限制）
@@ -447,8 +447,9 @@ E1 (依赖 A1-A5 + B1-B6 + C1-C4 + D1-D4)
 - A2 — 新建 `GroupEntity`、`IGroupRepository`、`FileGroupRepository`（存储于 `data/groups/{group_id}.json`）；Config 新增 `GROUPS_FOLDER` 并在 `init_folders` 中自动创建目录。测试：130 passed，1 pre-existing fail（无关）。
 - A3 — 新建 `GroupService`（`group_service.py`），实现 `create_group`、`get_group_memories`、`get_user_groups`、`update_max_members`、`get_member_count`、`validate_join`。成员列表从 shares 动态聚合，无缓存。测试：130 passed。
 - A4 — 新增 4 个 API 端点：`POST /api/share/<id>/join-group`、`GET /api/user/groups`、`GET /api/group/<id>/memories`、`PUT /api/group/<id>/max-members`。同时：`container.py` 注入 `FileGroupRepository` + `GroupService`；`ShareService.save_share()` 新增可选 `group_id` 参数；`ShareService.get_user_shares()` 新增 `share_type` 过滤（`?type=personal`）。测试：130 passed，1 pre-existing fail（无关）。
+- A5 — 新增 `test_group_service.py`，29 个用例全部通过（`create_group` 幂等、`get_group_memories` 排序+chapter_index、`get_member_count`、`update_max_members` 权限+数量校验、`validate_join` 邀请码+人数限制、`get_user_groups` creator/member 角色）。总计：159 passed，1 pre-existing fail（无关）。
 
-**下一次执行**：A5 — 补充 `GroupService` 测试（`arbackend/tests/business/services/test_group_service.py`），覆盖创建群组、查询成员、人数限制等核心逻辑。验证 131 个测试全部通过（含新增）。
+**下一次执行**：B1 — 在 `src/types/index.ts` 新增 `HomeTab`、`GroupInfo`、`GroupMemory` 类型；在 `src/views/UploadView.vue` 新增 `activeTab = ref<HomeTab>('personal')` 状态。
 
 ---
 
