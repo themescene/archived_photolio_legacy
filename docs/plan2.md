@@ -263,7 +263,7 @@ src/
   - 风险：**低**（改查询参数，后端现有接口加可选 `type` 过滤）
   - 后端对应：`GET /api/user/shares` 新增可选 query param `?type=personal`（无此参数返回全部，向后兼容）
 
-- [ ] **B4** · "活动" Tab 内容
+- [x] **B4** · "活动" Tab 内容 ✓ done
   - 文件：`src/views/UploadView.vue`
   - 复用现有 CoupletGameView 的卡片展示逻辑，或简单列表展示对联记录
   - 调用已有接口 `GET /api/couplet-game/list`（如不存在则暂显示"暂无活动"占位文案）
@@ -453,8 +453,9 @@ E1 (依赖 A1-A5 + B1-B6 + C1-C4 + D1-D4)
 - B2 — `UploadView.vue` 替换 `section-divider-label` 为三 Tab 按钮栏（`home-tabs`）；原 `shares-list-flow` 加 `v-show="activeTab==='personal'"`；新增"活动"和"群组·片语集"占位 div；添加 `onTabTouchStart/End` 移动端滑动切换逻辑。`UploadView.css` 新增 `.home-tabs`、`.tab-content-placeholder` 等样式。
 
 - B3 — `authStore.fetchMyShares()` 新增可选 `type` 参数；`UploadView.vue` 的 `fetchShares()` 改为调用 `fetchMyShares('personal')`，后端 `GET /api/user/shares?type=personal` 已在 A4 实现，只返回 `group_id == null` 的片语。
+- B4 — `UploadView.vue` 新增 `isCoupletShare()` 过滤器（标题含"春联"/"对联"即为活动记录）；`myActivities` computed 从 `myShares` 中过滤对联条目；`myPersonalShares` computed 排除对联条目；"我的片语" Tab 改用 `myPersonalShares` 并简化点击路由；"活动" Tab 展示 `myActivities`，空时显示"暂无活动"占位文案。
 
-**下一次执行**：B4 — "活动" Tab 内容：在 `UploadView.vue` 的活动占位 div 中展示对联记录，调用 `GET /api/couplet-game/list`（如不存在则显示"暂无活动"占位文案）。
+**下一次执行**：B5 — 新建 `GroupFolderCard.vue` 组件（群组文件夹卡片，展示 group_id/group_name/member_count/cover_url，点击跳转 `/group/:group_id`）。
 
 ---
 
