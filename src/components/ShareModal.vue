@@ -254,51 +254,6 @@ const isCurrentEpEditable = computed(() => {
   if (!authorId) return true
   return authorId === currentUserId.value
 })
-// 有编辑权但不能改当前 episode → 可以追加自己的段落
-const canAddSection = computed(
-  () => authStore.isLoggedIn && !!editPerms.value?.can_edit && !isCurrentEpEditable.value
-)
-
-// 追加段落表单
-const appendShown = ref(false)
-const appendH1 = ref('')
-const appendH2 = ref('')
-const appendDisplayName = ref('')
-const appendSaving = ref(false)
-const appendError = ref('')
-
-const appendSection = async () => {
-  const tok = localStorage.getItem('auth_token')
-  if (!tok) return
-  appendSaving.value = true
-  appendError.value = ''
-  try {
-    const res = await fetch(`${API_BASE}/share/${props.shareId}/append-section`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${tok}` },
-      body: JSON.stringify({
-        display_name: appendDisplayName.value,
-        copywriting: { h1: appendH1.value, h2: appendH2.value, body: '', style: null },
-        template_id: 'reflection',
-      }),
-    })
-    const j = await res.json()
-    if (j.status === 'success') {
-      appendShown.value = false
-      appendH1.value = ''; appendH2.value = ''
-      await loadReportForEdit()
-      // 追加完成后自动跳转到新增的最后一个 episode，让用户立刻能看到自己的段落
-      if (fullReport.value) {
-        selectedEpIdx.value = fullReport.value.episodes.length - 1
-      }
-      emit('updated')
-    } else {
-      appendError.value = j.message || '添加失败'
-    }
-  } catch { appendError.value = '网络错误' }
-  finally { appendSaving.value = false }
-}
-
 // 初始化时使用传入的 episode 索引（修复合并报告编辑时默认跳到第一章的问题）
 if (props.initialEpisodeIdx !== undefined && props.initialEpisodeIdx > 0) {
   selectedEpIdx.value = props.initialEpisodeIdx
@@ -943,41 +898,10 @@ onUnmounted(async () => {
               >{{ editSaving ? '保存中...' : '保存修改' }}</button>
             </template>
 
-            <!-- 当前 episode 不可编辑（他人的段落）：只读提示 + 追加入口 -->
+            <!-- 当前 episode 不可编辑（他人的段落）：只读提示 -->
             <template v-else>
               <div class="sm-notice" style="padding:1rem 0">
                 <p>🔒 这是他人的回忆段落，无法修改。</p>
-                <p v-if="canAddSection" style="margin-top:.5rem;opacity:.7;font-size:.85rem">你可以在末尾追加属于自己的段落。</p>
-              </div>
-              <!-- 追加段落表单 -->
-              <div v-if="canAddSection" style="display:flex;flex-direction:column;gap:.75rem">
-                <button v-if="!appendShown" class="sm-save-btn" style="margin-top:0" @click="appendShown = true">+ 追加我的段落</button>
-                <template v-else>
-                  <div class="sm-field">
-                    <label class="sm-label">我的署名（可选）</label>
-                    <input class="sm-input" v-model="appendDisplayName" placeholder="显示给所有人看的名字" maxlength="20" />
-                  </div>
-                  <div class="sm-row2">
-                    <div class="sm-field">
-                      <label class="sm-label">主标题</label>
-                      <input class="sm-input" v-model="appendH1" maxlength="20" />
-                    </div>
-                    <div class="sm-field">
-                      <label class="sm-label">副标题</label>
-                      <input class="sm-input" v-model="appendH2" maxlength="30" />
-                    </div>
-                  </div>
-                  <p class="sm-append-who">
-                    ✍️ {{ appendDisplayName || authStore.user?.username || '我' }} 的回忆
-                  </p>
-                  <p v-if="appendError" class="sm-error">{{ appendError }}</p>
-                  <div style="display:flex;gap:.5rem">
-                    <button class="sm-save-btn" @click="appendSection" :disabled="appendSaving" style="flex:1">
-                      {{ appendSaving ? '保存中...' : '提交段落' }}
-                    </button>
-                    <button class="sm-restore-btn" @click="appendShown = false" style="flex-shrink:0">取消</button>
-                  </div>
-                </template>
               </div>
             </template>
           </template>
