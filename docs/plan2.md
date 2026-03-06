@@ -297,7 +297,7 @@ src/
   - 计算当前 share 在章节列表中的位置：`currentChapterIndex = groupMemories.findIndex(m => m.share_id === shareId) + 1`
   - 风险：**低**（仅加载数据，不改现有渲染逻辑）
 
-- [ ] **C2** · 播放器群组章节导航按钮
+- [x] **C2** · 播放器群组章节导航按钮 ✓ done
   - 文件：`src/views/PlayView.vue`、`src/views/SharePlayView.vue`
   - 现有的"上一章/下一章"改为在有群组上下文时，导航到群组中相邻 share（路由跳转到 `/share/:other_share_id`）
   - 无群组上下文时，按原 episode 导航逻辑（向后兼容）
@@ -460,7 +460,9 @@ E1 (依赖 A1-A5 + B1-B6 + C1-C4 + D1-D4)
 
 - C1 — 后端 `GET /api/share/:shareId` + `POST /api/share/save` 响应新增 `group_id` 字段；`ShareInfo` 类型新增 `group_id?: string | null`；`PlayView.vue` + `SharePlayView.vue` 各新增 `groupId`、`groupMemories`、`currentGroupChapterIndex`、`fetchGroupMemories()`，在加载 share 后若 `group_id` 存在则调用 `GET /api/group/:group_id/memories` 填充章节列表。
 
-**下一次执行**：C2 — 播放器章节导航按钮：有群组上下文时"上一章/下一章"改为跨 share 路由跳转；章节指示器改为"第 N/M 章"（群组模式）vs"第 N/M 段"（单片语模式）。
+- C2 — `PlayView.vue` + `SharePlayView.vue` 各新增 `isGroupMode`（`groupMemories.length > 1`）、`navigateToPrevChapter`、`navigateToNextChapter`；群组模式下"上一章/下一章"路由跳转到 `/share/:other_share_id`，指示器显示"第 N/M 章"；单片语模式下 episode 导航改称"上一段/下一段"，指示器显示"第 N/M 段"。
+
+**下一次执行**：C3 — 播放器汉堡菜单（目录）：群组上下文存在时在右上角显示汉堡图标，点击弹出列出所有群组片语的目录抽屉，当前章高亮，点击跳转对应 share。
 
 ---
 
