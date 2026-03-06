@@ -125,7 +125,7 @@ const fetchShares = async () => {
   if (!authStore.isLoggedIn) return
   loadingShares.value = true
   try {
-    const shares = await authStore.fetchMyShares()
+    const shares = await authStore.fetchMyShares('personal')
 
     // Phase 1: 从 IndexedDB 取缓存（同步快速）
     const resolved: ShareListItem[] = []

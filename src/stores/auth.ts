@@ -104,10 +104,11 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem(AUTH_USER_KEY)
   }
 
-  const fetchMyShares = async (): Promise<ShareListItem[]> => {
+  const fetchMyShares = async (type?: 'personal'): Promise<ShareListItem[]> => {
     if (!token.value) throw new Error('未登录')
 
-    const response = await fetch(`${API_BASE}/user/shares`, {
+    const url = type ? `${API_BASE}/user/shares?type=${type}` : `${API_BASE}/user/shares`
+    const response = await fetch(url, {
       headers: { 'Authorization': `Bearer ${token.value}` }
     })
 

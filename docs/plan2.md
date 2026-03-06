@@ -256,7 +256,7 @@ src/
   - CSS：Tab 栏左对齐，`gap: 8px`，激活项带下划线/色块，不可换行
   - 风险：**低**
 
-- [ ] **B3** · "我的片语" Tab 内容
+- [x] **B3** · "我的片语" Tab 内容 ✓ done
   - 文件：`src/views/UploadView.vue`、`src/stores/report.ts`（或 `src/stores/auth.ts`）
   - `fetchShares()` 现有逻辑改为按 Tab 过滤：调用 `GET /api/user/shares?type=personal`（后端只返回 `group_id = null` 的 shares）
   - Tab 内容通过 `v-show="activeTab === 'personal'"` 控制显示（已有片语集列表直接复用 CollectionCard，无需重写）
@@ -452,7 +452,9 @@ E1 (依赖 A1-A5 + B1-B6 + C1-C4 + D1-D4)
 - B1 — `types/index.ts` 新增 `HomeTab`、`GroupInfo`、`GroupMemory` 类型；`UploadView.vue` 新增 `activeTab = ref<HomeTab>('personal')`。
 - B2 — `UploadView.vue` 替换 `section-divider-label` 为三 Tab 按钮栏（`home-tabs`）；原 `shares-list-flow` 加 `v-show="activeTab==='personal'"`；新增"活动"和"群组·片语集"占位 div；添加 `onTabTouchStart/End` 移动端滑动切换逻辑。`UploadView.css` 新增 `.home-tabs`、`.tab-content-placeholder` 等样式。
 
-**下一次执行**：B3 — "我的片语" Tab 内容：`fetchShares()` 改为调用 `GET /api/user/shares?type=personal`，后端 `get_user_shares()` 新增 `type=personal` 过滤（只返回 `group_id == null` 的 shares）。
+- B3 — `authStore.fetchMyShares()` 新增可选 `type` 参数；`UploadView.vue` 的 `fetchShares()` 改为调用 `fetchMyShares('personal')`，后端 `GET /api/user/shares?type=personal` 已在 A4 实现，只返回 `group_id == null` 的片语。
+
+**下一次执行**：B4 — "活动" Tab 内容：在 `UploadView.vue` 的活动占位 div 中展示对联记录，调用 `GET /api/couplet-game/list`（如不存在则显示"暂无活动"占位文案）。
 
 ---
 
