@@ -5,7 +5,7 @@ import { useReportStore } from '@/stores/report'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
 import { useCoupletStore } from '@/stores/couplet'
-import type { ImageAnalysis, ShareListItem, HomeTab } from '@/types'
+import type { ImageAnalysis, ShareListItem, HomeTab, GroupInfo } from '@/types'
 import { TEMPLATES, STYLE_LABELS } from '@/constants/editor'
 import type { StyleKey, TemplateId } from '@/constants/editor'
 import { useThumbnailCache } from '@/composables/useThumbnailCache'
@@ -18,6 +18,7 @@ import bg1 from '@/assets/bg1.jpg'
 import bg2 from '@/assets/bg2.jpg'
 import bg3 from '@/assets/bg3.jpg'
 import CollectionCard from '@/components/CollectionCard.vue'
+import GroupFolderCard from '@/components/GroupFolderCard.vue'
 import ShareModal from '@/components/ShareModal.vue'
 import AuthControl from '@/components/auth/AuthControl.vue'
 import PageHeader from '@/components/globals/PageHeader.vue'
@@ -77,6 +78,43 @@ const openSharePanel = (share: ShareListItem, e: Event) => {
   e.stopPropagation()
   sharePanelItem.value = share
   showSharePanel.value = true
+}
+
+// ==================== 群组·片语集 ====================
+const myGroups = ref<GroupInfo[]>([])
+const loadingGroups = ref(false)
+
+const fetchGroups = async () => {
+  if (!authStore.isLoggedIn) return
+  loadingGroups.value = true
+  try {
+    const res = await fetch(`${API_BASE}/user/groups`, {
+      headers: { 'Authorization': `Bearer ${authStore.token}` }
+    })
+    if (!res.ok) throw new Error('获取群组失败')
+    const json = await res.json()
+    myGroups.value = json.data?.groups || []
+  } catch (e) {
+    console.warn('获取群组列表失败', e)
+  } finally {
+    loadingGroups.value = false
+  }
+}
+
+const onGroupShare = (groupId: string) => {
+  const group = myGroups.value.find(g => g.group_id === groupId)
+  if (!group) return
+  sharePanelItem.value = {
+    share_id: groupId,
+    report_title: group.group_name,
+    created_at: '',
+    share_url: ''
+  }
+  showSharePanel.value = true
+}
+
+const onGroupDelete = (groupId: string) => {
+  deleteConfirmId.value = groupId
 }
 
 // ==================== 片语集 ====================
@@ -661,7 +699,16 @@ onUnmounted(() => {
 })
 
 watch(() => authStore.isLoggedIn, (val) => {
-  if (val) fetchShares()
+  if (val) {
+    fetchShares()
+    fetchGroups()
+  }
+})
+
+watch(activeTab, (tab) => {
+  if (tab === 'groups' && myGroups.value.length === 0) {
+    fetchGroups()
+  }
 })
 </script>
 
@@ -765,9 +812,24 @@ watch(() => authStore.isLoggedIn, (val) => {
           </div>
         </div>
 
-        <!-- ── 群组·片语集 Tab（B6 实现具体内容） ── -->
-        <div v-show="activeTab === 'groups'" class="tab-content-placeholder">
-          <p class="tab-placeholder-text">群组·片语集</p>
+        <!-- ── 群组·片语集 Tab ── -->
+        <div v-show="activeTab === 'groups'" class="shares-list-flow">
+          <template v-if="authStore.isLoggedIn && myGroups.length > 0">
+            <GroupFolderCard
+              v-for="group in myGroups"
+              :key="group.group_id"
+              :group="group"
+              @share="onGroupShare"
+              @delete="onGroupDelete"
+            />
+          </template>
+          <div v-else-if="!authStore.isLoggedIn" class="empty-placeholder-list">
+            <div class="dummy-card"></div>
+            <div class="dummy-card"></div>
+          </div>
+          <div v-else class="empty-placeholder-list">
+            <p class="tab-placeholder-text">暂无群组</p>
+          </div>
         </div>
       </main>
 

@@ -277,7 +277,7 @@ src/
   - 右侧操作按钮：「分享」（复制邀请链接）、「删除」（仅 creator 可见）
   - 风险：**低**（纯新增组件，参考 CollectionCard 写法）
 
-- [ ] **B6** · "群组·片语集" Tab 内容 + GroupView 页面
+- [x] **B6** · "群组·片语集" Tab 内容 + GroupView 页面 ✓ done
   - 文件：`src/views/UploadView.vue`（Tab 数据加载）、新建 `src/views/GroupView.vue`
   - `UploadView.vue`：`activeTab === 'groups'` 时调用 `GET /api/user/groups`，渲染 `<GroupFolderCard>` 列表
   - `GroupView.vue`（`/group/:groupId` 路由）：
@@ -455,9 +455,10 @@ E1 (依赖 A1-A5 + B1-B6 + C1-C4 + D1-D4)
 - B3 — `authStore.fetchMyShares()` 新增可选 `type` 参数；`UploadView.vue` 的 `fetchShares()` 改为调用 `fetchMyShares('personal')`，后端 `GET /api/user/shares?type=personal` 已在 A4 实现，只返回 `group_id == null` 的片语。
 - B4 — `UploadView.vue` 新增 `isCoupletShare()` 过滤器（标题含"春联"/"对联"即为活动记录）；`myActivities` computed 从 `myShares` 中过滤对联条目；`myPersonalShares` computed 排除对联条目；"我的片语" Tab 改用 `myPersonalShares` 并简化点击路由；"活动" Tab 展示 `myActivities`，空时显示"暂无活动"占位文案。
 
-- B5 — 新建 `GroupFolderCard.vue`（群组文件夹卡片）；Props: `GroupInfo`；右上角人数标签 `(N)` / `(N/M)`；点击跳转 `/group/:group_id`；操作按钮：分享（emit share）、删除（仅 creator，emit delete）。
+- B5 — 新建 `GroupFolderCard.vue`（群组文件夹卡片）；Props: `GroupInfo`；右上角人数标签 `(N)` / `(N/M)`；点击跳转 `/group/:group_id`（附 `?name=` query param）；操作按钮：分享（emit share）、删除（仅 creator，emit delete）。
+- B6 — `UploadView.vue` 新增 `fetchGroups()`（调用 `GET /api/user/groups`）、`onGroupShare/onGroupDelete` 处理函数、`watch(activeTab)` 懒加载群组；"群组·片语集" Tab 替换为真实 `GroupFolderCard` 列表；新建 `GroupView.vue`（`/group/:groupId`）：顶部群组名+人数+编辑上限按钮，列表调用 `GET /api/group/:groupId/memories` 渲染 `CollectionCard`；路由 `/group/:groupId` 注册。
 
-**下一次执行**：B6 — "群组·片语集" Tab 内容（`UploadView.vue` 调用 `GET /api/user/groups` 渲染 `GroupFolderCard` 列表）+ 新建 `GroupView.vue`（`/group/:groupId` 路由，展示群组内所有片语）+ 路由注册。
+**下一次执行**：C1 — 播放器（`PlayView.vue`、`SharePlayView.vue`）加载群组上下文：若当前 share 有 `group_id`，额外调用 `GET /api/group/:group_id/memories` 拿到 `groupMemories[]`，计算 `currentChapterIndex`。
 
 ---
 

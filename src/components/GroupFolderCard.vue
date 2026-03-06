@@ -24,7 +24,7 @@ const memberLabel = computed(() => {
 })
 
 function goToGroup() {
-  router.push(`/group/${props.group.group_id}`)
+  router.push({ path: `/group/${props.group.group_id}`, query: { name: props.group.group_name } })
 }
 
 function onShare(e: MouseEvent) {

@@ -50,6 +50,12 @@ const router = createRouter({
       component: () => import('../views/CoupletDisplayView.vue'),
       props: true,
     },
+    {
+      path: '/group/:groupId',
+      name: 'groupView',
+      component: () => import('../views/GroupView.vue'),
+      props: true,
+    },
   ],
 })
 
