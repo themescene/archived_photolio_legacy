@@ -165,7 +165,7 @@ src/
   - 验证：`pytest arbackend/tests/data/repositories/test_file_share_repository.py -v`
   - 风险：**极低**（纯加字段，不改已有逻辑）
 
-- [ ] **A2** · 新建 GroupEntity + FileGroupRepository
+- [x] **A2** · 新建 GroupEntity + FileGroupRepository ✓ done
   - 新文件：
     - `arbackend/src/data/entities/group_entity.py`
     - `arbackend/src/data/repositories/interfaces/i_group_repository.py`
@@ -442,10 +442,12 @@ E1 (依赖 A1-A5 + B1-B6 + C1-C4 + D1-D4)
 
 ## 当前状态
 
-**已完成**：A1 — 扩展 ShareEntity，新增 `group_id`、`max_members`、`author_display_name` 字段。`to_dict` / `from_dict` 均已更新，旧数据用 `.get()` 安全读取，默认 None。测试结果：130 passed，1 pre-existing fail（`is_owner` KeyError，与本次改动无关）。
+**已完成**：
+- A1 — 扩展 ShareEntity，新增 `group_id`、`max_members`、`author_display_name` 字段。
+- A2 — 新建 `GroupEntity`、`IGroupRepository`、`FileGroupRepository`（存储于 `data/groups/{group_id}.json`）；Config 新增 `GROUPS_FOLDER` 并在 `init_folders` 中自动创建目录。测试：130 passed，1 pre-existing fail（无关）。
 
-**下一次执行**：A2 — 新建 GroupEntity + IGroupRepository 接口 + FileGroupRepository（存储于 `data/groups/{group_id}.json`）。
-- 新增文件：`arbackend/src/data/entities/group_entity.py`、`arbackend/src/data/repositories/interfaces/i_group_repository.py`、`arbackend/src/data/repositories/file/file_group_repository.py`
+**下一次执行**：A3 — 新建 `GroupService`（`arbackend/src/business/services/group_service.py`）。
+- 方法：`create_group`、`get_group_memories`、`get_user_groups`、`update_max_members`、`get_member_count`
 
 ---
 
