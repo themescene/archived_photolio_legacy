@@ -104,6 +104,11 @@ const onChapterSelect = (chapterIndex: number) => {
   }
 }
 
+const onGroupChapterSelect = (shareId: string) => {
+  showChapterPanel.value = false
+  router.push(`/share/${shareId}`)
+}
+
 // 横竖屏检测
 const isLandscape = ref(window.innerWidth > window.innerHeight)
 const onResize = () => { isLandscape.value = window.innerWidth > window.innerHeight }
@@ -310,8 +315,8 @@ onMounted(async () => {
 
       <!-- 播放主内容 -->
       <div v-if="hasStarted" class="main-content" :class="isLandscape ? 'landscape' : 'portrait'">
-        <!-- 目录按钮（仅当有 chapters 时显示） -->
-        <button v-if="reportData?.chapters" @click="showChapterPanel = true" class="chapter-btn" aria-label="打开目录">
+        <!-- 目录按钮（群组模式或有旧式 chapters 时显示） -->
+        <button v-if="isGroupMode || reportData?.chapters" @click="showChapterPanel = true" class="chapter-btn" aria-label="打开目录">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <line x1="8" y1="6" x2="21" y2="6"></line>
             <line x1="8" y1="12" x2="21" y2="12"></line>
@@ -437,15 +442,34 @@ onMounted(async () => {
 
       <!-- 目录面板 -->
       <Transition name="slide-up">
-        <div v-if="showChapterPanel && reportData?.chapters" class="chapter-panel-overlay" @click.self="showChapterPanel = false">
+        <div v-if="showChapterPanel && (isGroupMode || reportData?.chapters)" class="chapter-panel-overlay" @click.self="showChapterPanel = false">
           <div class="chapter-panel">
             <div class="chapter-panel-header">
               <h3>目录</h3>
               <button @click="showChapterPanel = false" class="chapter-close-btn">✕</button>
             </div>
-            <div class="chapter-list">
+            <!-- 群组模式：展示 groupMemories -->
+            <div v-if="isGroupMode" class="chapter-list">
               <div
-                v-for="(chapter, idx) in reportData.chapters"
+                v-for="(memory, idx) in groupMemories"
+                :key="memory.share_id"
+                class="chapter-item"
+                :class="{ 'is-current': currentGroupChapterIndex === idx + 1 }"
+                @click="onGroupChapterSelect(memory.share_id)"
+              >
+                <div v-if="memory.cover_url" class="chapter-cover">
+                  <img :src="memory.cover_url" :alt="memory.title" />
+                </div>
+                <div class="chapter-info">
+                  <h4 class="chapter-title">第 {{ idx + 1 }} 章 · {{ memory.title }}</h4>
+                  <p class="chapter-meta">{{ memory.author_name }}</p>
+                </div>
+              </div>
+            </div>
+            <!-- 旧式 chapters（向后兼容） -->
+            <div v-else class="chapter-list">
+              <div
+                v-for="(chapter, idx) in reportData?.chapters"
                 :key="idx"
                 class="chapter-item"
                 :class="{ 'is-current': currentChapterIndex === idx }"

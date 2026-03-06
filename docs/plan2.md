@@ -304,7 +304,7 @@ src/
   - 章节标签改为：有群组时显示 `第 N/M 章`（N=当前章，M=群组总章数）；无群组时显示 `第 N/M 段`（原 episode 导航）
   - 风险：**中**（需要准确区分两种导航模式，注意不破坏纯个人片语的播放）
 
-- [ ] **C3** · 播放器汉堡菜单（目录）
+- [x] **C3** · 播放器汉堡菜单（目录） ✓ done
   - 文件：`src/views/PlayView.vue`、`src/views/SharePlayView.vue`
   - 播放器右上角（现有位置附近）增加汉堡图标按钮（`≡`），点击打开侧边/底部目录抽屉
   - 目录内容：列出 `groupMemories` 中所有片语（章节 N · 标题 · 作者名），当前章高亮
@@ -462,7 +462,9 @@ E1 (依赖 A1-A5 + B1-B6 + C1-C4 + D1-D4)
 
 - C2 — `PlayView.vue` + `SharePlayView.vue` 各新增 `isGroupMode`（`groupMemories.length > 1`）、`navigateToPrevChapter`、`navigateToNextChapter`；群组模式下"上一章/下一章"路由跳转到 `/share/:other_share_id`，指示器显示"第 N/M 章"；单片语模式下 episode 导航改称"上一段/下一段"，指示器显示"第 N/M 段"。
 
-**下一次执行**：C3 — 播放器汉堡菜单（目录）：群组上下文存在时在右上角显示汉堡图标，点击弹出列出所有群组片语的目录抽屉，当前章高亮，点击跳转对应 share。
+- C3 — `PlayView.vue` + `SharePlayView.vue` 各新增 `onGroupChapterSelect(shareId)`；章节按钮条件改为 `isGroupMode || reportData?.chapters`；目录面板内容双分支：群组模式显示 `groupMemories`（第 N 章 · 标题 · 作者名，当前章高亮，点击路由跳转），旧式 `chapters` 分支保留向后兼容。
+
+**下一次执行**：C4 — 播放器作者署名显示：群组片语（有 group_id）在卡片右下角显示「作者：author_display_name || username」标签；纯个人片语不显示。
 
 ---
 
