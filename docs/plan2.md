@@ -269,7 +269,7 @@ src/
   - 调用已有接口 `GET /api/couplet-game/list`（如不存在则暂显示"暂无活动"占位文案）
   - 风险：**低**（主要是搬运已有逻辑到 Tab 下方）
 
-- [ ] **B5** · 新建 GroupFolderCard 组件
+- [x] **B5** · 新建 GroupFolderCard 组件 ✓ done
   - 新文件：`src/components/GroupFolderCard.vue`
   - Props：`GroupInfo`（含 group_id, group_name, member_count, max_members, cover_url）
   - 样式：类似 CollectionCard，但右上角显示人数标签 `(N)` 或 `(N/M)`
@@ -455,7 +455,9 @@ E1 (依赖 A1-A5 + B1-B6 + C1-C4 + D1-D4)
 - B3 — `authStore.fetchMyShares()` 新增可选 `type` 参数；`UploadView.vue` 的 `fetchShares()` 改为调用 `fetchMyShares('personal')`，后端 `GET /api/user/shares?type=personal` 已在 A4 实现，只返回 `group_id == null` 的片语。
 - B4 — `UploadView.vue` 新增 `isCoupletShare()` 过滤器（标题含"春联"/"对联"即为活动记录）；`myActivities` computed 从 `myShares` 中过滤对联条目；`myPersonalShares` computed 排除对联条目；"我的片语" Tab 改用 `myPersonalShares` 并简化点击路由；"活动" Tab 展示 `myActivities`，空时显示"暂无活动"占位文案。
 
-**下一次执行**：B5 — 新建 `GroupFolderCard.vue` 组件（群组文件夹卡片，展示 group_id/group_name/member_count/cover_url，点击跳转 `/group/:group_id`）。
+- B5 — 新建 `GroupFolderCard.vue`（群组文件夹卡片）；Props: `GroupInfo`；右上角人数标签 `(N)` / `(N/M)`；点击跳转 `/group/:group_id`；操作按钮：分享（emit share）、删除（仅 creator，emit delete）。
+
+**下一次执行**：B6 — "群组·片语集" Tab 内容（`UploadView.vue` 调用 `GET /api/user/groups` 渲染 `GroupFolderCard` 列表）+ 新建 `GroupView.vue`（`/group/:groupId` 路由，展示群组内所有片语）+ 路由注册。
 
 ---
 
