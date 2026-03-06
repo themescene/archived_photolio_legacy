@@ -329,7 +329,7 @@ src/
     - 有 group_id：调用 `GET /api/group/:group_id/memories` 拿到成员数 N，显示 `(N)` 或 `(N/M)`
   - 风险：**低**
 
-- [ ] **D2** · ShareModal 人数上限设置
+- [x] **D2** · ShareModal 人数上限设置 ✓ done
   - 文件：`src/components/ShareModal.vue`
   - 在邀请编辑区域新增「设置人数上限」折叠输入（默认不展开）：
     - 不设置 = 无限制（默认，显示为"不限"）
@@ -467,7 +467,9 @@ E1 (依赖 A1-A5 + B1-B6 + C1-C4 + D1-D4)
 
 - D1 — 后端 `GET /api/share/:shareId` 新增自引用检测（原始片语若有群组实体则返回 `group_id = share_id`）；`GET /api/group/:id/memories` 响应新增 `max_members` 字段；`ShareModal.vue` 新增 `fetchGroupInfo()`（mount 时 fire & forget），"邀请共同回忆"区域显示：无 `group_id` → "还没有人加入"，有 → `(N)` 或 `(N/M)`。
 
-**下一次执行**：D2 — ShareModal 人数上限设置：在邀请编辑区域新增"设置人数上限"折叠输入，调用 `PUT /api/group/:group_id/max-members`。
+- D2 — `ShareModal.vue` 新增"设置人数上限"折叠区域（仅群组模式可见）：输入数字或留空（不限）→ 调用 `PUT /api/group/:group_id/max-members`；同时废弃旧的 `inviteMaxEditors` 10人上限 stepper（改为 `max_editors: null` 无限制）；新增 `.sm-text-btn` / `.sm-max-members-form` CSS。
+
+**下一次执行**：D3 — 移除旧合并片语 UI + append-section 入口：删除 ShareModal 中"追加章节"按钮，删除 MySharesView 中手动合并片语 UI（如有）。
 
 ---
 
