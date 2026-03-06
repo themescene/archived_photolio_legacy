@@ -149,6 +149,24 @@ const fetchGroupMemories = async (gid: string) => {
   } catch { /* silent */ }
 }
 
+const isGroupMode = computed(() => groupMemories.value.length > 1)
+
+const navigateToPrevChapter = () => {
+  const idx = currentGroupChapterIndex.value // 1-based
+  if (idx > 1) {
+    const prev = groupMemories.value[idx - 2]
+    if (prev) router.push(`/share/${prev.share_id}`)
+  }
+}
+
+const navigateToNextChapter = () => {
+  const idx = currentGroupChapterIndex.value // 1-based
+  if (idx < groupMemories.value.length) {
+    const next = groupMemories.value[idx] // 0-based [idx] = next item
+    if (next) router.push(`/share/${next.share_id}`)
+  }
+}
+
 const buildShareUrl = (shareUrl: string) => `${window.location.origin}${shareUrl}`
 
 const autoSaveShare = async () => {
@@ -330,10 +348,13 @@ onMounted(() => {
 
       <!-- 控制栏 -->
       <div class="controls">
-        <!-- 指示器行：仅多章时显示 -->
-        <div v-if="totalEpisodes > 1 || (currentEpisode && currentEpisode.images.length > 1)" class="ctrl-indicators">
-          <span v-if="totalEpisodes > 1" class="episode-ind">
-            第 {{ currentEpisodeIndex + 1 }} / {{ totalEpisodes }} 章
+        <!-- 指示器行：仅多章/段时显示 -->
+        <div v-if="isGroupMode || totalEpisodes > 1 || (currentEpisode && currentEpisode.images.length > 1)" class="ctrl-indicators">
+          <span v-if="isGroupMode" class="episode-ind">
+            第 {{ currentGroupChapterIndex }} / {{ groupMemories.length }} 章
+          </span>
+          <span v-else-if="totalEpisodes > 1" class="episode-ind">
+            第 {{ currentEpisodeIndex + 1 }} / {{ totalEpisodes }} 段
           </span>
           <span v-if="currentEpisode && currentEpisode.images.length > 1" class="img-ind">
             图 {{ currentImageIndex + 1 }} / {{ currentEpisode.images.length }}
@@ -341,31 +362,53 @@ onMounted(() => {
         </div>
 
         <!-- 主控按钮行 -->
-        <div class="ctrl-main" v-if="totalEpisodes > 1 || hasAudio">
-          <button v-if="totalEpisodes > 1"
-            @click="previousEpisode"
-            class="ctrl-btn nav-btn"
-            :disabled="currentEpisodeIndex === 0">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:middle;margin-right:3px">
-              <polygon points="19,5 9,12 19,19"/><rect x="5" y="5" width="2.5" height="14"/>
-            </svg>上一章
-          </button>
-
-          <button v-if="hasAudio"
-            @click="togglePlay"
-            class="ctrl-btn play-btn">
-            <span v-if="isPlaying">⏸ 暂停</span>
-            <span v-else>▶ 播放</span>
-          </button>
-
-          <button v-if="totalEpisodes > 1"
-            @click="nextEpisode"
-            class="ctrl-btn nav-btn"
-            :disabled="currentEpisodeIndex === totalEpisodes - 1">
-            下一章<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:middle;margin-left:3px">
-              <polygon points="5,5 15,12 5,19"/><rect x="16.5" y="5" width="2.5" height="14"/>
-            </svg>
-          </button>
+        <div class="ctrl-main" v-if="isGroupMode || totalEpisodes > 1 || hasAudio">
+          <!-- 群组模式：跨 share 导航 -->
+          <template v-if="isGroupMode">
+            <button
+              @click="navigateToPrevChapter"
+              class="ctrl-btn nav-btn"
+              :disabled="currentGroupChapterIndex <= 1">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:middle;margin-right:3px">
+                <polygon points="19,5 9,12 19,19"/><rect x="5" y="5" width="2.5" height="14"/>
+              </svg>上一章
+            </button>
+            <button v-if="hasAudio" @click="togglePlay" class="ctrl-btn play-btn">
+              <span v-if="isPlaying">⏸ 暂停</span>
+              <span v-else>▶ 播放</span>
+            </button>
+            <button
+              @click="navigateToNextChapter"
+              class="ctrl-btn nav-btn"
+              :disabled="currentGroupChapterIndex >= groupMemories.length">
+              下一章<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:middle;margin-left:3px">
+                <polygon points="5,5 15,12 5,19"/><rect x="16.5" y="5" width="2.5" height="14"/>
+              </svg>
+            </button>
+          </template>
+          <!-- 单片语模式：episode 导航 -->
+          <template v-else>
+            <button v-if="totalEpisodes > 1"
+              @click="previousEpisode"
+              class="ctrl-btn nav-btn"
+              :disabled="currentEpisodeIndex === 0">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:middle;margin-right:3px">
+                <polygon points="19,5 9,12 19,19"/><rect x="5" y="5" width="2.5" height="14"/>
+              </svg>上一段
+            </button>
+            <button v-if="hasAudio" @click="togglePlay" class="ctrl-btn play-btn">
+              <span v-if="isPlaying">⏸ 暂停</span>
+              <span v-else>▶ 播放</span>
+            </button>
+            <button v-if="totalEpisodes > 1"
+              @click="nextEpisode"
+              class="ctrl-btn nav-btn"
+              :disabled="currentEpisodeIndex === totalEpisodes - 1">
+              下一段<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:middle;margin-left:3px">
+                <polygon points="5,5 15,12 5,19"/><rect x="16.5" y="5" width="2.5" height="14"/>
+              </svg>
+            </button>
+          </template>
         </div>
 
         <!-- 底部功能行 -->
