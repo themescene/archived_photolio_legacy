@@ -999,6 +999,29 @@
 .is-dark .tab-placeholder-text { color: #fff; }
 .is-light .tab-placeholder-text { color: #333; }
 
+/* ==================== 待加入群组提示条 ==================== */
+.pending-group-notice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 1.1rem;
+  border-radius: 12px;
+  font-size: 0.88rem;
+  font-weight: 500;
+  margin-bottom: 0.5rem;
+}
+.is-dark .pending-group-notice {
+  background: rgba(102, 126, 234, 0.18);
+  border: 1px solid rgba(102, 126, 234, 0.4);
+  color: rgba(200, 210, 255, 0.92);
+}
+.is-light .pending-group-notice {
+  background: rgba(102, 126, 234, 0.1);
+  border: 1px solid rgba(102, 126, 234, 0.3);
+  color: rgba(60, 80, 180, 0.9);
+}
+.pending-group-icon { font-size: 1rem; }
+
 /* ==================== 春联卡片 ==================== */
 .couplet-card {
   background: linear-gradient(135deg, #AA381E 0%, #C41E3A 100%) !important;

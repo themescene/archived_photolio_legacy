@@ -833,6 +833,11 @@ watch(activeTab, (tab) => {
         </div>
       </main>
 
+      <div v-if="currentView === 'UPLOAD' && reportStore.pendingGroupId" class="pending-group-notice">
+        <span class="pending-group-icon">👥</span>
+        正在为「{{ reportStore.pendingGroupName || '片语集' }}」创建你的片语
+      </div>
+
       <UploadDropzone v-if="currentView === 'UPLOAD'" @file-change="handleImageSelect" />
 
       <main v-if="currentView === 'COMPOSE'" class="view-container compose-view">

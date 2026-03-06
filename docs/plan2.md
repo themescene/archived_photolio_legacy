@@ -344,7 +344,7 @@ src/
   - 保留后端接口代码（旧数据兼容），仅移除前端入口
   - 风险：**低**（删除 UI，不破坏数据）
 
-- [ ] **D4** · 接受邀请后引导新建片语（含 group_id 传递）
+- [x] **D4** · 接受邀请后引导新建片语（含 group_id 传递） ✓ done
   - 文件：`src/views/SharePlayView.vue`、`src/views/UploadView.vue`、`src/stores/report.ts`
   - 访问 `/share/:shareId/:inviteCode` 时：
     1. 调用 `POST /api/share/:shareId/join-group`（验证邀请码+人数），返回 `group_id`
@@ -471,7 +471,9 @@ E1 (依赖 A1-A5 + B1-B6 + C1-C4 + D1-D4)
 
 - D3 — `ShareModal.vue` 删除 `canAddSection`、`appendSection` 及"追加我的段落"表单（保留只读提示）；`MySharesView.vue` 删除"合并精彩瞬间"选择模式、merge 对话框及相关 JS/CSS（-447 行）。
 
-**下一次执行**：D4 — 接受邀请后引导新建片语（含 group_id 传递）：访问 `/share/:shareId/:inviteCode` 时调用 `POST /api/share/:shareId/join-group`，返回 group_id 存入 Pinia，保存片语时携带。
+- D4 — `SharePlayView.vue` 的 `consumeInviteCode` 改为调用 `POST /api/share/:shareId/join-group`（含 `invite_code` body）；成功后将 `group_id` + `group_name` 存入 `reportStore.pendingGroupId/pendingGroupName`，显示固定横幅「已加入「群组名」·开始写你的片语」并提供跳转按钮（`/?action=upload`）；`report.ts` 新增 `pendingGroupId`/`pendingGroupName` ref，`saveShare()` 保存时自动携带 `group_id` 并在成功后清除；`UploadView.vue` 在 UPLOAD 阶段展示「正在为 xxx 创建你的片语」提示条。
+
+**下一次执行**：E1 — 联调测试（用户手动验证全流程）。
 
 ---
 

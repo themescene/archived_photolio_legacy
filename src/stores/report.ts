@@ -40,6 +40,10 @@ export const useReportStore = defineStore('report', () => {
   // 模板偏好（null = 自动，由 AI 决定）
   const preferredTemplate = ref<TemplateType | null>(null)
 
+  // 待加入的群组（通过邀请链接进入后设置，保存片语时携带）
+  const pendingGroupId = ref<string | null>(null)
+  const pendingGroupName = ref<string | null>(null)
+
   // API基础URL（可配置）
   const apiBaseUrl = ref(API_BASE)
 
@@ -323,7 +327,8 @@ export const useReportStore = defineStore('report', () => {
         body: JSON.stringify({
           session_id: sessionId.value,
           report: reportToSave,
-          cover_thumbnail: coverThumbnail  // 传递缩略图URL
+          cover_thumbnail: coverThumbnail,  // 传递缩略图URL
+          ...(pendingGroupId.value ? { group_id: pendingGroupId.value } : {})
         })
       })
 
@@ -334,6 +339,9 @@ export const useReportStore = defineStore('report', () => {
       const result = await response.json()
 
       if (result.status === 'success' && result.data) {
+        // 保存成功后清除待加入群组状态
+        pendingGroupId.value = null
+        pendingGroupName.value = null
         return result.data as ShareInfo
       } else {
         throw new Error(result.message || '保存分享失败')
@@ -545,6 +553,8 @@ export const useReportStore = defineStore('report', () => {
     selectedStyle,       // 文风选择（StyleKey | null）
     preferredTemplate,   // 模板偏好（TemplateType | null，null = 自动）
     apiBaseUrl,
+    pendingGroupId,      // 待加入群组 ID（邀请链接加入后设置）
+    pendingGroupName,    // 待加入群组名称
 
     // Computed
     totalRounds,

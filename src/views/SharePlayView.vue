@@ -3,6 +3,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { usePlayer } from '@/composables/usePlayer'
 import { useAuthStore } from '@/stores/auth'
+import { useReportStore } from '@/stores/report'
 import ShareModal from '@/components/ShareModal.vue'
 import type { AnnualReportData, EditPermissions, GroupMemory } from '@/types'
 
@@ -15,6 +16,7 @@ const props = defineProps<{
 
 const router = useRouter()
 const authStore = useAuthStore()
+const reportStore = useReportStore()
 
 const reportData = ref<AnnualReportData | null>(null)
 const isLoading = ref(true)
@@ -191,7 +193,9 @@ const saveToCollection = async () => {
 
 // ── 协同编辑权限 ──
 const editPerms = ref<EditPermissions | null>(null)
-const inviteJoinMsg = ref('')  // 邀请码使用结果提示
+const inviteJoinMsg = ref('')   // 错误/提示 Toast
+const joinGroupSuccess = ref(false)   // 成功加入群组，显示 CTA 横幅
+const joinedGroupName = ref('')
 
 /** 获取当前用户对该分享的权限 */
 const fetchPerms = async () => {
@@ -207,7 +211,7 @@ const fetchPerms = async () => {
   } catch { /* ignore */ }
 }
 
-/** 通过邀请码加入编辑（如果 URL 包含邀请码且用户已登录） */
+/** 通过邀请码加入群组（D4：调用 join-group API，引导新建片语） */
 const consumeInviteCode = async () => {
   if (!props.inviteCode) return
   if (!authStore.isLoggedIn) {
@@ -217,19 +221,31 @@ const consumeInviteCode = async () => {
   const token = localStorage.getItem('auth_token')
   try {
     const res = await fetch(
-      `${apiBaseUrl}/share/${props.shareId}/join/${props.inviteCode}`,
-      { method: 'POST', headers: { Authorization: `Bearer ${token}` } }
+      `${apiBaseUrl}/share/${props.shareId}/join-group`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ invite_code: props.inviteCode })
+      }
     )
     const j = await res.json()
     if (j.status === 'success') {
-      inviteJoinMsg.value = j.data?.already_editor ? '你已是该文档的编辑者' : '成功加入编辑！'
-      await fetchPerms()
+      const gid: string = j.data.group_id
+      const gname: string = j.data.group_name || '片语集'
+      reportStore.pendingGroupId = gid
+      reportStore.pendingGroupName = gname
+      joinedGroupName.value = gname
+      joinGroupSuccess.value = true
     } else {
       inviteJoinMsg.value = j.message || '邀请码无效'
     }
   } catch {
     inviteJoinMsg.value = '网络错误，请稍后重试'
   }
+}
+
+const goCreateMemory = () => {
+  router.push('/?action=upload')
 }
 
 const loadReport = async () => {
@@ -274,10 +290,23 @@ onMounted(async () => {
 <template>
   <div class="play-container" :class="{ 'full-height': !hasStarted || isLandscape }">
 
-    <!-- 邀请码处理结果 Toast -->
+    <!-- 邀请码错误 Toast -->
     <Transition name="fade">
       <div v-if="inviteJoinMsg" class="invite-toast" @click="inviteJoinMsg = ''">
         {{ inviteJoinMsg }}
+      </div>
+    </Transition>
+
+    <!-- 加入群组成功横幅 -->
+    <Transition name="fade">
+      <div v-if="joinGroupSuccess" class="join-group-banner">
+        <div class="join-group-banner-text">
+          <span class="join-group-icon">✨</span>
+          已加入「{{ joinedGroupName }}」
+        </div>
+        <button class="join-group-create-btn" @click="goCreateMemory">
+          开始写你的片语 →
+        </button>
       </div>
     </Transition>
 
@@ -509,7 +538,7 @@ onMounted(async () => {
     <Transition name="fade">
       <div v-if="showAuthModal" class="auth-modal-overlay" @click.self="showAuthModal = false">
         <div class="auth-modal-card">
-          <p class="auth-modal-title">登录以接受编辑邀请</p>
+          <p class="auth-modal-title">登录后加入群组·写你的片语</p>
           <div class="auth-modal-tabs">
             <button :class="{ active: !authIsRegister }" @click="authIsRegister = false; authError = ''">登录</button>
             <button :class="{ active: authIsRegister }" @click="authIsRegister = true; authError = ''">注册</button>
@@ -720,6 +749,48 @@ onMounted(async () => {
   box-shadow: 0 4px 16px rgba(0,0,0,0.3);
   backdrop-filter: blur(8px);
 }
+
+/* 加入群组成功横幅 */
+.join-group-banner {
+  position: fixed;
+  bottom: 100px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9999;
+  background: rgba(20, 20, 40, 0.96);
+  border: 1px solid rgba(102, 126, 234, 0.5);
+  border-radius: 16px;
+  padding: 14px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  backdrop-filter: blur(12px);
+  min-width: 220px;
+  max-width: 90vw;
+}
+.join-group-banner-text {
+  font-size: 0.92rem;
+  color: rgba(255,255,255,0.9);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.join-group-icon { font-size: 1rem; }
+.join-group-create-btn {
+  padding: 0.55rem 1.4rem;
+  background: rgba(102, 126, 234, 0.75);
+  border: 1px solid rgba(102, 126, 234, 0.9);
+  color: white;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.2s;
+  white-space: nowrap;
+}
+.join-group-create-btn:hover { opacity: 0.85; }
 .fade-enter-active, .fade-leave-active { transition: opacity 0.3s; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
 
