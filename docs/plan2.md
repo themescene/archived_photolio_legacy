@@ -216,7 +216,7 @@ src/
 
 ### B 阶段：前端 — 主页三 Tab 体系
 
-- [ ] **B1** · 新增 Tab 状态 + 类型定义
+- [x] **B1** · 新增 Tab 状态 + 类型定义 ✓ done
   - 文件：`src/views/UploadView.vue`、`src/types/index.ts`
   - 在 `types/index.ts` 末尾追加：
     ```ts
@@ -449,7 +449,9 @@ E1 (依赖 A1-A5 + B1-B6 + C1-C4 + D1-D4)
 - A4 — 新增 4 个 API 端点：`POST /api/share/<id>/join-group`、`GET /api/user/groups`、`GET /api/group/<id>/memories`、`PUT /api/group/<id>/max-members`。同时：`container.py` 注入 `FileGroupRepository` + `GroupService`；`ShareService.save_share()` 新增可选 `group_id` 参数；`ShareService.get_user_shares()` 新增 `share_type` 过滤（`?type=personal`）。测试：130 passed，1 pre-existing fail（无关）。
 - A5 — 新增 `test_group_service.py`，29 个用例全部通过（`create_group` 幂等、`get_group_memories` 排序+chapter_index、`get_member_count`、`update_max_members` 权限+数量校验、`validate_join` 邀请码+人数限制、`get_user_groups` creator/member 角色）。总计：159 passed，1 pre-existing fail（无关）。
 
-**下一次执行**：B1 — 在 `src/types/index.ts` 新增 `HomeTab`、`GroupInfo`、`GroupMemory` 类型；在 `src/views/UploadView.vue` 新增 `activeTab = ref<HomeTab>('personal')` 状态。
+- B1 — `types/index.ts` 新增 `HomeTab`、`GroupInfo`、`GroupMemory` 类型；`UploadView.vue` 新增 `activeTab = ref<HomeTab>('personal')`。
+
+**下一次执行**：B2 — 主页 Tab UI（含移动端滑动）：在 `NewPianyuCard` 下方新增 Tab 栏 HTML + CSS + touchstart/touchend 滑动切换逻辑。
 
 ---
 
