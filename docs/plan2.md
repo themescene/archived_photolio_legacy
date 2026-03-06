@@ -291,7 +291,7 @@ src/
 
 ### C 阶段：前端 — 播放器群组章节导航
 
-- [ ] **C1** · 播放器加载群组上下文
+- [x] **C1** · 播放器加载群组上下文 ✓ done
   - 文件：`src/views/PlayView.vue`、`src/views/SharePlayView.vue`
   - 如果当前 share 有 `group_id`，则在加载 share 数据后，额外调用 `GET /api/group/:group_id/memories` 拿到群组章节列表（`groupMemories: GroupMemory[]`）
   - 计算当前 share 在章节列表中的位置：`currentChapterIndex = groupMemories.findIndex(m => m.share_id === shareId) + 1`
@@ -458,7 +458,9 @@ E1 (依赖 A1-A5 + B1-B6 + C1-C4 + D1-D4)
 - B5 — 新建 `GroupFolderCard.vue`（群组文件夹卡片）；Props: `GroupInfo`；右上角人数标签 `(N)` / `(N/M)`；点击跳转 `/group/:group_id`（附 `?name=` query param）；操作按钮：分享（emit share）、删除（仅 creator，emit delete）。
 - B6 — `UploadView.vue` 新增 `fetchGroups()`（调用 `GET /api/user/groups`）、`onGroupShare/onGroupDelete` 处理函数、`watch(activeTab)` 懒加载群组；"群组·片语集" Tab 替换为真实 `GroupFolderCard` 列表；新建 `GroupView.vue`（`/group/:groupId`）：顶部群组名+人数+编辑上限按钮，列表调用 `GET /api/group/:groupId/memories` 渲染 `CollectionCard`；路由 `/group/:groupId` 注册。
 
-**下一次执行**：C1 — 播放器（`PlayView.vue`、`SharePlayView.vue`）加载群组上下文：若当前 share 有 `group_id`，额外调用 `GET /api/group/:group_id/memories` 拿到 `groupMemories[]`，计算 `currentChapterIndex`。
+- C1 — 后端 `GET /api/share/:shareId` + `POST /api/share/save` 响应新增 `group_id` 字段；`ShareInfo` 类型新增 `group_id?: string | null`；`PlayView.vue` + `SharePlayView.vue` 各新增 `groupId`、`groupMemories`、`currentGroupChapterIndex`、`fetchGroupMemories()`，在加载 share 后若 `group_id` 存在则调用 `GET /api/group/:group_id/memories` 填充章节列表。
+
+**下一次执行**：C2 — 播放器章节导航按钮：有群组上下文时"上一章/下一章"改为跨 share 路由跳转；章节指示器改为"第 N/M 章"（群组模式）vs"第 N/M 段"（单片语模式）。
 
 ---
 

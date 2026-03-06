@@ -170,6 +170,7 @@ export interface VersionSnapshot {
 export interface ShareInfo {
   share_id: string
   share_url: string
+  group_id?: string | null  // 所属群组 ID（若此片语属于某群组）
 }
 
 // 分享列表项（我的分享页面用）

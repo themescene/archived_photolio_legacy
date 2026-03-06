@@ -6,7 +6,8 @@ import { useAuthStore } from '@/stores/auth'
 import { usePlayer } from '@/composables/usePlayer'
 import { useShareExport } from '@/composables/useShareExport'
 import ShareModal from '@/components/ShareModal.vue'
-import type { ShareInfo } from '@/types'
+import type { ShareInfo, GroupMemory } from '@/types'
+import { API_BASE } from '@/constants/api'
 
 const router = useRouter()
 const reportStore = useReportStore()
@@ -129,6 +130,25 @@ const shareError = ref('')
 const copySuccess = ref(false)
 const fullShareUrl = ref('')
 
+// ── 群组上下文 ──
+const groupId = ref<string | null>(null)
+const groupMemories = ref<GroupMemory[]>([])
+
+const currentGroupChapterIndex = computed(() => {
+  if (!groupMemories.value.length) return 0
+  return groupMemories.value.findIndex(m => m.share_id === shareInfo.value?.share_id) + 1
+})
+
+const fetchGroupMemories = async (gid: string) => {
+  try {
+    const res = await fetch(`${API_BASE}/group/${gid}/memories`)
+    const j = await res.json()
+    if (j.status === 'success') {
+      groupMemories.value = j.data.memories || []
+    }
+  } catch { /* silent */ }
+}
+
 const buildShareUrl = (shareUrl: string) => `${window.location.origin}${shareUrl}`
 
 const autoSaveShare = async () => {
@@ -139,6 +159,12 @@ const autoSaveShare = async () => {
     const result = await reportStore.saveShare()
     shareInfo.value = result
     fullShareUrl.value = buildShareUrl(result.share_url)
+    // 加载群组上下文（若此片语属于某群组）
+    const gid = result.group_id || null
+    if (gid) {
+      groupId.value = gid
+      await fetchGroupMemories(gid)
+    }
   } catch (error) {
     shareError.value = '保存失败，请稍后重试'
     console.error('自动保存分享失败:', error)

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { usePlayer } from '@/composables/usePlayer'
 import { useAuthStore } from '@/stores/auth'
 import ShareModal from '@/components/ShareModal.vue'
-import type { AnnualReportData, EditPermissions } from '@/types'
+import type { AnnualReportData, EditPermissions, GroupMemory } from '@/types'
 
 type TabKey = 'share' | 'edit' | 'history'
 
@@ -12,6 +13,7 @@ const props = defineProps<{
   inviteCode?: string  // 可选，邀请编辑码（来自 /share/:shareId/:inviteCode）
 }>()
 
+const router = useRouter()
 const authStore = useAuthStore()
 
 const reportData = ref<AnnualReportData | null>(null)
@@ -19,6 +21,25 @@ const isLoading = ref(true)
 const loadError = ref('')
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || '/api'
+
+// ── 群组上下文 ──
+const groupId = ref<string | null>(null)
+const groupMemories = ref<GroupMemory[]>([])
+
+const currentGroupChapterIndex = computed(() => {
+  if (!groupMemories.value.length) return 0
+  return groupMemories.value.findIndex(m => m.share_id === props.shareId) + 1
+})
+
+const fetchGroupMemories = async (gid: string) => {
+  try {
+    const res = await fetch(`${apiBaseUrl}/group/${gid}/memories`)
+    const j = await res.json()
+    if (j.status === 'success') {
+      groupMemories.value = j.data.memories || []
+    }
+  } catch { /* silent */ }
+}
 
 const {
   currentEpisodeIndex,
@@ -192,6 +213,12 @@ const loadReport = async () => {
     const result = await response.json()
     if (result.status === 'success' && result.data?.report) {
       reportData.value = result.data.report
+      // 加载群组上下文
+      const gid = result.data.group_id || null
+      if (gid) {
+        groupId.value = gid
+        await fetchGroupMemories(gid)
+      }
     } else {
       loadError.value = '数据格式错误'
     }
