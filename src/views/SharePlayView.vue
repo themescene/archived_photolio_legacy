@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { usePlayer } from '@/composables/usePlayer'
 import { useAuthStore } from '@/stores/auth'
@@ -258,11 +258,18 @@ const loadReport = async () => {
     const result = await response.json()
     if (result.status === 'success' && result.data?.report) {
       reportData.value = result.data.report
-      // 加载群组上下文
+      // 加载群组上下文（同群组章节切换时复用已有 groupMemories，避免重复请求）
       const gid = result.data.group_id || null
       if (gid) {
-        groupId.value = gid
-        await fetchGroupMemories(gid)
+        if (gid !== groupId.value) {
+          groupId.value = gid
+          await fetchGroupMemories(gid)
+        } else {
+          groupId.value = gid  // 同群组：沿用已缓存的 groupMemories
+        }
+      } else {
+        groupId.value = null
+        groupMemories.value = []
       }
     } else {
       loadError.value = '数据格式错误'
@@ -272,6 +279,23 @@ const loadReport = async () => {
     console.error('加载分享失败:', error)
   }
 }
+
+// 群组章节切换：路由复用组件时 shareId prop 变化，重新加载报告
+watch(() => props.shareId, async () => {
+  isLoading.value = true
+  loadError.value = ''
+  reportData.value = null
+  currentEpisodeIndex.value = 0
+  currentImageIndex.value = 0
+  hasStarted.value = false
+  isPlaying.value = false
+  try {
+    await loadReport()
+    if (reportData.value) startCoverRotation()
+  } finally {
+    isLoading.value = false
+  }
+})
 
 onMounted(async () => {
   try {
