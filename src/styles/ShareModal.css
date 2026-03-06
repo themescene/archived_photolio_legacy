@@ -421,3 +421,14 @@
   cursor: pointer; transition: background .15s;
 }
 .sm-question-btn:hover { background: rgba(255,255,255,.14); }
+
+/* 人数上限设置 */
+.sm-max-members-section { margin: .5rem 0; }
+.sm-text-btn {
+  background: none; border: none; color: #aaa; font-size: .82rem; cursor: pointer;
+  padding: .2rem 0; display: flex; align-items: center; gap: .25rem;
+  transition: color .15s;
+}
+.sm-text-btn:hover { color: #ddd; }
+.sm-current-limit { opacity: .7; font-size: .78rem; }
+.sm-max-members-form { margin-top: .4rem; padding: .5rem .75rem; background: rgba(255,255,255,.04); border-radius: .5rem; }

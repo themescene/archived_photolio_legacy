@@ -41,7 +41,6 @@ const themeStore = useThemeStore()
 const activeTab = ref<TabKey>(props.initialTab ?? 'share')
 
 // ── 分享链接 ──
-const inviteMaxEditors = ref(1)
 const inviteCode = ref('')
 const inviteLoading = ref(false)
 const inviteError = ref('')
@@ -67,7 +66,7 @@ const generateInviteLink = async () => {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${localStorage.getItem('auth_token') || ''}`
       },
-      body: JSON.stringify({ max_editors: inviteMaxEditors.value })
+      body: JSON.stringify({ max_editors: null })
     })
     const j = await res.json()
     if (j.status === 'success') {
@@ -108,6 +107,47 @@ const fetchGroupInfo = async () => {
     }
   } catch { /* ignore */ }
   groupInfoLoaded.value = true
+}
+
+// 人数上限设置
+const maxMembersShown = ref(false)
+const maxMembersInput = ref('')
+const maxMembersSaving = ref(false)
+const maxMembersError = ref('')
+const maxMembersSuccess = ref(false)
+
+const updateMaxMembers = async () => {
+  if (!shareGroupId.value) return
+  const tok = localStorage.getItem('auth_token')
+  if (!tok) return
+  const val = maxMembersInput.value.trim()
+  const newMax = val === '' ? null : parseInt(val, 10)
+  if (newMax !== null && (isNaN(newMax) || newMax < groupMemberCount.value)) {
+    maxMembersError.value = `人数上限不能少于当前成员数（${groupMemberCount.value}）`
+    return
+  }
+  maxMembersSaving.value = true
+  maxMembersError.value = ''
+  try {
+    const res = await fetch(`${API_BASE}/group/${shareGroupId.value}/max-members`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${tok}` },
+      body: JSON.stringify({ max_members: newMax }),
+    })
+    const j = await res.json()
+    if (j.status === 'success') {
+      groupMaxMembers.value = newMax
+      maxMembersSuccess.value = true
+      maxMembersShown.value = false
+      setTimeout(() => { maxMembersSuccess.value = false }, 2000)
+    } else {
+      maxMembersError.value = j.message || '设置失败'
+    }
+  } catch {
+    maxMembersError.value = '网络错误'
+  } finally {
+    maxMembersSaving.value = false
+  }
 }
 
 // ── 编辑权限 ──
@@ -682,13 +722,30 @@ onUnmounted(async () => {
               <span v-else class="sm-member-none">还没有人加入</span>
             </div>
 
-          <!-- 人数选择 -->
-            <div class="sm-invite-count-row">
-              <span class="sm-invite-count-label">可邀请人数</span>
-              <div class="sm-stepper">
-                <button class="sm-step-btn" @click="inviteMaxEditors = Math.max(1, inviteMaxEditors - 1)" :disabled="inviteMaxEditors <= 1">−</button>
-                <span class="sm-step-val">{{ inviteMaxEditors }}</span>
-                <button class="sm-step-btn" @click="inviteMaxEditors = Math.min(10, inviteMaxEditors + 1)" :disabled="inviteMaxEditors >= 10">+</button>
+            <!-- 设置人数上限（有群组时可见） -->
+            <div v-if="shareGroupId && groupInfoLoaded" class="sm-max-members-section">
+              <button class="sm-text-btn" @click="maxMembersShown = !maxMembersShown">
+                {{ maxMembersShown ? '▾' : '▸' }} 设置人数上限
+                <span class="sm-current-limit">（当前：{{ groupMaxMembers !== null ? groupMaxMembers + ' 人' : '不限' }}）</span>
+              </button>
+              <div v-if="maxMembersShown" class="sm-max-members-form">
+                <p class="sm-hint">留空表示不限人数；设置后群组总人数不可超过此上限</p>
+                <div style="display:flex;gap:.5rem;align-items:center;margin-top:.5rem">
+                  <input
+                    class="sm-input"
+                    v-model="maxMembersInput"
+                    type="number"
+                    :min="groupMemberCount"
+                    placeholder="留空 = 不限"
+                    style="width:100px"
+                  />
+                  <button class="sm-step-btn" @click="maxMembersInput = ''" style="padding:0 10px">不限</button>
+                  <button class="sm-save-btn" @click="updateMaxMembers" :disabled="maxMembersSaving" style="margin-top:0;flex:0 0 auto">
+                    {{ maxMembersSaving ? '保存中...' : '确认' }}
+                  </button>
+                </div>
+                <p v-if="maxMembersError" class="sm-error">{{ maxMembersError }}</p>
+                <p v-if="maxMembersSuccess" class="sm-success">✓ 已更新</p>
               </div>
             </div>
 
@@ -702,7 +759,7 @@ onUnmounted(async () => {
               <input class="sm-link-input" readonly :value="inviteLink" @focus="($event.target as HTMLInputElement).select()" />
               <button class="sm-copy-btn" @click="copyInviteLink" :disabled="isExporting">{{ isExporting ? '生成中…' : '分享长图' }}</button>
             </div>
-            <p v-if="inviteLink" class="sm-hint warn">⚠️ 此链接只能使用 {{ inviteMaxEditors }} 次，请分享给信任的人</p>
+            <p v-if="inviteLink" class="sm-hint warn">⚠️ 请将此链接分享给信任的人</p>
           </div>
 
           <div class="sm-divider"></div>
