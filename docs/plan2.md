@@ -155,7 +155,7 @@ src/
 
 ### A 阶段：后端 — 群组数据模型与接口
 
-- [ ] **A1** · 扩展 ShareEntity，新增 group 相关字段
+- [x] **A1** · 扩展 ShareEntity，新增 group 相关字段 ✓ done
   - 文件：`arbackend/src/data/entities/share_entity.py`
   - 改动：
     - `group_id: Optional[str] = None` — 所属群组 ID（= 发起邀请的原始 share_id）
@@ -442,11 +442,10 @@ E1 (依赖 A1-A5 + B1-B6 + C1-C4 + D1-D4)
 
 ## 当前状态
 
-**已完成**：无（本轮尚未开始）。
+**已完成**：A1 — 扩展 ShareEntity，新增 `group_id`、`max_members`、`author_display_name` 字段。`to_dict` / `from_dict` 均已更新，旧数据用 `.get()` 安全读取，默认 None。测试结果：130 passed，1 pre-existing fail（`is_owner` KeyError，与本次改动无关）。
 
-**下一次执行**：A1 — 扩展 ShareEntity，新增 `group_id`、`max_members`、`author_display_name` 字段（`arbackend/src/data/entities/share_entity.py`）。
-- 向后兼容：`from_dict` 用 `.get()` 读取，旧数据不受影响
-- 执行完 A1 后，运行 `pytest arbackend/tests/ -v` 确认 131 个旧测试全部通过
+**下一次执行**：A2 — 新建 GroupEntity + IGroupRepository 接口 + FileGroupRepository（存储于 `data/groups/{group_id}.json`）。
+- 新增文件：`arbackend/src/data/entities/group_entity.py`、`arbackend/src/data/repositories/interfaces/i_group_repository.py`、`arbackend/src/data/repositories/file/file_group_repository.py`
 
 ---
 
