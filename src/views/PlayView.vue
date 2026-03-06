@@ -156,6 +156,12 @@ const fetchGroupMemories = async (gid: string) => {
 
 const isGroupMode = computed(() => groupMemories.value.length > 1)
 
+const currentShareAuthorName = computed(() => {
+  if (!groupId.value) return null
+  const m = groupMemories.value.find(m => m.share_id === shareInfo.value?.share_id)
+  return m?.author_name || null
+})
+
 const navigateToPrevChapter = () => {
   const idx = currentGroupChapterIndex.value // 1-based
   if (idx > 1) {
@@ -330,8 +336,8 @@ onMounted(() => {
               :images="currentImages"
               :currentImageIndex="currentImageIndex"
             />
-            <div v-if="currentEpisode.author_display_name" class="episode-author-badge">
-              ✍️ {{ currentEpisode.author_display_name }}
+            <div v-if="currentShareAuthorName" class="episode-author-badge">
+              作者：{{ currentShareAuthorName }}
             </div>
           </div>
         </Transition>
