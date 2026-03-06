@@ -337,7 +337,7 @@ src/
   - 旧的 max_participants（10 人上限）逻辑废弃，改为本新逻辑
   - 风险：**低**
 
-- [ ] **D3** · 移除旧合并片语 UI + append-section 入口
+- [x] **D3** · 移除旧合并片语 UI + append-section 入口 ✓ done
   - 文件：`src/components/ShareModal.vue`、`src/views/MySharesView.vue`（如有合并 UI）
   - 删除 ShareModal 中"追加章节"按钮（旧 append-section 入口）
   - 删除 MySharesView 中手动合并片语的 UI（如有）
@@ -469,7 +469,9 @@ E1 (依赖 A1-A5 + B1-B6 + C1-C4 + D1-D4)
 
 - D2 — `ShareModal.vue` 新增"设置人数上限"折叠区域（仅群组模式可见）：输入数字或留空（不限）→ 调用 `PUT /api/group/:group_id/max-members`；同时废弃旧的 `inviteMaxEditors` 10人上限 stepper（改为 `max_editors: null` 无限制）；新增 `.sm-text-btn` / `.sm-max-members-form` CSS。
 
-**下一次执行**：D3 — 移除旧合并片语 UI + append-section 入口：删除 ShareModal 中"追加章节"按钮，删除 MySharesView 中手动合并片语 UI（如有）。
+- D3 — `ShareModal.vue` 删除 `canAddSection`、`appendSection` 及"追加我的段落"表单（保留只读提示）；`MySharesView.vue` 删除"合并精彩瞬间"选择模式、merge 对话框及相关 JS/CSS（-447 行）。
+
+**下一次执行**：D4 — 接受邀请后引导新建片语（含 group_id 传递）：访问 `/share/:shareId/:inviteCode` 时调用 `POST /api/share/:shareId/join-group`，返回 group_id 存入 Pinia，保存片语时携带。
 
 ---
 
