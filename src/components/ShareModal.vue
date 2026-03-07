@@ -993,7 +993,7 @@ onUnmounted(async () => {
           </div>
 
           <div v-else-if="versions.length === 0" class="sm-notice">
-            <p>暂无版本快照。<br>每次编辑保存后���自动生成快照（最多保留 5 个）。</p>
+            <p>暂无版本快照。<br>每次编辑保存后自动生成快照（最多保留 5 个）。</p>
           </div>
 
           <div v-else class="sm-version-list">

@@ -461,4 +461,4 @@
   flex-wrap: nowrap;
 }
 .sm-author-input { flex: 1; min-width: 0; }
-.sm-author-row .sm-save-btn { flex-shrink: 0; white-space: nowrap; margin-top: 0 !important; }
+.sm-author-row .sm-save-btn { flex-shrink: 0; white-space: nowrap; margin-top: 0 !important; width: auto; }

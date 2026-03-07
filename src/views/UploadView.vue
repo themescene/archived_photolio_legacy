@@ -734,6 +734,7 @@ onMounted(() => {
 
   if (authStore.isLoggedIn) {
     fetchShares()
+    fetchGroups()
   }
 
   if (route.query.action === 'upload') {
@@ -1076,7 +1077,7 @@ watch(activeTab, (tab) => {
 
         <footer class="compose-footer-actions">
           <button @click="handleFinish" :disabled="isGenerating || styleLoading" class="submit-finish-btn">
-            {{ styleLoading ? '文风处理中...' : isGenerating ? '生成中...' : '完成' }}
+            {{ styleLoading ? '文风处理中...' : isGenerating ? '回忆中...' : '完成' }}
           </button>
         </footer>
       </main>
