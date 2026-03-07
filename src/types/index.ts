@@ -121,6 +121,8 @@ export interface Episode {
   author_display_name?: string
   /** 追加录音列表（按时间顺序播放）*/
   audio_segments?: AudioSegment[]
+  /** 是否在成品中展示播放录音按钮；undefined/true 表示展示（默认），false 表示隐藏 */
+  show_audio?: boolean
 }
 
 // 目录章节（仅合并报告有此字段）

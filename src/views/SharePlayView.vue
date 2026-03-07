@@ -126,6 +126,9 @@ onUnmounted(() => window.removeEventListener('resize', onResize))
 // 是否有音频
 const hasAudio = computed(() => Boolean(currentEpisode.value?.audio_url))
 
+// 是否展示播放录音按钮（show_audio 明确为 false 时隐藏，默认展示）
+const showPlayButton = computed(() => hasAudio.value && currentEpisode.value?.show_audio !== false)
+
 // 分享设置面板
 const showShareModal = ref(false)
 const shareModalTab = ref<TabKey>('share')
@@ -442,7 +445,7 @@ onMounted(async () => {
           </div>
 
           <!-- 主控按钮行 -->
-          <div class="ctrl-main" v-if="isGroupMode || totalEpisodes > 1 || hasAudio">
+          <div class="ctrl-main" v-if="isGroupMode || totalEpisodes > 1 || showPlayButton">
             <!-- 群组模式：跨 share 导航 -->
             <template v-if="isGroupMode">
               <button
@@ -451,7 +454,7 @@ onMounted(async () => {
                 :disabled="currentGroupChapterIndex <= 1">
                 ⏮ 上一章
               </button>
-              <button v-if="hasAudio" @click="togglePlay" class="ctrl-btn play-btn">
+              <button v-if="showPlayButton" @click="togglePlay" class="ctrl-btn play-btn">
                 <span v-if="isPlaying">⏸ 暂停</span>
                 <span v-else>▶ 播放</span>
               </button>
@@ -470,7 +473,7 @@ onMounted(async () => {
                 :disabled="currentEpisodeIndex === 0">
                 ⏮ 上一段
               </button>
-              <button v-if="hasAudio" @click="togglePlay" class="ctrl-btn play-btn">
+              <button v-if="showPlayButton" @click="togglePlay" class="ctrl-btn play-btn">
                 <span v-if="isPlaying">⏸ 暂停</span>
                 <span v-else>▶ 播放</span>
               </button>
