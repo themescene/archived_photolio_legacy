@@ -512,6 +512,10 @@ E1 (依赖 A1-A5 + B1-B6 + C1-C4 + D1-D4)
     - 后端新增 `PUT /api/share/<id>/author-name` 轻量端点（无需 edit lock，仅鉴权），供 ShareModal 保存署名。
     - `ShareModal.vue` 新增 `authorDisplayName` ref，在 `fetchGroupInfo()` 中从接口加载；Share Tab 新增"我的署名"输入区（登录用户+群组模式可见）；Edit Tab 新增署名输入框（当前片语可编辑时可见）；`saveEdit()` 的 updates payload 附带 `author_display_name`；`saveAuthorName()` 调用新的 `PUT /author-name` 端点。`ShareModal.css` 新增 `.sm-author-section`、`.sm-author-row`、`.sm-author-input` 样式。
 
+- E4 — **生产环境 Bug 修复**：
+  1. **"展示录音"开关无效**：`ShareModal.vue` 保存成功后本会 `window.location.reload()`，导致 `PlayView` 从 localStorage 恢复旧 `reportData`（不含 `show_audio: false`），按钮仍然显示。修复：删除 `window.location.reload()` 及已无用的 `prevShowAudio`/`showAudioChanged` 变量；`emit('updated')` 已触发 `PlayView.refreshReportData()` / `SharePlayView.loadReport()` 从 API 重新拉取最新数据，计算属性响应式更新，无需整页刷新。
+  2. **头像 Mixed Content 错误**：`auth_controller.py` 生成头像 URL 时使用 `Config.HOST_URL`（默认 `http://localhost:5000`），存入数据库的是 localhost 绝对路径，在 HTTPS 生产站点触发 Mixed Content 拦截。修复：`upload_avatar` 改为存相对路径（`/uploads/avatars/{user_id}{ext}`）；`get_me` 对历史绝对 URL 做兼容处理（`urlparse(url).path`），存量数据无需迁移即可恢复正常。
+
 **下一次执行**：E1 — 联调测试（用户手动验证全流程）。
 
 ---

@@ -412,10 +412,6 @@ const saveEdit = async () => {
   const locked = await acquireEditLock()
   if (!locked) { editSaving.value = false; return }
 
-  // 记录保存前的 show_audio 值，用于保存后判断是否需要刷新
-  const prevShowAudio = currentEp.value ? (currentEp.value as any).show_audio !== false : true
-  const showAudioChanged = editShowAudio.value !== prevShowAudio
-
   try {
     const ep = currentEp.value
     const updates: Record<string, unknown> = {
@@ -452,11 +448,7 @@ const saveEdit = async () => {
     if (j.status === 'success') {
       editSuccess.value = true
       emit('updated')
-      if (showAudioChanged) {
-        setTimeout(() => { window.location.reload() }, 300)
-      } else {
-        setTimeout(() => { editSuccess.value = false }, 2500)
-      }
+      setTimeout(() => { editSuccess.value = false }, 2500)
     } else {
       editError.value = j.message || '保存失败'
     }
