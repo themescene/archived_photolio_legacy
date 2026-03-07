@@ -19,7 +19,16 @@ export const useAuthStore = defineStore('auth', () => {
     if (savedToken && savedUser) {
       token.value = savedToken
       try {
-        user.value = JSON.parse(savedUser)
+        const parsed = JSON.parse(savedUser)
+        // 修正旧数据中存储的 http://localhost 绝对路径 → 相对路径，避免 Mixed Content 错误
+        if (parsed?.avatar_url?.startsWith('http://')) {
+          try {
+            parsed.avatar_url = new URL(parsed.avatar_url).pathname
+          } catch {
+            parsed.avatar_url = null
+          }
+        }
+        user.value = parsed
       } catch {
         user.value = null
       }
