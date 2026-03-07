@@ -15,21 +15,36 @@ const themeStore = useThemeStore()
 // ── 用户菜单 ──
 const showUserMenu = ref(false)
 
-// ── 登录/注册面板 ──
+// ── 登录/注册/找回密码 面板 ──
 const showAuthPanel = ref(false)
-const authIsRegister = ref(false)
+// mode: 'login' | 'register' | 'forgot' | 'forgot-contact'
+const authMode = ref<'login' | 'register' | 'forgot' | 'forgot-contact'>('login')
+
 const authUsername = ref('')
 const authPassword = ref('')
 const authError = ref('')
 const authLoading = ref(false)
+const authSuccess = ref('')
 
+// 找回密码专用字段
+const forgotUsername = ref('')
+const forgotNewPassword = ref('')
+const forgotConfirmPassword = ref('')
+
+// ── 头像上传 ──
+const showProfileModal = ref(false)
+const avatarUploading = ref(false)
+const avatarError = ref('')
+const avatarInput = ref<HTMLInputElement | null>(null)
+
+// ── 登录/注册 ──
 const handleQuickAuth = async () => {
   authError.value = ''
+  authSuccess.value = ''
   authLoading.value = true
-  // 登录前检测是否有待保存的回忆
   const hasPendingSession = !!localStorage.getItem('pianyu_pending_session')
   try {
-    if (authIsRegister.value) {
+    if (authMode.value === 'register') {
       await authStore.register(authUsername.value, authPassword.value)
     } else {
       await authStore.login(authUsername.value, authPassword.value)
@@ -37,7 +52,6 @@ const handleQuickAuth = async () => {
     showAuthPanel.value = false
     authUsername.value = ''
     authPassword.value = ''
-    // 若有新回忆待保存，通知父组件显示遮罩后刷新页面
     if (hasPendingSession) {
       emit('saving-memory')
       setTimeout(() => { window.location.reload() }, 1200)
@@ -49,9 +63,82 @@ const handleQuickAuth = async () => {
   }
 }
 
+// ── 找回密码 ──
+const handleForgotPassword = async () => {
+  authError.value = ''
+  authSuccess.value = ''
+  if (!forgotUsername.value.trim()) {
+    authError.value = '请输入用户名'
+    return
+  }
+  if (!forgotNewPassword.value) {
+    authError.value = '请输入新密码'
+    return
+  }
+  if (forgotNewPassword.value.length < 4) {
+    authError.value = '密码至少4个字符'
+    return
+  }
+  if (forgotNewPassword.value !== forgotConfirmPassword.value) {
+    authError.value = '两次密码输入不一致'
+    return
+  }
+  authLoading.value = true
+  try {
+    await authStore.resetPassword(forgotUsername.value.trim(), forgotNewPassword.value)
+    authSuccess.value = '密码已重置！请用新密码登录'
+    setTimeout(() => {
+      authMode.value = 'login'
+      authSuccess.value = ''
+      authUsername.value = forgotUsername.value
+      forgotUsername.value = ''
+      forgotNewPassword.value = ''
+      forgotConfirmPassword.value = ''
+    }, 1500)
+  } catch (error: any) {
+    authError.value = error.message || '重置失败'
+  } finally {
+    authLoading.value = false
+  }
+}
+
+const openForgot = () => {
+  authError.value = ''
+  authSuccess.value = ''
+  authMode.value = 'forgot'
+}
+
+const switchMode = (mode: 'login' | 'register' | 'forgot' | 'forgot-contact') => {
+  authMode.value = mode
+  authError.value = ''
+  authSuccess.value = ''
+}
+
+// ── 头像上传 ──
+const triggerAvatarUpload = () => {
+  avatarInput.value?.click()
+}
+
+const handleAvatarChange = async (e: Event) => {
+  const file = (e.target as HTMLInputElement).files?.[0]
+  if (!file) return
+  avatarError.value = ''
+  avatarUploading.value = true
+  try {
+    await authStore.uploadAvatar(file)
+  } catch (err: any) {
+    avatarError.value = err.message || '上传失败'
+  } finally {
+    avatarUploading.value = false
+    // 清空 input 以便重复选同一文件
+    if (avatarInput.value) avatarInput.value.value = ''
+  }
+}
+
 /** 供父组件通过 ref 调用，以编程方式打开登录面板 */
 const openPanel = () => {
   showAuthPanel.value = true
+  authMode.value = 'login'
 }
 
 defineExpose({ openPanel })
@@ -61,11 +148,22 @@ defineExpose({ openPanel })
   <!-- 已登录：显示头像菜单 -->
   <div v-if="authStore.isLoggedIn" class="user-menu-wrapper">
     <button @click="showUserMenu = !showUserMenu" class="circle-btn user-avatar-btn">
-      {{ authStore.user?.username?.charAt(0)?.toUpperCase() || '?' }}
+      <img
+        v-if="authStore.user?.avatar_url"
+        :src="authStore.user.avatar_url"
+        class="user-avatar-img"
+        alt="头像"
+      />
+      <span v-else>{{ authStore.user?.username?.charAt(0)?.toUpperCase() || '?' }}</span>
     </button>
     <div v-if="showUserMenu" class="user-dropdown-card" @click="showUserMenu = false">
       <div class="username-label">{{ authStore.user?.username }}</div>
       <div class="dropdown-divider"></div>
+      <button
+        class="dropdown-link"
+        @click.stop="showUserMenu = false; showProfileModal = true; avatarError = ''"
+        @touchend.stop.prevent="showUserMenu = false; showProfileModal = true; avatarError = ''"
+      >编辑头像</button>
       <button
         class="dropdown-link"
         @click.stop="showUserMenu = false; router.push('/my-shares')"
@@ -76,22 +174,98 @@ defineExpose({ openPanel })
   </div>
 
   <!-- 未登录：显示登录按钮 -->
-  <button v-else @click="showAuthPanel = true" class="circle-btn login-btn">
+  <button v-else @click="showAuthPanel = true; authMode = 'login'" class="circle-btn login-btn">
     登录
   </button>
 
-  <!-- 登录/注册面板 -->
+  <!-- ══════════════ 登录/注册/找回密码 面板 ══════════════ -->
   <div v-if="showAuthPanel" class="auth-overlay" @click.self="showAuthPanel = false">
     <div class="auth-panel" :class="themeStore.isDark ? 'is-dark' : 'is-light'">
-      <div class="auth-tabs">
-        <button :class="{ active: !authIsRegister }" @click="authIsRegister = false; authError = ''">登录</button>
-        <button :class="{ active: authIsRegister }" @click="authIsRegister = true; authError = ''">注册</button>
+
+      <!-- 登录 / 注册 模式 -->
+      <template v-if="authMode === 'login' || authMode === 'register'">
+        <div class="auth-tabs">
+          <button :class="{ active: authMode === 'login' }" @click="switchMode('login')">登录</button>
+          <button :class="{ active: authMode === 'register' }" @click="switchMode('register')">注册</button>
+        </div>
+        <input v-model="authUsername" type="text" placeholder="用户名" class="auth-input" @keyup.enter="handleQuickAuth" />
+        <input v-model="authPassword" type="password" placeholder="密码" class="auth-input" @keyup.enter="handleQuickAuth" />
+        <p v-if="authError" class="auth-error">{{ authError }}</p>
+        <button @click="handleQuickAuth" :disabled="authLoading" class="auth-submit-btn">
+          {{ authLoading ? '处理中...' : (authMode === 'register' ? '注册' : '登录') }}
+        </button>
+        <button class="auth-text-link" @click="openForgot">忘记密码？</button>
+      </template>
+
+      <!-- 找回密码 模式 -->
+      <template v-else-if="authMode === 'forgot'">
+        <div class="auth-header-row">
+          <button class="auth-back-btn" @click="switchMode('login')">← 返回</button>
+          <span class="auth-panel-title">找回密码</span>
+        </div>
+        <p class="auth-hint">输入你的用户名，设置新密码即可找回。</p>
+        <input v-model="forgotUsername" type="text" placeholder="用户名" class="auth-input" />
+        <input v-model="forgotNewPassword" type="password" placeholder="新密码（至少4位）" class="auth-input" />
+        <input v-model="forgotConfirmPassword" type="password" placeholder="确认新密码" class="auth-input" @keyup.enter="handleForgotPassword" />
+        <p v-if="authError" class="auth-error">{{ authError }}</p>
+        <p v-if="authSuccess" class="auth-success">{{ authSuccess }}</p>
+        <button @click="handleForgotPassword" :disabled="authLoading" class="auth-submit-btn">
+          {{ authLoading ? '重置中...' : '重置密码' }}
+        </button>
+        <button class="auth-text-link" @click="switchMode('forgot-contact')">忘记用户名？联系开发者</button>
+      </template>
+
+      <!-- 联系开发者 模式（忘记用户名） -->
+      <template v-else-if="authMode === 'forgot-contact'">
+        <div class="auth-header-row">
+          <button class="auth-back-btn" @click="switchMode('forgot')">← 返回</button>
+          <span class="auth-panel-title">联系开发者</span>
+        </div>
+        <p class="auth-hint">如果连用户名也忘了，可以扫码联系我，我手动帮你找回账号。</p>
+        <div class="wechat-qr-wrapper">
+          <img src="/src/assets/devwechat.png" alt="开发者微信二维码" class="wechat-qr-img" />
+        </div>
+        <p class="auth-hint auth-hint-small">扫码后请说明：「片语账号找回」</p>
+      </template>
+
+    </div>
+  </div>
+
+  <!-- ══════════════ 头像上传弹窗 ══════════════ -->
+  <div v-if="showProfileModal" class="auth-overlay" @click.self="showProfileModal = false">
+    <div class="auth-panel profile-modal" :class="themeStore.isDark ? 'is-dark' : 'is-light'">
+      <div class="auth-header-row">
+        <span class="auth-panel-title">编辑头像</span>
+        <button class="auth-back-btn" @click="showProfileModal = false">✕</button>
       </div>
-      <input v-model="authUsername" type="text" placeholder="用户名" class="auth-input" @keyup.enter="handleQuickAuth" />
-      <input v-model="authPassword" type="password" placeholder="密码" class="auth-input" @keyup.enter="handleQuickAuth" />
-      <p v-if="authError" class="auth-error">{{ authError }}</p>
-      <button @click="handleQuickAuth" :disabled="authLoading" class="auth-submit-btn">
-        {{ authLoading ? '处理中...' : (authIsRegister ? '注册' : '登录') }}
+
+      <!-- 当前头像预览 -->
+      <div class="avatar-preview-wrapper">
+        <img
+          v-if="authStore.user?.avatar_url"
+          :src="authStore.user.avatar_url"
+          class="avatar-preview-img"
+          alt="当前头像"
+        />
+        <div v-else class="avatar-preview-placeholder">
+          {{ authStore.user?.username?.charAt(0)?.toUpperCase() || '?' }}
+        </div>
+      </div>
+
+      <p class="auth-hint">支持 JPG / PNG / WEBP，建议正方形图片</p>
+      <p v-if="avatarError" class="auth-error">{{ avatarError }}</p>
+
+      <!-- 隐藏 file input -->
+      <input
+        ref="avatarInput"
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/bmp"
+        style="display:none"
+        @change="handleAvatarChange"
+      />
+
+      <button @click="triggerAvatarUpload" :disabled="avatarUploading" class="auth-submit-btn">
+        {{ avatarUploading ? '上传中...' : '选择新头像' }}
       </button>
     </div>
   </div>

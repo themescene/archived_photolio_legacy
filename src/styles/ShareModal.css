@@ -432,3 +432,33 @@
 .sm-text-btn:hover { color: #ddd; }
 .sm-current-limit { opacity: .7; font-size: .78rem; }
 .sm-max-members-form { margin-top: .4rem; padding: .5rem .75rem; background: rgba(255,255,255,.04); border-radius: .5rem; }
+
+/* 文件夹归属 */
+.sm-folder-row { display: flex; align-items: flex-start; gap: .5rem; flex-wrap: wrap; margin-top: .25rem; }
+.sm-folder-check { display: flex; align-items: flex-start; gap: .4rem; font-size: .85rem; color: #ccc; cursor: pointer; line-height: 1.4; }
+.sm-folder-check input[type="checkbox"] { margin-top: .15rem; flex-shrink: 0; }
+.sm-hint-inline { font-size: .75rem; opacity: .6; }
+
+/* 人数上限输入行布局修复 */
+.sm-max-members-input-row {
+  display: flex;
+  gap: .5rem;
+  align-items: center;
+  margin-top: .5rem;
+  flex-wrap: nowrap;
+}
+.sm-max-members-num { width: 90px; flex-shrink: 0; }
+.sm-no-limit-btn { white-space: nowrap; padding: 0 .6rem; flex-shrink: 0; }
+.sm-confirm-btn { margin-top: 0 !important; flex-shrink: 0; white-space: nowrap; }
+
+/* 署名区 */
+.sm-author-section { padding-top: 0; }
+.sm-author-row {
+  display: flex;
+  gap: .5rem;
+  align-items: center;
+  margin-top: .4rem;
+  flex-wrap: nowrap;
+}
+.sm-author-input { flex: 1; min-width: 0; }
+.sm-author-row .sm-save-btn { flex-shrink: 0; white-space: nowrap; margin-top: 0 !important; }

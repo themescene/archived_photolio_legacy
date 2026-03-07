@@ -204,3 +204,122 @@
 .dropdown-link.logout-text {
   color: #ff4d4f;
 }
+
+/* ── 用户头像图片（已登录按钮内） ── */
+.user-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+/* ── 面板公共标题行 ── */
+.auth-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.25rem;
+}
+
+.auth-panel-title {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.auth-back-btn {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-size: 0.85rem;
+  opacity: 0.6;
+  padding: 0;
+  transition: opacity 0.15s;
+}
+.auth-back-btn:hover { opacity: 1; }
+.auth-panel.is-dark .auth-back-btn { color: white; }
+.auth-panel.is-light .auth-back-btn { color: #333; }
+
+/* ── 提示文字 ── */
+.auth-hint {
+  font-size: 0.82rem;
+  opacity: 0.6;
+  margin: 0;
+  line-height: 1.5;
+}
+.auth-hint-small {
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+/* ── 成功提示 ── */
+.auth-success {
+  font-size: 0.85rem;
+  color: #52c41a;
+  margin: 0;
+}
+
+/* ── 忘记密码文字链接 ── */
+.auth-text-link {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-size: 0.8rem;
+  text-align: center;
+  opacity: 0.5;
+  padding: 0;
+  transition: opacity 0.15s;
+  width: 100%;
+}
+.auth-text-link:hover { opacity: 1; }
+.auth-panel.is-dark .auth-text-link { color: white; }
+.auth-panel.is-light .auth-text-link { color: #333; }
+
+/* ── 微信二维码 ── */
+.wechat-qr-wrapper {
+  display: flex;
+  justify-content: center;
+  padding: 0.5rem 0;
+}
+.wechat-qr-img {
+  width: 180px;
+  height: 180px;
+  object-fit: contain;
+  border-radius: 12px;
+}
+.auth-panel.is-light .wechat-qr-img {
+  border: 1px solid rgba(0,0,0,0.08);
+}
+.auth-panel.is-dark .wechat-qr-img {
+  border: 1px solid rgba(255,255,255,0.12);
+}
+
+/* ── 头像编辑弹窗 ── */
+.profile-modal {
+  gap: 0.85rem;
+}
+
+.avatar-preview-wrapper {
+  display: flex;
+  justify-content: center;
+  padding: 0.5rem 0;
+}
+
+.avatar-preview-img {
+  width: 90px;
+  height: 90px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid rgba(125,125,125,0.2);
+}
+
+.avatar-preview-placeholder {
+  width: 90px;
+  height: 90px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  font-weight: 700;
+  background: rgba(125,125,125,0.15);
+}

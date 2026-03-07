@@ -367,6 +367,20 @@ src/
   - 作者署名：群组片语播放时右下角显示作者名，纯个人片语不显示
   - 风险：**低**
 
+- [x] **E2** · Bug 修复与体验完善（E 阶段实测后发现的问题） ✓ done
+  - **对联 icon 去除叉叉**：`UploadView.vue` 中的 SVG 去掉 `<path d="M4.5 4.5l15 15M4.5 19.5L19.5 4.5"/>` (X 形路径），只保留三个 `<rect>` 方框。
+  - **群组删除权限**：
+    - 后端 `share_service.py` 新增 `delete_my_share_in_group(group_id, user_id)`：creator 删除原始片语，member 查找自己在该 group 的片语删除。
+    - 后端 `share_controller.py` 新增 `DELETE /api/group/<group_id>/my-share` 端点。
+    - `GroupFolderCard.vue` 删除按钮对所有成员可见（去除 `v-if="my_role==='creator'"`），title 区分角色。
+    - `UploadView.vue` 新增群组删除对话框（文案区分 creator/member），调用新端点；删除成功后刷新群组列表。
+  - **新建/编辑时选择保存位置（文件夹选择）**：
+    - 后端 `ShareEntity` 新增 `personal_pinned: bool = False`，`save_share` / `update_share_content` / `get_user_shares(type=personal)` 均支持；`GET /api/share/:id` 响应含 `personal_pinned`；`POST /api/save-share` 接收 `personal_pinned`。
+    - 前端 `report.ts` 新增 `personalPinned` ref，`saveShare()` 携带并在成功后清除。
+    - `UploadView.vue` COMPOSE 阶段新增"保存到"文件夹选择器（我的片语 / 仅群组 / 两边都放），用户可从已有群组 select 中主动选择放入目标群组。
+    - `ShareModal.vue` 编辑 Tab 新增"也显示在我的片语"复选框（仅群组片语可见），保存时更新 `personal_pinned`。
+  - **ShareModal 人数上限输入行显示修复**：将内联 `style` 改为 CSS 类 `.sm-max-members-input-row`，加 `flex-wrap: nowrap`、"不限"按钮 `white-space: nowrap`、"确认"按钮 `margin-top: 0`，解决移动端换行问题。
+
 ---
 
 ## 任务依赖关系
@@ -410,13 +424,17 @@ E1 (依赖 A1-A5 + B1-B6 + C1-C4 + D1-D4)
 | `/api/user/groups` | GET | 必须 | 返回用户所在的所有群组（含成员数、封面、最新片语时间） |
 | `/api/group/<id>/memories` | GET | 无 | 返回群组所有片语（按 created_at 升序），含作者名 |
 | `/api/group/<id>/max-members` | PUT | 必须（任意成员） | 更新人数上限。Body: `{max_members: int \| null}` |
+| `/api/group/<id>/my-share` | DELETE | 必须 | 删除当前用户在该群组中自己的片语（creator 删原始片语，member 删自己的贡献片语） |
+| `/api/share/<id>/author-name` | PUT | 必须（creator 或 editor） | 更新署名（无需 edit lock）。Body: `{author_display_name: str}` |
 
 ### 修改接口
 
 | 接口 | 方法 | 改动 |
 |------|------|------|
-| `/api/share/save` | POST | 新增可选字段 `group_id: str`（有则加入/创建群组） |
-| `/api/user/shares` | GET | 新增可选 query param `?type=personal`（过滤掉 group_id 非 null 的 share） |
+| `/api/share/save` | POST | 新增可选字段 `group_id: str`（有则加入/创建群组）、`personal_pinned: bool`（同时显示在"我的片语"） |
+| `/api/share/<id>` | GET | 响应新增 `personal_pinned: bool`、`author_display_name: str` 字段 |
+| `/api/share/<id>/update` | PUT | 支持 `personal_pinned: bool` 字段更新 |
+| `/api/user/shares` | GET | `?type=personal` 过滤逻辑：`group_id` 非 null 但 `personal_pinned=true` 的片语仍会返回 |
 
 ### 废弃接口（保留代码，不暴露 UI）
 
@@ -472,6 +490,27 @@ E1 (依赖 A1-A5 + B1-B6 + C1-C4 + D1-D4)
 - D3 — `ShareModal.vue` 删除 `canAddSection`、`appendSection` 及"追加我的段落"表单（保留只读提示）；`MySharesView.vue` 删除"合并精彩瞬间"选择模式、merge 对话框及相关 JS/CSS（-447 行）。
 
 - D4 — `SharePlayView.vue` 的 `consumeInviteCode` 改为调用 `POST /api/share/:shareId/join-group`（含 `invite_code` body）；成功后将 `group_id` + `group_name` 存入 `reportStore.pendingGroupId/pendingGroupName`，显示固定横幅「已加入「群组名」·开始写你的片语」并提供跳转按钮（`/?action=upload`）；`report.ts` 新增 `pendingGroupId`/`pendingGroupName` ref，`saveShare()` 保存时自动携带 `group_id` 并在成功后清除；`UploadView.vue` 在 UPLOAD 阶段展示「正在为 xxx 创建你的片语」提示条。
+
+- E2 — **Bug 修复与体验完善**（E 阶段实测后发现 4 个问题，均已修复）：
+  1. 对联 icon 叉叉问题：`UploadView.vue` SVG 去掉 X 形 path，只保留三方框。
+  2. 群组删除权限：新增 `DELETE /api/group/<id>/my-share`（`share_service.delete_my_share_in_group`）；`GroupFolderCard` 对所有成员显示删除按钮；`UploadView` 新增群组删除对话框（角色区分文案），成功后刷新群组列表。
+  3. 文件夹选择（`personal_pinned`）：后端 `ShareEntity` 新增字段，`save_share`/`update_share_content`/`get_user_shares` 均支持；`report.ts` 新增 `personalPinned` ref；COMPOSE 新增"保存到"选择器（我的片语/仅群组/两边都放）；ShareModal 编辑 Tab 新增"也显示在我的片语"复选框。
+  4. ShareModal 人数上限输入行：改 CSS 类，修复 `white-space`/`margin-top` 导致的换行显示问题。
+
+- E3 — **E 阶段联调测试续：署名 + 导航 Bug 修复**（实测后发现 6 个问题，均已修复）：
+  1. **invite 端点 int(None) TypeError**：`share_controller.py` `create_invite` 中 `int(data.get('max_editors', 1))` → `int(data.get('max_editors') or 1)`（`dict.get(key, default)` 只在 key 缺失时用默认值，不处理值为 None 的情况）。
+  2. **"我的片语" Tab 重复条目**：群组创建者在 Tab 下看到两个入口（原始片语和群组本身）。根因：原始片语 JSON 里没有 `group_id` 字段，`get_user_shares(type=personal)` 过滤不掉。修复：`share_service.py` 新增 `mark_as_group_origin(share_id)` 方法，在 `join_group` controller 创建群组后立即调用，将 `group_id=share_id` 写入原始片语 JSON。
+  3. **章节导航卡顿/死白**：`SharePlayView.vue` 从 `/share/A` 路由跳转到 `/share/B` 时，Vue Router 复用同一组件实例，`onMounted` 不重新执行，导致数据停留在旧状态。修复：新增 `watch(() => props.shareId, ...)` 监听路由参数变化，变化时重置播放器状态（currentEpisodeIndex、hasStarted、isPlaying 等）并重新调用 `loadReport()` + `fetchPerms()`。同时优化 `loadReport`：同 group 章节切换时跳过重新请求 `groupMemories`（避免重复 API 调用）。
+  4. **被邀请者看不到群组名**：`get_user_groups()` 对原始片语做权限检查（非 creator 跳过），导致 `group_name` 始终为空。修复：主循环结束后，若 `group_name` 仍为空，直接用 `share_repo.find_by_share_id(gid)` 无权限检查地读取原始片语标题补填。
+  5. **创建新邀请链接后切换章节再切回来丢失编辑权限**：Watch handler 里只调用了 `loadReport()` 而忘记 `fetchPerms()`。修复：Watch handler 末尾补加 `await fetchPerms()`。
+  6. **默认署名显示随机哈希用户 ID**：`group_service.py` `_resolve_author_name` 方法中，`find_by_id` 方法名错误（应为 `find_by_user_id`），且用 `.get('username')` 作字典访问（`UserEntity` 是 dataclass，应用 `getattr`）。修复：改为 `self.user_repo.find_by_user_id(user_id)`，用户名访问改为 `getattr(user, 'username', None)`。
+  - **署名编辑 UI**（新功能）：
+    - `UploadView.vue` UPLOAD 阶段的群组提示条内新增"署名"输入框（群组模式下可见，留空则显示用户名），双向绑定 `reportStore.authorDisplayName`；`UploadView.css` 新增 `.author-name-input` 样式。
+    - `report.ts` 新增 `authorDisplayName` ref，`saveShare()` 保存时携带 `author_display_name`（非空时）；保存成功后清除。
+    - 后端 `share_service.save_share()` 新增 `author_display_name` 可选参数，存入 share JSON；`update_share_content` 支持 `author_display_name` 字段更新。
+    - 后端 `GET /api/share/:id` 响应新增 `author_display_name` 字段（空时返回空字符串）。
+    - 后端新增 `PUT /api/share/<id>/author-name` 轻量端点（无需 edit lock，仅鉴权），供 ShareModal 保存署名。
+    - `ShareModal.vue` 新增 `authorDisplayName` ref，在 `fetchGroupInfo()` 中从接口加载；Share Tab 新增"我的署名"输入区（登录用户+群组模式可见）；Edit Tab 新增署名输入框（当前片语可编辑时可见）；`saveEdit()` 的 updates payload 附带 `author_display_name`；`saveAuthorName()` 调用新的 `PUT /author-name` 端点。`ShareModal.css` 新增 `.sm-author-section`、`.sm-author-row`、`.sm-author-input` 样式。
 
 **下一次执行**：E1 — 联调测试（用户手动验证全流程）。
 

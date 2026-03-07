@@ -8,7 +8,7 @@ const AUTH_USER_KEY = 'auth_user'
 
 export const useAuthStore = defineStore('auth', () => {
   const token = ref<string | null>(null)
-  const user = ref<{ user_id: string; username: string } | null>(null)
+  const user = ref<{ user_id: string; username: string; avatar_url?: string | null } | null>(null)
 
   const isLoggedIn = computed(() => !!token.value && !!user.value)
 
@@ -65,7 +65,7 @@ export const useAuthStore = defineStore('auth', () => {
     if (result.status === 'success' && result.data) {
       const data = result.data as AuthUser
       token.value = data.token
-      user.value = { user_id: data.user_id, username: data.username }
+      user.value = { user_id: data.user_id, username: data.username, avatar_url: null }
       saveToStorage()
       localStorage.setItem(AUTH_TOKEN_KEY, data.token)
       await claimPendingSession(data.token)
@@ -87,10 +87,12 @@ export const useAuthStore = defineStore('auth', () => {
     if (result.status === 'success' && result.data) {
       const data = result.data as AuthUser
       token.value = data.token
-      user.value = { user_id: data.user_id, username: data.username }
+      user.value = { user_id: data.user_id, username: data.username, avatar_url: null }
       saveToStorage()
       localStorage.setItem(AUTH_TOKEN_KEY, data.token)
       await claimPendingSession(data.token)
+      // 登录后异步拉取头像等完整信息
+      fetchMe().catch(() => {})
       return data
     } else {
       throw new Error(result.message || '登录失败')
@@ -102,6 +104,61 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = null
     localStorage.removeItem(AUTH_TOKEN_KEY)
     localStorage.removeItem(AUTH_USER_KEY)
+  }
+
+  /** 获取当前用户完整信息（含 avatar_url） */
+  const fetchMe = async () => {
+    if (!token.value) return
+    try {
+      const response = await fetch(`${API_BASE}/auth/me`, {
+        headers: { 'Authorization': `Bearer ${token.value}` }
+      })
+      const result = await response.json()
+      if (result.status === 'success' && result.data && user.value) {
+        user.value = {
+          ...user.value,
+          avatar_url: result.data.avatar_url ?? null
+        }
+        saveToStorage()
+      }
+    } catch (e) {
+      console.warn('fetchMe 失败:', e)
+    }
+  }
+
+  /** 通过用户名找回密码（无验证，直接重置） */
+  const resetPassword = async (username: string, newPassword: string) => {
+    const response = await fetch(`${API_BASE}/auth/reset-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, new_password: newPassword })
+    })
+    const result = await response.json()
+    if (result.status !== 'success') {
+      throw new Error(result.message || '重置失败')
+    }
+    return result.message
+  }
+
+  /** 上传头像（multipart），成功后更新本地 user.avatar_url */
+  const uploadAvatar = async (file: File) => {
+    if (!token.value) throw new Error('未登录')
+    const formData = new FormData()
+    formData.append('avatar', file)
+
+    const response = await fetch(`${API_BASE}/auth/upload-avatar`, {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${token.value}` },
+      body: formData
+    })
+    const result = await response.json()
+    if (result.status === 'success' && result.data && user.value) {
+      user.value = { ...user.value, avatar_url: result.data.avatar_url }
+      saveToStorage()
+      return result.data.avatar_url as string
+    } else {
+      throw new Error(result.message || '上传失败')
+    }
   }
 
   const fetchMyShares = async (type?: 'personal'): Promise<ShareListItem[]> => {
@@ -123,6 +180,10 @@ export const useAuthStore = defineStore('auth', () => {
 
   // 初始化时恢复
   loadFromStorage()
+  // 有 token 时异步刷新头像
+  if (token.value) {
+    fetchMe().catch(() => {})
+  }
 
   return {
     token,
@@ -131,6 +192,9 @@ export const useAuthStore = defineStore('auth', () => {
     register,
     login,
     logout,
+    fetchMe,
+    resetPassword,
+    uploadAvatar,
     fetchMyShares,
     loadFromStorage
   }

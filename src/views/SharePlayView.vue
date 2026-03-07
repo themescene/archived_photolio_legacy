@@ -280,7 +280,7 @@ const loadReport = async () => {
   }
 }
 
-// 群组章节切换：路由复用组件时 shareId prop 变化，重新加载报告
+// 群组章节切换：路由复用组件时 shareId prop 变化，重新加载报告并刷新权限
 watch(() => props.shareId, async () => {
   isLoading.value = true
   loadError.value = ''
@@ -292,6 +292,7 @@ watch(() => props.shareId, async () => {
   try {
     await loadReport()
     if (reportData.value) startCoverRotation()
+    await fetchPerms()  // 刷新对新 share 的权限，避免编辑按钮状态残留
   } finally {
     isLoading.value = false
   }

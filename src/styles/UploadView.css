@@ -1021,6 +1021,19 @@
   color: rgba(60, 80, 180, 0.9);
 }
 .pending-group-icon { font-size: 1rem; }
+.author-name-input {
+  margin-left: auto;
+  font-size: 0.8rem;
+  padding: 0.25rem 0.55rem;
+  border-radius: 8px;
+  border: 1px solid rgba(102, 126, 234, 0.35);
+  background: transparent;
+  width: 9rem;
+  outline: none;
+}
+.is-dark .author-name-input { color: rgba(200, 210, 255, 0.9); }
+.is-light .author-name-input { color: rgba(60, 80, 180, 0.9); }
+.author-name-input::placeholder { opacity: 0.55; }
 
 /* ==================== 春联卡片 ==================== */
 .couplet-card {
@@ -1048,4 +1061,65 @@
   border: 2px solid #FFD700;
   color: #FFD700;
   flex-shrink: 0;
+}
+
+/* ==================== 文件夹选择器（COMPOSE 阶段） ==================== */
+.folder-picker-section {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin: 0.5rem 0 0.25rem;
+  flex-wrap: wrap;
+}
+
+.folder-picker-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.folder-pill {
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  border: 1.5px solid transparent;
+  cursor: pointer;
+  transition: all 0.18s;
+  background: rgba(255,255,255,0.08);
+  color: rgba(255,255,255,0.65);
+}
+
+.folder-pill.active {
+  background: rgba(255,255,255,0.22);
+  color: #fff;
+  border-color: rgba(255,255,255,0.4);
+}
+
+.is-light .folder-pill {
+  background: rgba(0,0,0,0.06);
+  color: rgba(0,0,0,0.55);
+}
+
+.is-light .folder-pill.active {
+  background: rgba(0,0,0,0.13);
+  color: rgba(0,0,0,0.85);
+  border-color: rgba(0,0,0,0.25);
+}
+
+.folder-group-select {
+  font-size: 0.78rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 8px;
+  border: 1.5px solid rgba(255,255,255,0.25);
+  background: rgba(255,255,255,0.08);
+  color: rgba(255,255,255,0.75);
+  cursor: pointer;
+}
+
+.is-light .folder-group-select {
+  border-color: rgba(0,0,0,0.2);
+  background: rgba(0,0,0,0.05);
+  color: rgba(0,0,0,0.75);
 }

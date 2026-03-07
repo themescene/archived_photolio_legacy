@@ -113,8 +113,39 @@ const onGroupShare = (groupId: string) => {
   showSharePanel.value = true
 }
 
+// 群组删除（删除当前用户在该群组中自己的片语）
+const deleteConfirmGroupId = ref<string | null>(null)
+const isGroupCreator = ref(false)
+
 const onGroupDelete = (groupId: string) => {
-  deleteConfirmId.value = groupId
+  const group = myGroups.value.find(g => g.group_id === groupId)
+  isGroupCreator.value = group?.my_role === 'creator'
+  deleteConfirmGroupId.value = groupId
+}
+
+const cancelDeleteGroup = () => {
+  deleteConfirmGroupId.value = null
+}
+
+const executeDeleteMyGroupShare = async () => {
+  if (!deleteConfirmGroupId.value) return
+  isDeleting.value = true
+  try {
+    const res = await fetch(`${API_BASE}/group/${deleteConfirmGroupId.value}/my-share`, {
+      method: 'DELETE',
+      headers: authStore.token ? { 'Authorization': `Bearer ${authStore.token}` } : {}
+    })
+    if (!res.ok) {
+      const data = await res.json()
+      throw new Error(data.message || '删除失败')
+    }
+    deleteConfirmGroupId.value = null
+    await fetchGroups()
+  } catch (err: any) {
+    alert(err.message || '删除失败')
+  } finally {
+    isDeleting.value = false
+  }
 }
 
 // ==================== 片语集 ====================
@@ -653,6 +684,32 @@ const goBack = () => {
   }
 }
 
+// ==================== 文件夹选择（COMPOSE 阶段） ====================
+type FolderMode = 'personal' | 'group' | 'both'
+const folderMode = ref<FolderMode>('personal')
+const selectedGroupForFolder = ref<string>('')
+
+/** pending 群组名称（用于 picker 按钮显示） */
+const pendingGroupForPicker = computed(() =>
+  reportStore.pendingGroupId ? (reportStore.pendingGroupName || '该群组') : null
+)
+
+/** 用户主动从 select 选择群组时，更新 pendingGroupId 并重置模式 */
+const onFolderGroupChange = () => {
+  if (selectedGroupForFolder.value) {
+    reportStore.pendingGroupId = selectedGroupForFolder.value
+    const g = myGroups.value.find(g => g.group_id === selectedGroupForFolder.value)
+    reportStore.pendingGroupName = g?.group_name || null
+    folderMode.value = 'group'
+    reportStore.personalPinned = false
+  } else {
+    reportStore.pendingGroupId = null
+    reportStore.pendingGroupName = null
+    folderMode.value = 'personal'
+    reportStore.personalPinned = false
+  }
+}
+
 const startCoupletGame = () => {
   coupletStore.reset()
   router.push('/couplet-game')
@@ -742,10 +799,9 @@ watch(activeTab, (tab) => {
           </div>
           <div class="card-icon-couplet">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.5 4.5l15 15M4.5 19.5L19.5 4.5" />
-              <rect x="8" y="2" width="8" height="4" rx="1" />
-              <rect x="3" y="8" width="6" height="12" rx="1" />
-              <rect x="15" y="8" width="6" height="12" rx="1" />
+              <rect x="8" y="2" width="8" height="4" rx="1" stroke-width="2" />
+              <rect x="3" y="8" width="6" height="12" rx="1" stroke-width="2" />
+              <rect x="15" y="8" width="6" height="12" rx="1" stroke-width="2" />
             </svg>
           </div>
         </button>
@@ -836,6 +892,13 @@ watch(activeTab, (tab) => {
       <div v-if="currentView === 'UPLOAD' && reportStore.pendingGroupId" class="pending-group-notice">
         <span class="pending-group-icon">👥</span>
         正在为「{{ reportStore.pendingGroupName || '片语集' }}」创建你的片语
+        <input
+          v-model="reportStore.authorDisplayName"
+          class="author-name-input"
+          type="text"
+          placeholder="署名（留空则显示用户名）"
+          maxlength="30"
+        />
       </div>
 
       <UploadDropzone v-if="currentView === 'UPLOAD'" @file-change="handleImageSelect" />
@@ -961,6 +1024,56 @@ watch(activeTab, (tab) => {
 
         <div v-if="errorMessage" class="error-toast">{{ errorMessage }}</div>
 
+        <!-- ── 文件夹选择 ── -->
+        <div class="folder-picker-section">
+          <span class="style-section-label">保存到</span>
+          <div class="folder-picker-row">
+            <!-- 仅我的片语（无群组时默认，有 pendingGroup 时可选） -->
+            <button
+              class="folder-pill"
+              :class="{ active: !reportStore.pendingGroupId || folderMode === 'personal' }"
+              @click="folderMode = 'personal'; reportStore.pendingGroupId = null; reportStore.personalPinned = false"
+            >我的片语</button>
+            <!-- 仅群组（有 pendingGroup 时显示） -->
+            <button
+              v-if="pendingGroupForPicker"
+              class="folder-pill"
+              :class="{ active: folderMode === 'group' }"
+              @click="folderMode = 'group'; reportStore.personalPinned = false"
+            >仅 {{ pendingGroupForPicker }}</button>
+            <!-- 两边都放（有 pendingGroup 时显示） -->
+            <button
+              v-if="pendingGroupForPicker"
+              class="folder-pill"
+              :class="{ active: folderMode === 'both' }"
+              @click="folderMode = 'both'; reportStore.personalPinned = true"
+            >两边都放</button>
+            <!-- 选择放入某群组（无 pendingGroup 时，用户主动选择） -->
+            <template v-if="!reportStore.pendingGroupId && myGroups.length > 0">
+              <select
+                class="folder-group-select"
+                v-model="selectedGroupForFolder"
+                @change="onFolderGroupChange"
+              >
+                <option value="">+ 放进群组（可选）</option>
+                <option v-for="g in myGroups" :key="g.group_id" :value="g.group_id">{{ g.group_name }}</option>
+              </select>
+              <template v-if="selectedGroupForFolder">
+                <button
+                  class="folder-pill"
+                  :class="{ active: folderMode === 'group' }"
+                  @click="folderMode = 'group'; reportStore.personalPinned = false"
+                >仅该群组</button>
+                <button
+                  class="folder-pill"
+                  :class="{ active: folderMode === 'both' }"
+                  @click="folderMode = 'both'; reportStore.personalPinned = true"
+                >两边都放</button>
+              </template>
+            </template>
+          </div>
+        </div>
+
         <footer class="compose-footer-actions">
           <button @click="handleFinish" :disabled="isGenerating || styleLoading" class="submit-finish-btn">
             {{ styleLoading ? '文风处理中...' : isGenerating ? '生成中...' : '完成' }}
@@ -979,7 +1092,7 @@ watch(activeTab, (tab) => {
       @updated="fetchShares"
     />
 
-    <!-- 删除确认对话框 -->
+    <!-- 删除片语确认对话框 -->
     <div v-if="deleteConfirmId" class="delete-modal-overlay" @click.self="cancelDeleteShare">
       <div class="delete-dialog">
         <h3>删除片语</h3>
@@ -987,6 +1100,21 @@ watch(activeTab, (tab) => {
         <div class="delete-dialog-actions">
           <button @click="cancelDeleteShare" class="delete-cancel-btn">取消</button>
           <button @click="executeDeleteShare" class="delete-confirm-btn" :disabled="isDeleting">
+            {{ isDeleting ? '删除中...' : '确认删除' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 删除群组片语确认对话框 -->
+    <div v-if="deleteConfirmGroupId" class="delete-modal-overlay" @click.self="cancelDeleteGroup">
+      <div class="delete-dialog">
+        <h3>{{ isGroupCreator ? '解散群组' : '删除我的片语' }}</h3>
+        <p v-if="isGroupCreator">确定要删除并解散这个群组吗？群组里你自己的片语将被删除，此操作不可撤销。</p>
+        <p v-else>确定要删除你在这个群组中的片语吗？仅删除你自己的部分，群组其他成员的片语不受影响。此操作不可撤销。</p>
+        <div class="delete-dialog-actions">
+          <button @click="cancelDeleteGroup" class="delete-cancel-btn">取消</button>
+          <button @click="executeDeleteMyGroupShare" class="delete-confirm-btn" :disabled="isDeleting">
             {{ isDeleting ? '删除中...' : '确认删除' }}
           </button>
         </div>

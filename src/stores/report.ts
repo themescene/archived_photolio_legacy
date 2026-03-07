@@ -44,6 +44,12 @@ export const useReportStore = defineStore('report', () => {
   const pendingGroupId = ref<string | null>(null)
   const pendingGroupName = ref<string | null>(null)
 
+  // 作者自定义署名（留空则后端使用用户名；群组片语集模式下显示，个人模式不显示）
+  const authorDisplayName = ref<string>('')
+
+  // 是否同时固定显示在"我的片语" Tab（group 成员选择"两边都放"时为 true）
+  const personalPinned = ref<boolean>(false)
+
   // API基础URL（可配置）
   const apiBaseUrl = ref(API_BASE)
 
@@ -328,7 +334,9 @@ export const useReportStore = defineStore('report', () => {
           session_id: sessionId.value,
           report: reportToSave,
           cover_thumbnail: coverThumbnail,  // 传递缩略图URL
-          ...(pendingGroupId.value ? { group_id: pendingGroupId.value } : {})
+          ...(pendingGroupId.value ? { group_id: pendingGroupId.value } : {}),
+          ...(authorDisplayName.value.trim() ? { author_display_name: authorDisplayName.value.trim() } : {}),
+          ...(personalPinned.value ? { personal_pinned: true } : {})
         })
       })
 
@@ -339,9 +347,11 @@ export const useReportStore = defineStore('report', () => {
       const result = await response.json()
 
       if (result.status === 'success' && result.data) {
-        // 保存成功后清除待加入群组状态
+        // 保存成功后清除待加入群组状态、自定义署名、文件夹选择
         pendingGroupId.value = null
         pendingGroupName.value = null
+        authorDisplayName.value = ''
+        personalPinned.value = false
         return result.data as ShareInfo
       } else {
         throw new Error(result.message || '保存分享失败')
@@ -555,6 +565,8 @@ export const useReportStore = defineStore('report', () => {
     apiBaseUrl,
     pendingGroupId,      // 待加入群组 ID（邀请链接加入后设置）
     pendingGroupName,    // 待加入群组名称
+    authorDisplayName,   // 自定义署名（留空=用户名，群组模式下显示）
+    personalPinned,      // 是否同时显示在"我的片语" Tab
 
     // Computed
     totalRounds,

@@ -88,6 +88,38 @@ const groupMemberCount = ref(0)
 const groupMaxMembers = ref<number | null>(null)
 const groupInfoLoaded = ref(false)
 
+// ── 作者署名 ──
+const authorDisplayName = ref('')
+const authorNameSaving = ref(false)
+const authorNameSuccess = ref(false)
+const authorNameError = ref('')
+
+const saveAuthorName = async () => {
+  const tok = localStorage.getItem('auth_token')
+  if (!tok) return
+  authorNameSaving.value = true
+  authorNameSuccess.value = false
+  authorNameError.value = ''
+  try {
+    const res = await fetch(`${API_BASE}/share/${props.shareId}/author-name`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${tok}` },
+      body: JSON.stringify({ author_display_name: authorDisplayName.value.trim() })
+    })
+    const j = await res.json()
+    if (j.status === 'success') {
+      authorNameSuccess.value = true
+      setTimeout(() => { authorNameSuccess.value = false }, 2000)
+    } else {
+      authorNameError.value = j.message || '保存失败'
+    }
+  } catch {
+    authorNameError.value = '网络错误'
+  } finally {
+    authorNameSaving.value = false
+  }
+}
+
 const fetchGroupInfo = async () => {
   if (groupInfoLoaded.value) return
   try {
@@ -96,6 +128,8 @@ const fetchGroupInfo = async () => {
     if (j.status === 'success') {
       const gid = j.data.group_id || null
       shareGroupId.value = gid
+      editPersonalPinned.value = !!(j.data as any).personal_pinned
+      authorDisplayName.value = j.data.author_display_name || ''
       if (gid) {
         const r2 = await fetch(`${API_BASE}/group/${gid}/memories`)
         const j2 = await r2.json()
@@ -108,6 +142,9 @@ const fetchGroupInfo = async () => {
   } catch { /* ignore */ }
   groupInfoLoaded.value = true
 }
+
+// 文件夹归属（personal_pinned）
+const editPersonalPinned = ref(false)
 
 // 人数上限设置
 const maxMembersShown = ref(false)
@@ -376,6 +413,8 @@ const saveEdit = async () => {
     const updates: Record<string, unknown> = {
       report_title: editTitle.value,
       report_style: editStyle.value ?? null,  // 保持顶层兼容
+      ...(shareGroupId.value ? { personal_pinned: editPersonalPinned.value } : {}),
+      author_display_name: authorDisplayName.value.trim(),  // 署名（空字符串 = 用户名默认）
     }
     if (ep) {
       updates.episode_patch = {
@@ -685,17 +724,16 @@ onUnmounted(async () => {
               </button>
               <div v-if="maxMembersShown" class="sm-max-members-form">
                 <p class="sm-hint">留空表示不限人数；设置后群组总人数不可超过此上限</p>
-                <div style="display:flex;gap:.5rem;align-items:center;margin-top:.5rem">
+                <div class="sm-max-members-input-row">
                   <input
-                    class="sm-input"
+                    class="sm-input sm-max-members-num"
                     v-model="maxMembersInput"
                     type="number"
                     :min="groupMemberCount"
                     placeholder="留空 = 不限"
-                    style="width:100px"
                   />
-                  <button class="sm-step-btn" @click="maxMembersInput = ''" style="padding:0 10px">不限</button>
-                  <button class="sm-save-btn" @click="updateMaxMembers" :disabled="maxMembersSaving" style="margin-top:0;flex:0 0 auto">
+                  <button class="sm-step-btn sm-no-limit-btn" @click="maxMembersInput = ''">不限</button>
+                  <button class="sm-save-btn sm-confirm-btn" @click="updateMaxMembers" :disabled="maxMembersSaving">
                     {{ maxMembersSaving ? '保存中...' : '确认' }}
                   </button>
                 </div>
@@ -715,6 +753,27 @@ onUnmounted(async () => {
               <button class="sm-copy-btn" @click="copyInviteLink" :disabled="isExporting">{{ isExporting ? '生成中…' : '分享长图' }}</button>
             </div>
             <p v-if="inviteLink" class="sm-hint warn">⚠️ 请将此链接分享给信任的人</p>
+          </div>
+
+          <div class="sm-divider"></div>
+
+          <!-- 我的署名（登录后可设置） -->
+          <div v-if="authStore.isLoggedIn && groupInfoLoaded" class="sm-section sm-author-section">
+            <div class="sm-section-label">我的署名</div>
+            <p class="sm-hint">群组片语集模式下播放时显示此名称；留空则显示用户名</p>
+            <div class="sm-author-row">
+              <input
+                class="sm-input sm-author-input"
+                v-model="authorDisplayName"
+                placeholder="留空则显示用户名"
+                maxlength="30"
+              />
+              <button class="sm-save-btn" @click="saveAuthorName" :disabled="authorNameSaving">
+                {{ authorNameSaving ? '保存中...' : '保存' }}
+              </button>
+            </div>
+            <p v-if="authorNameError" class="sm-error">{{ authorNameError }}</p>
+            <p v-if="authorNameSuccess" class="sm-success">✓ 已更新</p>
           </div>
 
           <div class="sm-divider"></div>
@@ -760,6 +819,24 @@ onUnmounted(async () => {
             <div class="sm-field">
               <label class="sm-label">片语标题</label>
               <input class="sm-input" v-model="editTitle" placeholder="片语标题" maxlength="60" />
+            </div>
+
+            <!-- 作者署名（群组模式下，且当前用户可编辑自己的章节时显示） -->
+            <div v-if="shareGroupId && groupInfoLoaded && isCurrentEpEditable" class="sm-field">
+              <label class="sm-label">我的署名</label>
+              <input class="sm-input" v-model="authorDisplayName" placeholder="留空则显示用户名" maxlength="30" />
+              <p class="sm-hint" style="margin-top:4px">群组播放时显示此名称；保存片语时生效</p>
+            </div>
+
+            <!-- 文件夹归属（有 group_id 时显示） -->
+            <div v-if="shareGroupId && groupInfoLoaded" class="sm-field">
+              <label class="sm-label">保存位置</label>
+              <div class="sm-folder-row">
+                <label class="sm-folder-check">
+                  <input type="checkbox" v-model="editPersonalPinned" />
+                  <span>也显示在「我的片语」<span class="sm-hint-inline">（勾选后此片语同时出现在两个位置，内容共享）</span></span>
+                </label>
+              </div>
             </div>
 
             <!-- 多 episode 时显示选择器；ASR 进行中禁止切换，防止结果写入错误的章节 -->
