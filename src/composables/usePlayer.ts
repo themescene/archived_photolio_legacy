@@ -107,7 +107,8 @@ export function usePlayer(reportData: Ref<AnnualReportData | null>) {
     startImageRotation()
 
     // blob: URL 只在创建它的会话里有效，跨会话加载时已失效，跳过音频播放
-    const isValidAudioUrl = audioUrl && !audioUrl.startsWith('blob:')
+    // show_audio === false 时也跳过（用户在编辑界面选择不展示录音）
+    const isValidAudioUrl = audioUrl && !audioUrl.startsWith('blob:') && currentEpisode.value.show_audio !== false
 
     if (isValidAudioUrl) {
       const audio = new Audio(audioUrl)

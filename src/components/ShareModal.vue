@@ -276,6 +276,8 @@ const editImageQuestions = ref<string[]>([])
 // editStyle 是当前 episode 的文风 tag，始终与 editBody 一起保存，两者必须同步。
 // 规则：只通过 applyStyle / clearStyle / populateEditFields 三处修改，不自动联动。
 const editStyle = ref<StyleKey | null>(null)
+// 是否在成品中展示播放录音按钮（默认 true）
+const editShowAudio = ref(true)
 const styleLoading = ref(false)
 let _styleAbort: AbortController | null = null
 
@@ -367,6 +369,8 @@ const populateEditFields = () => {
   const epStyle = ep ? (ep.copywriting as any).style as StyleKey | undefined : undefined
   const reportStyle = (fullReport.value as any).report_style as StyleKey | undefined
   editStyle.value = epStyle ?? reportStyle ?? null
+  // show_audio 默认 true，只有明确设为 false 时才关闭
+  editShowAudio.value = ep ? (ep as any).show_audio !== false : true
 }
 
 watch(selectedEpIdx, populateEditFields)
@@ -408,6 +412,10 @@ const saveEdit = async () => {
   const locked = await acquireEditLock()
   if (!locked) { editSaving.value = false; return }
 
+  // 记录保存前的 show_audio 值，用于保存后判断是否需要刷新
+  const prevShowAudio = currentEp.value ? (currentEp.value as any).show_audio !== false : true
+  const showAudioChanged = editShowAudio.value !== prevShowAudio
+
   try {
     const ep = currentEp.value
     const updates: Record<string, unknown> = {
@@ -428,6 +436,7 @@ const saveEdit = async () => {
         template_id: editTemplate.value,
         audio_url: editAudioUrl.value,
         images: editImages.value,
+        show_audio: editShowAudio.value,
       }
     }
 
@@ -443,7 +452,11 @@ const saveEdit = async () => {
     if (j.status === 'success') {
       editSuccess.value = true
       emit('updated')
-      setTimeout(() => { editSuccess.value = false }, 2500)
+      if (showAudioChanged) {
+        setTimeout(() => { window.location.reload() }, 300)
+      } else {
+        setTimeout(() => { editSuccess.value = false }, 2500)
+      }
     } else {
       editError.value = j.message || '保存失败'
     }
@@ -928,6 +941,15 @@ onUnmounted(async () => {
                     {{ STYLE_LABELS[sk] }}
                   </button>
                 </div>
+              </div>
+
+              <!-- 展示录音按钮 -->
+              <div class="sm-field">
+                <label class="sm-label">录音播放</label>
+                <label class="sm-folder-check">
+                  <input type="checkbox" v-model="editShowAudio" />
+                  <span>展示录音</span>
+                </label>
               </div>
 
               <!-- 图片管理 -->
