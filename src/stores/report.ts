@@ -247,8 +247,8 @@ export const useReportStore = defineStore('report', () => {
 
     try {
       // 构建请求体 - 使用服务器URL而不是blob URL
-      // 如果用户没有选择文风，默认使用'独白'（最通用的风格）
-      const reportStyle = selectedStyle.value ?? '独白'
+      // 如果用户没有选择文风，使用'逻辑文本'（去除语气词的清理模式）
+      const reportStyle = selectedStyle.value ?? '逻辑文本'
       const requestBody: Record<string, unknown> = {
         session_id: sessionId.value,
         style: reportStyle,
@@ -317,8 +317,8 @@ export const useReportStore = defineStore('report', () => {
       // 获取封面缩略图（从第一个round）
       const coverThumbnail = rounds.value[0]?.thumbnail_url
 
-      // 始终将文风写入 report（无选择时默认 '独白'），保证打开编辑时能正确回显
-      const styleToSave = selectedStyle.value ?? '独白'
+      // 将文风写入 report；无选择时（原文/逻辑文本模式）保存 null，保证打开编辑时不回显任何文风
+      const styleToSave = selectedStyle.value ?? null
       const reportToSave = { ...reportData.value, report_style: styleToSave }
 
       const response = await fetch(`${apiBaseUrl.value}/save-share`, {
