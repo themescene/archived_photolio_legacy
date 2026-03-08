@@ -316,7 +316,7 @@ watch(() => props.shareId, async () => {
   isPlaying.value = false
   try {
     await loadReport()
-    if (reportData.value) startCoverRotation()
+    if (reportData.value) { startCoverRotation(); startPlay() }
     await fetchPerms()  // 刷新对新 share 的权限，避免编辑按钮状态残留
   } finally {
     isLoading.value = false
@@ -326,7 +326,7 @@ watch(() => props.shareId, async () => {
 onMounted(async () => {
   try {
     await loadReport()
-    if (reportData.value) startCoverRotation()
+    if (reportData.value) { startCoverRotation(); startPlay() }
   } finally {
     isLoading.value = false
   }

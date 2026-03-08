@@ -306,7 +306,7 @@ onMounted(() => {
     return
   }
   reportData.value = reportStore.reportData
-  startCoverRotation()
+  startPlay()  // 直接跳过封面，进入成品展示
   autoSaveShare()
 })
 </script>
