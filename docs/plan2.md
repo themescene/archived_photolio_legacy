@@ -367,6 +367,20 @@ src/
   - 作者署名：群组片语播放时右下角显示作者名，纯个人片语不显示
   - 风险：**低**
 
+- [x] **E5** · 默认文件夹模式修复 + 视频/多媒体支持 ✓ done
+  - **Task 1 — 默认文件夹模式修复**：接受群组邀请后进入 COMPOSE 页面时，`folderMode` 应默认为 `'both'`（两边都放），而非需要手动勾选。
+    - `UploadView.vue` `handleMediaSelect` 函数：进入 COMPOSE 后检测 `reportStore.pendingGroupId`，若 `folderMode` 仍为 `'personal'` 则自动设为 `'both'` 并将 `reportStore.personalPinned = true`。
+    - `startNewPianyu` 重置为 `'personal'`，防止状态在下次创建时泄漏。
+  - **Task 2 — 视频/多媒体支持**：
+    - `src/types/index.ts`：`EpisodeImage` 新增 `media_type?: 'image' | 'video'` 字段（旧数据缺省时视为图片）。
+    - `src/components/globals/UploadDropzone.vue`：改为多文件选择（`multiple`），`accept` 新增主流视频格式（MP4 / MOV / WebM / AVI / MKV / 3GP / M4V），提示文案更新为"点击选择图片或视频"。
+    - `src/assets/icon-mute.svg` / `icon-unmute.svg`：新增静音/取消静音 SVG 图标资源。
+    - `src/composables/usePlayer.ts`：新增模块级 `isVideoItem()` helper（按 `media_type` 字段或 URL 扩展名判断）；新增 `currentMediaItem` computed 和 `isCurrentItemVideo` computed；`startImageRotation` 在当前项为视频时提前返回，计时器切换到视频项时自动停止；以上新增项均加入 return 对象。
+    - `src/views/UploadView.vue`：多媒体状态（`selectedMediaFiles[]`、`additionalMediaItems`、`showMediaHint`）替换原单图 ref；`selectedImageUrl` 改为 computed；新增 `handleMediaSelect`（处理多文件 FileList，替换旧 `handleImageSelect`）、`_uploadAdditionalMedia`（后台上传额外图片至 `/api/upload-image`、视频至 `/api/upload-video`）、`_patchEpisodeWithAdditionalMedia`（`generateReport` 返回后将额外媒体合并到 `episodes[0].images` 并按 `display_order` 排序）；有视频或 3+ 图时点击"完成"显示处理提示 toast（4 秒后自动消失）。
+    - `src/views/PlayView.vue` / `SharePlayView.vue`：card-container 内新增 `<video class="video-overlay" autoplay playsinline @ended="handleVideoEnded">`（仅 `isCurrentItemVideo` 时渲染）和左上角静音切换按钮（`isVideoMuted` ref）；`handleVideoEnded` 驱动前进到下一媒体项或下一段落。
+    - `src/styles/UploadView.css`：新增 `.media-count-badge`、`.compose-media-strip`、`.compose-media-thumb`、`.compose-thumb-el`、`.compose-thumb-badge`、`.media-hint-text` 样式。
+    - 后端 `arbackend/src/presentation/controllers/media_controller.py`：新增 `POST /api/upload-video` 端点，校验扩展名（`.mp4/.mov/.webm/.avi/.mkv/.3gp/.m4v/.wmv`），直接存储（不做服务端压缩），返回 `{ status: 'success', data: { video_url } }`。
+
 - [x] **E2** · Bug 修复与体验完善（E 阶段实测后发现的问题） ✓ done
   - **对联 icon 去除叉叉**：`UploadView.vue` 中的 SVG 去掉 `<path d="M4.5 4.5l15 15M4.5 19.5L19.5 4.5"/>` (X 形路径），只保留三个 `<rect>` 方框。
   - **群组删除权限**：
@@ -515,6 +529,12 @@ E1 (依赖 A1-A5 + B1-B6 + C1-C4 + D1-D4)
 - E4 — **生产环境 Bug 修复**：
   1. **"展示录音"开关无效**：`ShareModal.vue` 保存成功后本会 `window.location.reload()`，导致 `PlayView` 从 localStorage 恢复旧 `reportData`（不含 `show_audio: false`），按钮仍然显示。修复：删除 `window.location.reload()` 及已无用的 `prevShowAudio`/`showAudioChanged` 变量；`emit('updated')` 已触发 `PlayView.refreshReportData()` / `SharePlayView.loadReport()` 从 API 重新拉取最新数据，计算属性响应式更新，无需整页刷新。
   2. **头像 Mixed Content 错误**：`auth_controller.py` 生成头像 URL 时使用 `Config.HOST_URL`（默认 `http://localhost:5000`），存入数据库的是 localhost 绝对路径，在 HTTPS 生产站点触发 Mixed Content 拦截。修复：`upload_avatar` 改为存相对路径（`/uploads/avatars/{user_id}{ext}`）；`get_me` 对历史绝对 URL 做兼容处理（`urlparse(url).path`），存量数据无需迁移即可恢复正常。
+
+- E5 — **默认文件夹模式修复 + 视频/多媒体支持**：
+  1. **默认文件夹模式修复**：接受群组邀请后进入 COMPOSE 时 `folderMode` 自动改为 `'both'`（`reportStore.pendingGroupId` 存在时触发），无需手动勾选；`startNewPianyu` 重置为 `'personal'` 防止泄漏。
+  2. **多媒体上传**：`UploadDropzone.vue` 改为多文件 + 视频 accept；`UploadView.vue` 的单图状态替换为 `selectedMediaFiles[]` 数组；额外图片上传至 `/api/upload-image`，视频上传至新增的 `/api/upload-video`（后端不做压缩）；`generateReport` 返回后调用 `_patchEpisodeWithAdditionalMedia` 合并到 `episodes[0].images`。
+  3. **视频播放**：`usePlayer.ts` 新增 `isVideoItem()` / `isCurrentItemVideo`，轮播计时器遇视频时停止；`PlayView.vue` / `SharePlayView.vue` 新增视频覆盖层 + 左上角静音按钮（`icon-mute.svg` / `icon-unmute.svg`），视频播完后自动前进到下一媒体项。
+  4. **处理提示**：选中视频或 3+ 图后点击"完成"时显示"媒体较多，处理需要一点时间～"4 秒 toast。
 
 **下一次执行**：E1 — 联调测试（用户手动验证全流程）。
 

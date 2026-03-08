@@ -6,8 +6,11 @@ import { useAuthStore } from '@/stores/auth'
 import { usePlayer } from '@/composables/usePlayer'
 import { useShareExport } from '@/composables/useShareExport'
 import ShareModal from '@/components/ShareModal.vue'
+import CommentSection from '@/components/CommentSection.vue'
 import type { ShareInfo, GroupMemory } from '@/types'
 import { API_BASE } from '@/constants/api'
+import iconMute from '@/assets/icon-mute.svg'
+import iconUnmute from '@/assets/icon-unmute.svg'
 
 const router = useRouter()
 const reportStore = useReportStore()
@@ -25,6 +28,7 @@ const {
   currentImages,
   currentTemplateComponent,
   totalEpisodes,
+  isCurrentItemVideo,
   startCoverRotation,
   startPlay,
   togglePlay,
@@ -33,11 +37,29 @@ const {
   jumpToEpisode,
   previousImage,
   nextImage,
+  startImageRotation,
   handleTouchStart,
   handleTouchMove,
   handleTouchEnd,
   formatTime
 } = usePlayer(reportData)
+
+// ── 视频播放 ──
+const isVideoMuted = ref(true)
+
+const handleVideoEnded = () => {
+  const episode = currentEpisode.value
+  if (!episode) return
+  const imageCount = episode.images.length
+  if (currentImageIndex.value < imageCount - 1) {
+    nextImage()
+    if (!isCurrentItemVideo.value) startImageRotation()
+  } else if (currentEpisodeIndex.value < totalEpisodes.value - 1) {
+    setTimeout(() => {
+      currentEpisodeIndex.value++
+    }, 400)
+  }
+}
 
 // 目录面板
 const showChapterPanel = ref(false)
@@ -267,7 +289,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="play-container" :class="{ 'full-height': !hasStarted || isLandscape }">
+  <div class="play-container">
 
     <!-- 封面页 -->
     <Transition name="fade">
@@ -345,6 +367,22 @@ onMounted(() => {
           </div>
         </Transition>
 
+        <!-- 视频覆盖层 -->
+        <video
+          v-if="isCurrentItemVideo"
+          :key="currentImageUrl"
+          class="video-overlay"
+          :src="currentImageUrl"
+          :muted="isVideoMuted"
+          autoplay
+          playsinline
+          @ended="handleVideoEnded"
+        />
+        <!-- 静音按钮（仅视频时显示，左上角） -->
+        <button v-if="isCurrentItemVideo" class="mute-btn" @click="isVideoMuted = !isVideoMuted" aria-label="切换静音">
+          <img :src="isVideoMuted ? iconMute : iconUnmute" class="mute-icon" alt="" />
+        </button>
+
         <!-- 多图切换按钮 -->
         <div v-if="currentEpisode && currentEpisode.images.length > 1" class="image-nav-buttons">
           <button @click="previousImage" class="image-nav-btn" aria-label="上一张图片">
@@ -360,7 +398,20 @@ onMounted(() => {
         </div>
       </div>
 
-      <!-- 控制栏 -->
+      <!-- 右侧面板 / 底部面板 -->
+      <div class="controls-outer">
+        <!-- 滚动区：横屏正文 + 评论 -->
+        <div class="content-scroll">
+          <!-- 横屏：正文文字展示 -->
+          <div v-if="isLandscape && currentEpisode" class="episode-text-panel">
+            <p class="etp-h1">{{ currentEpisode.copywriting.h1 }}</p>
+            <p v-if="currentEpisode.copywriting.h2" class="etp-h2">{{ currentEpisode.copywriting.h2 }}</p>
+            <p class="etp-body">{{ currentEpisode.copywriting.body }}</p>
+          </div>
+          <!-- 评论区 -->
+          <CommentSection v-if="shareInfo" :shareId="shareInfo.share_id" />
+        </div>
+      <!-- 控制栏（固定在底部）-->
       <div class="controls">
         <!-- 指示器行：仅多章/段时显示 -->
         <div v-if="isGroupMode || totalEpisodes > 1 || (currentEpisode && currentEpisode.images.length > 1)" class="ctrl-indicators">
@@ -435,6 +486,7 @@ onMounted(() => {
           <button v-if="shareInfo" @click="openShareModal('share')" class="ctrl-btn share-manage-btn">分享</button>
         </div>
       </div>
+      </div><!-- /controls-outer -->
     </div>
 
     <!-- 分享设置面板 -->
@@ -515,12 +567,10 @@ onMounted(() => {
 /* ====== 容器 ====== */
 .play-container {
   width: 100%;
+  height: 100dvh;
+  overflow: hidden;
   background: #000;
   position: relative;
-}
-.play-container.full-height {
-  height: 100vh;
-  overflow: hidden;
 }
 
 /* 封面返回按钮 */
@@ -630,15 +680,14 @@ onMounted(() => {
 /* ====== 主内容 ====== */
 .main-content {
   width: 100%;
+  height: 100%;
   display: flex;
   flex-direction: column;
 }
 .main-content.landscape {
-  height: 100vh;
-  position: relative;
+  flex-direction: row;
 }
 .main-content.portrait {
-  height: 100dvh;
   overflow: hidden;
 }
 
@@ -648,15 +697,65 @@ onMounted(() => {
   overflow: hidden;
 }
 .landscape .card-container {
-  flex: 1;
-  min-height: 0;
-  height: 100vh;
+  flex: 0 0 58%;
+  height: 100%;
 }
 .portrait .card-container {
   flex: 1;
   min-height: 0;
+  overflow: hidden;
+}
+
+/* ====== 右侧/底部面板 ====== */
+.controls-outer {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.landscape .controls-outer {
+  flex: 1;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.88);
+  backdrop-filter: blur(10px);
+}
+.portrait .controls-outer {
+  flex-shrink: 0;
+  max-height: 60%;
+  background: rgba(0, 0, 0, 0.88);
+  backdrop-filter: blur(10px);
+}
+
+/* ====== 滚动区（正文 + 评论）====== */
+.content-scroll {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
+}
+
+/* ====== 横屏正文面板 ====== */
+.episode-text-panel {
+  padding: 1rem 1rem 0.75rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.etp-h1 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.92);
+  margin: 0 0 0.35rem;
+  line-height: 1.45;
+}
+.etp-h2 {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.55);
+  margin: 0 0 0.5rem;
+}
+.etp-body {
+  font-size: 0.84rem;
+  color: rgba(255, 255, 255, 0.72);
+  line-height: 1.75;
+  margin: 0;
+  white-space: pre-wrap;
 }
 .episode-slide-wrapper { display: contents; }
 .episode-author-badge {
@@ -665,6 +764,38 @@ onMounted(() => {
   color: rgba(255,255,255,0.88); font-size: 0.78rem; white-space: nowrap;
   padding: 0.22rem 0.7rem; border-radius: 999px; pointer-events: none; z-index: 20;
 }
+
+/* 视频覆盖层 */
+.video-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 20;
+  background: #000;
+}
+/* 静音按钮 */
+.mute-btn {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 30;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(0,0,0,0.55);
+  border: 1px solid rgba(255,255,255,0.25);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(4px);
+  padding: 0;
+  transition: background 0.2s;
+}
+.mute-btn:hover { background: rgba(0,0,0,0.75); }
+.mute-icon { width: 16px; height: 16px; filter: invert(1); }
 
 /* 多图切换按钮 */
 .image-nav-buttons {
@@ -693,8 +824,9 @@ onMounted(() => {
 }
 .image-nav-btn:hover { background: rgba(0,0,0,0.7); }
 
-/* ====== 控制栏 ====== */
+/* ====== 控制栏（固定在面板底部）====== */
 .controls {
+  flex-shrink: 0;
   background: rgba(0,0,0,0.88);
   backdrop-filter: blur(10px);
   padding: 0.6rem 1rem;
@@ -702,14 +834,8 @@ onMounted(() => {
   flex-direction: column;
   gap: 0.4rem;
 }
-
-/* 横屏：控制栏贴在文字列底部（右侧 42%）*/
+/* 横屏：控制栏紧凑 */
 .landscape .controls {
-  position: absolute;
-  bottom: 0;
-  left: 58%;
-  right: 0;
-  z-index: 50;
   padding: 0.4rem 0.75rem;
   gap: 0.3rem;
 }

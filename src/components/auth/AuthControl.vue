@@ -31,11 +31,42 @@ const forgotUsername = ref('')
 const forgotNewPassword = ref('')
 const forgotConfirmPassword = ref('')
 
-// ── 头像上传 ──
+// ── 头像上传 & 个人资料 ──
 const showProfileModal = ref(false)
 const avatarUploading = ref(false)
 const avatarError = ref('')
 const avatarInput = ref<HTMLInputElement | null>(null)
+
+// 默认署名编辑
+const editingDisplayName = ref(false)
+const displayNameInput = ref('')
+const displayNameSaving = ref(false)
+const displayNameError = ref('')
+const displayNameSuccess = ref(false)
+
+const openDisplayNameEdit = () => {
+  displayNameInput.value = authStore.user?.default_display_name || ''
+  displayNameError.value = ''
+  displayNameSuccess.value = false
+  editingDisplayName.value = true
+}
+
+const saveDisplayName = async () => {
+  displayNameError.value = ''
+  displayNameSaving.value = true
+  try {
+    await authStore.updateDefaultDisplayName(displayNameInput.value)
+    displayNameSuccess.value = true
+    setTimeout(() => {
+      displayNameSuccess.value = false
+      editingDisplayName.value = false
+    }, 1200)
+  } catch (e: any) {
+    displayNameError.value = e.message || '保存失败'
+  } finally {
+    displayNameSaving.value = false
+  }
+}
 
 // ── 登录/注册 ──
 const handleQuickAuth = async () => {
@@ -231,11 +262,11 @@ defineExpose({ openPanel })
     </div>
   </div>
 
-  <!-- ══════════════ 头像上传弹窗 ══════════════ -->
+  <!-- ══════════════ 头像 & 资料编辑弹窗 ══════════════ -->
   <div v-if="showProfileModal" class="auth-overlay" @click.self="showProfileModal = false">
     <div class="auth-panel profile-modal" :class="themeStore.isDark ? 'is-dark' : 'is-light'">
       <div class="auth-header-row">
-        <span class="auth-panel-title">编辑头像</span>
+        <span class="auth-panel-title">个人资料</span>
         <button class="auth-back-btn" @click="showProfileModal = false">✕</button>
       </div>
 
@@ -267,9 +298,77 @@ defineExpose({ openPanel })
       <button @click="triggerAvatarUpload" :disabled="avatarUploading" class="auth-submit-btn">
         {{ avatarUploading ? '上传中...' : '选择新头像' }}
       </button>
+
+      <!-- 默认署名 -->
+      <div class="profile-divider"></div>
+      <p class="auth-hint profile-hint-label">默认署名</p>
+      <p class="auth-hint" style="font-size:0.75rem;margin-top:-0.4rem;">评论和片语时默认显示的名字，优先级高于用户名</p>
+      <template v-if="!editingDisplayName">
+        <div class="display-name-row">
+          <span class="display-name-value">{{ authStore.user?.default_display_name || '（未设置，使用用户名）' }}</span>
+          <button class="display-name-edit-btn" @click="openDisplayNameEdit">修改</button>
+        </div>
+      </template>
+      <template v-else>
+        <input
+          v-model="displayNameInput"
+          class="auth-input"
+          placeholder="填写署名（留空则使用用户名）"
+          maxlength="20"
+          @keyup.enter="saveDisplayName"
+        />
+        <p v-if="displayNameError" class="auth-error">{{ displayNameError }}</p>
+        <p v-if="displayNameSuccess" class="auth-success">已保存</p>
+        <div class="display-name-actions">
+          <button class="auth-text-link" @click="editingDisplayName = false">取消</button>
+          <button @click="saveDisplayName" :disabled="displayNameSaving" class="auth-submit-btn" style="flex:1">
+            {{ displayNameSaving ? '保存中...' : '保存署名' }}
+          </button>
+        </div>
+      </template>
     </div>
   </div>
 </template>
+
+<style scoped>
+.profile-divider {
+  height: 1px;
+  background: rgba(128, 128, 128, 0.2);
+  margin: 0.5rem 0;
+}
+.profile-hint-label {
+  font-weight: 600;
+  margin-bottom: 0.1rem;
+}
+.display-name-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0;
+}
+.display-name-value {
+  flex: 1;
+  font-size: 0.9rem;
+  opacity: 0.8;
+}
+.display-name-edit-btn {
+  font-size: 0.78rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 6px;
+  border: 1px solid rgba(102, 126, 234, 0.5);
+  background: rgba(102, 126, 234, 0.2);
+  color: rgba(180, 200, 255, 0.9);
+  cursor: pointer;
+  transition: background 0.2s;
+  white-space: nowrap;
+}
+.display-name-edit-btn:hover { background: rgba(102, 126, 234, 0.4); }
+.display-name-actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+</style>
 
 <!-- 非 scoped：依赖全局 DOM 中祖先 .is-dark/.is-light 进行主题切换 -->
 <style>

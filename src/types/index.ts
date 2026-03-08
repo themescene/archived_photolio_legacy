@@ -78,6 +78,7 @@ export interface Round {
 export interface EpisodeImage {
   image_url: string
   display_order: number
+  media_type?: 'image' | 'video'  // 媒体类型，undefined 或 'image' 表示图片
 }
 
 // 图片转场配置
@@ -190,6 +191,18 @@ export interface AuthUser {
   user_id: string
   username: string
   token: string
+  default_display_name?: string
+}
+
+// ==================== 评论 ====================
+
+export interface Comment {
+  comment_id: string
+  author_id: string
+  author_display_name: string
+  content: string
+  media_urls: string[]
+  created_at: string
 }
 
 // ==================== 春联相关类型 ====================

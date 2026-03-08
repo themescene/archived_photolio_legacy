@@ -5,6 +5,7 @@
  * 供 PlayView 和 SharePlayView 共用。
  */
 import { ref, computed, onUnmounted, type Ref } from 'vue'
+import type { EpisodeImage } from '@/types'
 import FoodCard from '@/components/templates/FoodCard.vue'
 import WorkCard from '@/components/templates/WorkCard.vue'
 import EntertainmentCard from '@/components/templates/EntertainmentCard.vue'
@@ -23,6 +24,13 @@ const templateComponents: Record<TemplateType, any> = {
   hobby: HobbyCard,
   reflection: ReflectionCard,
   pixel_surf: PixelSurfCard
+}
+
+/** 判断媒体项是否为视频（根据 media_type 字段或 URL 扩展名）*/
+const isVideoItem = (item: EpisodeImage | null | undefined): boolean => {
+  if (!item) return false
+  if (item.media_type === 'video') return true
+  return /\.(mp4|mov|webm|avi|mkv|3gp|m4v)(\?|$)/i.test(item.image_url)
 }
 
 export function usePlayer(reportData: Ref<AnnualReportData | null>) {
@@ -66,6 +74,16 @@ export function usePlayer(reportData: Ref<AnnualReportData | null>) {
       .sort((a, b) => a.display_order - b.display_order)
       .map(img => img.image_url)
   })
+
+  /** 当前媒体项（含 media_type 信息，供视频判断用）*/
+  const currentMediaItem = computed<EpisodeImage | null>(() => {
+    if (!currentEpisode.value || currentEpisode.value.images.length === 0) return null
+    const sorted = [...currentEpisode.value.images].sort((a, b) => a.display_order - b.display_order)
+    return sorted[currentImageIndex.value % sorted.length] ?? null
+  })
+
+  /** 当前媒体是否为视频 */
+  const isCurrentItemVideo = computed(() => isVideoItem(currentMediaItem.value))
 
   const currentTemplateComponent = computed(() => {
     if (!currentEpisode.value) return null
@@ -137,13 +155,23 @@ export function usePlayer(reportData: Ref<AnnualReportData | null>) {
     stopImageRotation()
     if (!currentEpisode.value) return
 
+    // 当前项为视频时不启动计时器，由视频 onended 驱动前进
+    if (isCurrentItemVideo.value) return
+
     const transition = currentEpisode.value.image_transition
     const imageCount = currentEpisode.value.images.length
 
     if (transition.type === 'static' || imageCount <= 1 || transition.interval === 0) return
 
+    const sorted = () => [...currentEpisode.value!.images].sort((a, b) => a.display_order - b.display_order)
+
     imageRotationTimer = window.setInterval(() => {
-      currentImageIndex.value = (currentImageIndex.value + 1) % imageCount
+      const newIdx = (currentImageIndex.value + 1) % imageCount
+      currentImageIndex.value = newIdx
+      // 切换到视频项：停止计时器，由视频 onended 接管
+      if (isVideoItem(sorted()[newIdx])) {
+        stopImageRotation()
+      }
     }, transition.interval * 1000)
   }
 
@@ -270,6 +298,8 @@ export function usePlayer(reportData: Ref<AnnualReportData | null>) {
     currentEpisode,
     currentImageUrl,
     currentImages,
+    currentMediaItem,
+    isCurrentItemVideo,
     currentTemplateComponent,
     totalEpisodes,
 
@@ -282,6 +312,7 @@ export function usePlayer(reportData: Ref<AnnualReportData | null>) {
     jumpToEpisode,
     previousImage,
     nextImage,
+    startImageRotation,
 
     // Touch
     handleTouchStart,

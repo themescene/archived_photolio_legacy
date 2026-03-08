@@ -24,7 +24,7 @@ annualreport/
 │   │   │   ├── PageHeader.vue    # 主标题 "片语" + 打字机副标题
 │   │   │   ├── Buttons.vue       # 顶部导航栏（返回键 + 亮暗切换，含 auth slot）
 │   │   │   ├── NewPianyuCard.vue # "新建片语" 操作卡片
-│   │   │   ├── UploadDropzone.vue# 图片上传区（内部管理 file input）
+│   │   │   ├── UploadDropzone.vue# 媒体上传区（图片 + 视频，多文件选择，内部管理 file input）
 │   │   │   └── Notification.vue  # 全屏加载遮罩（处理图片 / 保存回忆）
 │   │   ├── auth/                 # 认证相关组件
 │   │   │   └── AuthControl.vue   # ★ 登录/注册面板 + 用户菜单（头像/下拉）
@@ -48,7 +48,7 @@ annualreport/
 │   │   └── loading.ts            # 全局加载状态
 │   │
 │   ├── composables/
-│   │   └── usePlayer.ts          # 播放器逻辑（音频时间轴、图片切换）
+│   │   └── usePlayer.ts          # 播放器逻辑（音频时间轴、图片/视频轮播，`isCurrentItemVideo` 视频判断）
 │   │
 │   ├── router/
 │   │   └── index.ts              # 路由配置（/, /play, /share/:id, /my-shares, /group/:groupId）
@@ -66,6 +66,8 @@ annualreport/
 │   │
 │   └── assets/
 │       ├── bg1.jpg / bg2.jpg / bg3.jpg   # 主页背景图轮播
+│       ├── icon-mute.svg         # 播放器静音按钮图标（视频播放时显示）
+│       ├── icon-unmute.svg       # 播放器取消静音按钮图标
 │       ├── main.css              # 全局基础样式
 │       └── base.css              # CSS 变量和 Reset
 │
@@ -101,10 +103,12 @@ HOME 状态下的三 Tab：
 桌面端点击切换 Tab，移动端支持左右滑动切换。
 
 关键逻辑：
-- `handleImageSelect`：选图后压缩为双版本（高保真 1920px/90% + 缩略图 600×200/20%）
+- `handleMediaSelect`：选择图片/视频后，图片压缩为双版本（高保真 1920px/90% + 缩略图 600×200/20%），视频直接读 previewUrl；多文件时后台调用 `_uploadAdditionalMedia` 上传额外媒体
+- `_uploadAdditionalMedia`：额外图片上传至 `/api/upload-image`，视频上传至 `/api/upload-video`（不做服务端压缩）
+- `_patchEpisodeWithAdditionalMedia`：`generateReport` 返回后，将额外媒体合并到 `episodes[0].images` 并按 `display_order` 排序，超过 1 个媒体项时自动启用 dissolve 轮播过渡
 - `fetchShares`：拉取片语集，Phase 1 读 IndexedDB 缓存，Phase 2 后台压缩入库
 - `_cacheShareThumbnails`：后台下载 → 压缩 → 存 IndexedDB → 更新卡片显示
-- `startNewPianyu`：开始新创作，重置 store
+- `startNewPianyu`：开始新创作，重置 store（含 `selectedMediaFiles`、`additionalMediaItems` 及所有 previewUrl 释放）
 
 **认证入口**（已拆分至 `AuthControl.vue`）：导航栏右侧的登录按钮和用户菜单由 `<AuthControl>` 组件渲染，通过 `ref` 暴露 `openPanel()` 方法，`?action=login` 路由参数会程序化调用它弹出登录面板。
 
@@ -242,6 +246,7 @@ Token 存 localStorage，`fetchMyShares()` 调用 `GET /api/user/shares`。
 |------|------|
 | `Round` | 单轮次：图片文件、音频文件、预览 URL、ASR 结果、服务器 URL |
 | `Episode` | 播放单元：模板 ID、图片列表、文案（h1/h2/body）、音频时间轴 |
+| `EpisodeImage` | 单个媒体项：`image_url`、`display_order`、`media_type?: 'image' \| 'video'` |
 | `AnnualReportData` | 完整报告：标题、总时长、Episode 数组 |
 | `ShareListItem` | 分享列表项：share_id、标题、创建时间、封面图 URL |
 | `ImageAnalysis` | AI 分析结果：描述、评论、引导问题、视觉标签、OCR 文字 |
@@ -273,6 +278,24 @@ npm run preview  # 本地预览构建结果
 ```sh
 npm run lint
 ```
+
+### 视频上传部署说明
+
+视频文件体积通常远大于图片，生产环境部署时需调整以下配置：
+
+**后端 Flask**（`arbackend/src/infrastructure/config.py` 或 `app.py`）：
+
+```python
+app.config['MAX_CONTENT_LENGTH'] = 500 * 1024 * 1024  # 500 MB，按需调整
+```
+
+**Nginx 反向代理**（`/etc/nginx/sites-available/your-site.conf`）：
+
+```nginx
+client_max_body_size 500M;   # 与 Flask 保持一致
+```
+
+前端视频上传使用浏览器原生能力，无需额外 npm 包。后端同样无需额外 Python 包（标准库 `os`/`uuid` 已足够）。
 
 ---
 
@@ -358,6 +381,7 @@ ZHIPU_API_KEY=你的智谱APIKey
 | 接口 | 方法 | 调用方 | 说明 |
 |------|------|--------|------|
 | `/api/analyze-image` | POST | report.ts | 上传图片+缩略图，返回 AI 分析和文件 URL |
+| `/api/upload-video` | POST | UploadView | 上传视频文件（不做服务端压缩），返回视频 URL |
 | `/api/process-round` | POST | report.ts | 上传音频，触发 ASR + 图片标签分析 |
 | `/api/generate-report` | POST | report.ts | 根据所有轮次数据生成完整年度报告 |
 | `/api/save-share` | POST | report.ts | 保存报告，返回分享链接 |

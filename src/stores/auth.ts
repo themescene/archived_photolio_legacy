@@ -8,7 +8,7 @@ const AUTH_USER_KEY = 'auth_user'
 
 export const useAuthStore = defineStore('auth', () => {
   const token = ref<string | null>(null)
-  const user = ref<{ user_id: string; username: string; avatar_url?: string | null } | null>(null)
+  const user = ref<{ user_id: string; username: string; avatar_url?: string | null; default_display_name?: string | null } | null>(null)
 
   const isLoggedIn = computed(() => !!token.value && !!user.value)
 
@@ -126,7 +126,8 @@ export const useAuthStore = defineStore('auth', () => {
       if (result.status === 'success' && result.data && user.value) {
         user.value = {
           ...user.value,
-          avatar_url: result.data.avatar_url ?? null
+          avatar_url: result.data.avatar_url ?? null,
+          default_display_name: result.data.default_display_name ?? null,
         }
         saveToStorage()
       }
@@ -170,6 +171,24 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /** 更新账号默认署名 */
+  const updateDefaultDisplayName = async (name: string) => {
+    if (!token.value) throw new Error('未登录')
+    const response = await fetch(`${API_BASE}/auth/default-display-name`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token.value}` },
+      body: JSON.stringify({ default_display_name: name })
+    })
+    const result = await response.json()
+    if (result.status === 'success' && user.value) {
+      user.value = { ...user.value, default_display_name: result.data.default_display_name || null }
+      saveToStorage()
+      return result.data.default_display_name as string
+    } else {
+      throw new Error(result.message || '更新失败')
+    }
+  }
+
   const fetchMyShares = async (type?: 'personal'): Promise<ShareListItem[]> => {
     if (!token.value) throw new Error('未登录')
 
@@ -204,6 +223,7 @@ export const useAuthStore = defineStore('auth', () => {
     fetchMe,
     resetPassword,
     uploadAvatar,
+    updateDefaultDisplayName,
     fetchMyShares,
     loadFromStorage
   }

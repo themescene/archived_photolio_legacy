@@ -26,6 +26,7 @@ import Buttons from '@/components/globals/Buttons.vue'
 import NewPianyuCard from '@/components/globals/NewPianyuCard.vue'
 import UploadDropzone from '@/components/globals/UploadDropzone.vue'
 import Notification from '@/components/globals/Notification.vue'
+import MediaAiPanel from '@/components/MediaAiPanel.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -235,49 +236,103 @@ const fetchShares = async () => {
   }
 }
 
-// ==================== 图片选择 & AI分析 ====================
-const selectedImageFile = ref<File | null>(null)
-const selectedImageUrl = ref<string>('')
+// ==================== 媒体选择 & AI分析 ====================
+interface SelectedMedia { file: File; type: 'image' | 'video'; previewUrl: string }
+
+const selectedMediaFiles = ref<SelectedMedia[]>([])
+const additionalMediaItems = ref<{ url: string; media_type: 'image' | 'video'; display_order: number }[]>([])
 const imageAnalysis = ref<ImageAnalysis | null>(null)
-const imageAnalyzing = ref(false)
-const imageAnalysisError = ref('')
+const showMediaHint = ref(false)
 
-const handleImageSelect = async (event: Event) => {
+const handleMediaSelect = async (event: Event) => {
   const target = event.target as HTMLInputElement
-  const file = target.files?.[0]
-  if (!file || !file.type.startsWith('image/')) return
+  const files = Array.from(target.files || [])
+  if (files.length === 0) return
 
-  selectedImageFile.value = file
-  selectedImageUrl.value = URL.createObjectURL(file)
+  // 清理旧预览 URL
+  selectedMediaFiles.value.forEach(m => URL.revokeObjectURL(m.previewUrl))
+  selectedMediaFiles.value = []
+  additionalMediaItems.value = []
   imageAnalysis.value = null
-  imageAnalysisError.value = ''
 
-  // 进入 COMPOSE 视图
+  selectedMediaFiles.value = files.map(f => ({
+    file: f,
+    type: f.type.startsWith('video/') ? 'video' : 'image' as 'image' | 'video',
+    previewUrl: URL.createObjectURL(f)
+  }))
+
+  // 进入 COMPOSE 视图（MediaAiPanel 挂载后会自动分析第一个媒体）
   currentView.value = 'COMPOSE'
 
-  // 压缩图片为两个版本
-  let highQuality: File = file
-  let thumbnail: Blob | undefined
-
-  try {
-    const result = await compressImageForUpload(file)
-    highQuality = result.highQuality
-    thumbnail = result.thumbnail
-    reportStore.setCurrentImages([highQuality])
-  } catch (e) {
-    console.warn('图片压缩失败，使用原图:', e)
-    reportStore.setCurrentImages([file])
+  // Task 1 fix: 有 pendingGroupId 时默认"两边都放"
+  if (reportStore.pendingGroupId && folderMode.value === 'personal') {
+    folderMode.value = 'both'
+    reportStore.personalPinned = true
   }
 
-  // 后台分析图片
-  imageAnalyzing.value = true
-  try {
-    imageAnalysis.value = await reportStore.analyzeImage(highQuality, thumbnail)
-  } catch (e: any) {
-    imageAnalysisError.value = e.message || '图片分析失败'
-    console.error('图片分析失败:', e)
-  } finally {
-    imageAnalyzing.value = false
+  const firstImageItem = selectedMediaFiles.value.find(m => m.type === 'image')
+  const firstImageIdx = selectedMediaFiles.value.findIndex(m => m.type === 'image')
+
+  // 兜底：预设 imageFiles，供 analyzeImage 失败时 processCurrentRound 直接上传
+  if (firstImageItem) {
+    reportStore.setCurrentImages([firstImageItem.file])
+  }
+
+  // 后台上传额外媒体（MediaAiPanel 负责通过 analyzeImage 上传并分析第一张图）
+  _uploadAdditionalMedia(firstImageIdx)
+}
+
+/** 后台上传额外媒体文件（不阻塞 UI，遇错静默跳过） */
+const _uploadAdditionalMedia = async (firstImageIdx: number) => {
+  let orderIdx = 1
+  for (let i = 0; i < selectedMediaFiles.value.length; i++) {
+    const item = selectedMediaFiles.value[i]
+    if (!item) continue
+    if (i === firstImageIdx && item.type === 'image') continue // 已由 analyzeImage 上传
+
+    try {
+      if (item.type === 'image') {
+        const { highQuality } = await compressImageForUpload(item.file)
+        const form = new FormData()
+        form.append('session_id', reportStore.sessionId)
+        form.append('image', highQuality)
+        form.append('analyze', '0')
+        const res = await fetch(`${API_BASE}/upload-image`, { method: 'POST', body: form })
+        const j = await res.json()
+        if (j.status === 'success') {
+          additionalMediaItems.value.push({ url: j.data.image_url, media_type: 'image', display_order: orderIdx++ })
+        }
+      } else {
+        const form = new FormData()
+        form.append('session_id', reportStore.sessionId)
+        form.append('video', item.file)
+        const res = await fetch(`${API_BASE}/upload-video`, { method: 'POST', body: form })
+        const j = await res.json()
+        if (j.status === 'success') {
+          additionalMediaItems.value.push({ url: j.data.video_url, media_type: 'video', display_order: orderIdx++ })
+        }
+      }
+    } catch (e) {
+      console.warn('上传额外媒体失败:', e)
+    }
+  }
+}
+
+/** 将额外媒体合并到第一个 episode 的 images 数组 */
+const _patchEpisodeWithAdditionalMedia = () => {
+  if (additionalMediaItems.value.length === 0) return
+  const ep = reportStore.reportData?.episodes[0]
+  if (!ep) return
+  ep.images = [
+    ...ep.images,
+    ...additionalMediaItems.value.map(m => ({
+      image_url: m.url,
+      display_order: m.display_order,
+      media_type: m.media_type as 'image' | 'video'
+    }))
+  ].sort((a, b) => a.display_order - b.display_order)
+  if (ep.images.length > 1 && ep.image_transition.type === 'static') {
+    ep.image_transition = { type: 'dissolve', interval: 5 }
   }
 }
 
@@ -581,6 +636,7 @@ const _generateReport = async () => {
   _navigateWhenReady = false
   try {
     await reportStore.generateReport()
+    _patchEpisodeWithAdditionalMedia()
     // 将原始正文写入对应 episode 的 copywriting.original_body
     if (snapshotOriginalText) {
       const ep = findCurrentEp()
@@ -624,6 +680,7 @@ const _runGenerateAndNavigate = async (setup?: () => void) => {
     setup?.()
     _setupRoundForGeneration()
     await reportStore.generateReport()
+    _patchEpisodeWithAdditionalMedia()
     router.push('/play')
   } catch (e: any) {
     errorMessage.value = e.message || '生成失败，请重试'
@@ -635,6 +692,14 @@ const _runGenerateAndNavigate = async (setup?: () => void) => {
 const handleFinish = async () => {
   // 正在生成中，按钮已被 disabled，此处保护性检查
   if (isGenerating.value) return
+
+  // 媒体偏多时显示提示
+  const hasVideo = selectedMediaFiles.value.some(m => m.type === 'video')
+  const imgCount = selectedMediaFiles.value.filter(m => m.type === 'image').length
+  if (hasVideo || imgCount >= 3) {
+    showMediaHint.value = true
+    setTimeout(() => { showMediaHint.value = false }, 4000)
+  }
 
   // 报告已预生成（样式 tab 点击后自动生成）→ 检查用户是否有后续编辑
   if (reportStore.reportData) {
@@ -718,11 +783,14 @@ const startCoupletGame = () => {
 const startNewPianyu = () => {
   reportStore.reset()
   reportStore.initNewRound()
-  selectedImageFile.value = null
-  selectedImageUrl.value = ''
+  selectedMediaFiles.value.forEach(m => URL.revokeObjectURL(m.previewUrl))
+  selectedMediaFiles.value = []
+  additionalMediaItems.value = []
+  showMediaHint.value = false
   imageAnalysis.value = null
   textContent.value = ''
   errorMessage.value = ''
+  folderMode.value = 'personal'
   currentView.value = 'UPLOAD'
 }
 
@@ -753,7 +821,7 @@ onMounted(() => {
 onUnmounted(() => {
   if (bgTimer) clearInterval(bgTimer)
   // 录音清理由 useRecorder composable 的 onUnmounted 负责
-  if (selectedImageUrl.value) URL.revokeObjectURL(selectedImageUrl.value)
+  selectedMediaFiles.value.forEach(m => URL.revokeObjectURL(m.previewUrl))
 })
 
 watch(() => authStore.isLoggedIn, (val) => {
@@ -902,25 +970,16 @@ watch(activeTab, (tab) => {
         />
       </div>
 
-      <UploadDropzone v-if="currentView === 'UPLOAD'" @file-change="handleImageSelect" />
+      <UploadDropzone v-if="currentView === 'UPLOAD'" @file-change="handleMediaSelect" />
 
       <main v-if="currentView === 'COMPOSE'" class="view-container compose-view">
-        <div class="image-preview-frame">
-          <img v-if="selectedImageUrl" :src="selectedImageUrl" alt="Selected" class="full-img" />
-        </div>
-
-        <div class="ai-interaction-area">
-          <div v-if="imageAnalyzing" class="ai-loading-status">
-            <span class="dot-pulse"></span> 正在感受这张图片...
-          </div>
-          <p v-if="imageAnalysis?.comment" class="ai-commentary">{{ imageAnalysis.comment }}</p>
-          <div class="ai-questions-row">
-            <button v-for="(q, idx) in imageAnalysis?.memory_questions" :key="idx" 
-              @click="appendQuestion(q)" class="tag-pill">
-              {{ q }}
-            </button>
-          </div>
-        </div>
+        <!-- 媒体预览 + AI引导（提取至 MediaAiPanel 组件） -->
+        <MediaAiPanel
+          :selected-media-files="selectedMediaFiles"
+          :session-id="reportStore.sessionId"
+          @append-question="appendQuestion"
+          @analysis-change="imageAnalysis = $event"
+        />
 
         <div class="editor-main-card">
           <!-- ── 标签栏 + 录音状态条（同一行）── -->
@@ -1076,6 +1135,9 @@ watch(activeTab, (tab) => {
         </div>
 
         <footer class="compose-footer-actions">
+          <div v-if="isGenerating && showMediaHint" class="media-hint-text">
+            媒体较多，处理需要一点时间～
+          </div>
           <button @click="handleFinish" :disabled="isGenerating || styleLoading" class="submit-finish-btn">
             {{ styleLoading ? '文风处理中...' : isGenerating ? '回忆中...' : '完成' }}
           </button>
