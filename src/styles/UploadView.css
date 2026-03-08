@@ -191,6 +191,8 @@
   backdrop-filter: blur(15px);
   border: 1px solid;
   margin-bottom: 2rem;
+  position: relative;
+  z-index: 1;
 }
 .is-dark .editor-main-card { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.1); color: #ffffff; }
 .is-light .editor-main-card { background: rgba(255,255,255,0.85); border-color: rgba(0,0,0,0.05); color: #333333; box-shadow: 0 8px 32px rgba(0,0,0,0.1); }
@@ -313,17 +315,41 @@
   opacity: 0.6;
 }
 
-/* ── 录音前占位提示 ── */
-.record-hint-placeholder {
-  min-height: 60px;
+/* ── 录音前大按钮区域 ── */
+.record-center-area {
+  min-height: 160px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
-  opacity: 0.38;
 }
-.is-dark .record-hint-placeholder { color: #fff; }
-.is-light .record-hint-placeholder { color: #333; }
+
+.big-rec-btn {
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.2s, box-shadow 0.2s;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+}
+.is-dark .big-rec-btn {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+.is-light .big-rec-btn {
+  background: rgba(0, 0, 0, 0.05);
+  color: #333333;
+}
+.big-rec-btn:hover {
+  transform: scale(1.06);
+  box-shadow: 0 6px 28px rgba(0, 0, 0, 0.2);
+}
+.big-rec-btn:active {
+  transform: scale(0.96);
+}
 
 /* ── 文风区：浏览器 tab 样式 ── */
 .style-section {
@@ -389,58 +415,92 @@
   color: rgba(102, 126, 234, 0.9);
 }
 
-.style-tab-bar {
+/* ── 文风下拉菜单 ── */
+.style-dropdown-wrapper {
+  position: relative;
+  display: inline-block;
+}
+
+.style-dropdown-trigger {
   display: flex;
-  align-items: flex-end;
-  gap: 2px;
-  border-bottom: 1px solid rgba(125,125,125,0.15);
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.style-tab-bar::-webkit-scrollbar { display: none; }
-
-.style-tab {
-  padding: 5px 13px;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 20px;
   font-size: 13px;
-  border: 1px solid transparent;
-  border-bottom: 2px solid transparent;
-  border-radius: 6px 6px 0 0;
+  font-weight: 500;
   cursor: pointer;
+  transition: all 0.18s;
+  border: 1px solid transparent;
+}
+.is-dark .style-dropdown-trigger {
+  background: rgba(255,255,255,0.08);
+  border-color: rgba(255,255,255,0.12);
+  color: rgba(255,255,255,0.7);
+}
+.is-dark .style-dropdown-trigger.is-active {
+  background: rgba(102,126,234,0.2);
+  border-color: rgba(102,126,234,0.45);
+  color: rgba(255,255,255,0.95);
+}
+.is-dark .style-dropdown-trigger:hover:not(:disabled) {
+  background: rgba(255,255,255,0.13);
+}
+.is-light .style-dropdown-trigger {
+  background: rgba(0,0,0,0.05);
+  border-color: rgba(0,0,0,0.12);
+  color: rgba(0,0,0,0.6);
+}
+.is-light .style-dropdown-trigger.is-active {
+  background: rgba(102,126,234,0.1);
+  border-color: rgba(102,126,234,0.35);
+  color: rgba(102,126,234,0.9);
+}
+.is-light .style-dropdown-trigger:hover:not(:disabled) {
+  background: rgba(0,0,0,0.09);
+}
+.style-dropdown-trigger:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.style-dropdown-label { flex: 1; }
+.style-dropdown-chevron { font-size: 9px; opacity: 0.6; }
+
+.style-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 130px;
+  border-radius: 12px;
+  overflow: hidden;
+  z-index: 100;
+  box-shadow: 0 8px 28px rgba(0,0,0,0.2);
+}
+.is-dark .style-dropdown-menu {
+  background: #252530;
+  border: 1px solid rgba(255,255,255,0.1);
+}
+.is-light .style-dropdown-menu {
+  background: #fff;
+  border: 1px solid rgba(0,0,0,0.1);
+  box-shadow: 0 8px 28px rgba(0,0,0,0.12);
+}
+
+.style-dropdown-item {
+  display: block;
+  width: 100%;
+  padding: 9px 16px;
+  font-size: 13px;
+  text-align: left;
+  border: none;
   background: transparent;
-  transition: all 0.15s;
-  opacity: 0.5;
-  margin-bottom: -1px;
-  white-space: nowrap;
-  flex-shrink: 0;
+  cursor: pointer;
+  transition: background 0.13s;
 }
-.is-dark .style-tab { color: rgba(255,255,255,0.85); }
-.is-light .style-tab { color: rgba(0,0,0,0.7); }
-.style-tab:hover:not(:disabled) { opacity: 0.78; background: rgba(125,125,125,0.08); }
-
-/* 激活态：标签页凸起 + 颜色 */
-.style-tab.active {
-  opacity: 1;
-  font-weight: 600;
-  color: var(--sc, inherit);
-  border-color: rgba(125,125,125,0.12) rgba(125,125,125,0.12) transparent;
-  background: rgba(125,125,125,0.06);
-  border-bottom-color: var(--sc, rgba(125,125,125,0.15));
-}
-.style-tab:disabled { opacity: 0.3; cursor: not-allowed; }
-
-/* 每个文风的颜色变量 —— 深色主题 */
-.style-tab--original { --sc: #e0e0e0; }
-.style-tab--家书   { --sc: #e8a87c; }
-.style-tab--独白   { --sc: #89b4d8; }
-.style-tab--给兄弟 { --sc: #82d4a3; }
-.style-tab--给闺蜜 { --sc: #f09cc4; }
-/* 浅色主题覆盖 */
-:root:not(.dark) .style-tab--original { --sc: #333333; }
-:root:not(.dark) .style-tab--家书   { --sc: #9c5a1a; }
-:root:not(.dark) .style-tab--独白   { --sc: #1a5a9c; }
-:root:not(.dark) .style-tab--给兄弟 { --sc: #1a7a3a; }
-:root:not(.dark) .style-tab--给闺蜜 { --sc: #9c1a6a; }
+.is-dark .style-dropdown-item { color: rgba(255,255,255,0.75); }
+.is-dark .style-dropdown-item:hover { background: rgba(255,255,255,0.07); }
+.is-dark .style-dropdown-item.active { color: #fff; background: rgba(102,126,234,0.25); font-weight: 600; }
+.is-light .style-dropdown-item { color: rgba(0,0,0,0.65); }
+.is-light .style-dropdown-item:hover { background: rgba(0,0,0,0.05); }
+.is-light .style-dropdown-item.active { color: rgba(102,126,234,0.9); background: rgba(102,126,234,0.08); font-weight: 600; }
 
 /* 修复浅色模式下 CollectionCard 的背景和文字 */
 .is-light .item-card {
@@ -650,12 +710,12 @@
 }
 
 .segment-editor {
-  min-height: 80px;
-  max-height: 320px;
+  min-height: 200px;
+  max-height: 420px;
   overflow-y: auto;
-  padding: 12px 14px;
+  padding: 14px 16px;
   border-radius: 10px;
-  font-size: 15px;
+  font-size: 17px;
   line-height: 1.75;
   outline: none;
   white-space: pre-wrap;
