@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useReportStore } from '@/stores/report'
 import { useAuthStore } from '@/stores/auth'
@@ -7,6 +7,8 @@ import { usePlayer } from '@/composables/usePlayer'
 import { useShareExport } from '@/composables/useShareExport'
 import ShareModal from '@/components/ShareModal.vue'
 import CommentSection from '@/components/CommentSection.vue'
+import InviteViewModal from '@/components/InviteViewModal.vue'
+import InviteEditModal from '@/components/InviteEditModal.vue'
 import type { ShareInfo, GroupMemory } from '@/types'
 import { API_BASE } from '@/constants/api'
 import iconMute from '@/assets/icon-mute.svg'
@@ -152,6 +154,27 @@ const openShareModal = (tab: TabKey = 'share') => {
   shareModalTab.value = tab
   showShareModal.value = true
 }
+
+// 邀请查看/共创弹窗
+const showInviteViewModal = ref(false)
+const showInviteEditModal = ref(false)
+
+// 调试：查看 reportData
+watch(showInviteViewModal, (show) => {
+  if (show) {
+    console.log('PlayView - Opening InviteViewModal')
+    console.log('PlayView - reportData:', reportData.value)
+    console.log('PlayView - episodes:', reportData.value?.episodes)
+  }
+})
+
+watch(showInviteEditModal, (show) => {
+  if (show) {
+    console.log('PlayView - Opening InviteEditModal')
+    console.log('PlayView - reportData:', reportData.value)
+    console.log('PlayView - episodes:', reportData.value?.episodes)
+  }
+})
 
 // 分享相关
 const shareInfo = ref<ShareInfo | null>(null)
@@ -315,7 +338,7 @@ onMounted(() => {
             <div class="share-action-row">
               <button @click="openShareModal('edit')" class="share-btn share-btn-edit">编辑内容</button>
               <button @click="sendToFriend" class="share-btn" :disabled="isExporting">{{ isExporting ? '生成中…' : '发送给朋友' }}</button>
-              <button @click="openShareModal('share')" class="share-btn share-btn-secondary">邀请TA共创</button>
+              <button @click="showInviteEditModal = true" class="share-btn share-btn-secondary">邀请TA共创</button>
             </div>
           </div>
           <div class="share-section" v-else-if="isSaving">
@@ -479,11 +502,11 @@ onMounted(() => {
         <!-- 底部功能行 -->
         <div class="ctrl-footer">
           <button @click="goBack" class="ctrl-btn back-btn">返回</button>
-          <button v-if="shareInfo" @click="copyLink" class="ctrl-btn share-btn-inline">
-            {{ copySuccess ? '已复制!' : '分享链接' }}
-          </button>
           <button v-if="shareInfo" @click="openShareModal('edit')" class="ctrl-btn edit-btn">编辑</button>
-          <button v-if="shareInfo" @click="openShareModal('share')" class="ctrl-btn share-manage-btn">分享</button>
+          <button v-if="shareInfo" @click="showInviteViewModal = true" class="ctrl-btn share-btn-inline">
+            邀 TA 查看
+          </button>
+          <button v-if="shareInfo" @click="showInviteEditModal = true" class="ctrl-btn share-manage-btn">邀 TA 共创</button>
         </div>
       </div>
       </div><!-- /controls-outer -->
@@ -498,6 +521,23 @@ onMounted(() => {
       :initialEpisodeIdx="currentEpisodeIndex"
       @close="showShareModal = false"
       @updated="refreshReportData"
+    />
+
+    <!-- 邀请查看弹窗 -->
+    <InviteViewModal
+      v-if="showInviteViewModal && shareInfo"
+      :shareUrl="shareInfo.share_url"
+      :shareId="shareInfo.share_id"
+      :report="reportData"
+      @close="showInviteViewModal = false"
+    />
+
+    <!-- 邀请共创弹窗 -->
+    <InviteEditModal
+      v-if="showInviteEditModal && shareInfo"
+      :shareId="shareInfo.share_id"
+      :report="reportData"
+      @close="showInviteEditModal = false"
     />
 
     <!-- 未登录提示弹窗 -->

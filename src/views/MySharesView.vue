@@ -4,7 +4,9 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
 import ShareModal from '@/components/ShareModal.vue'
-import type { ShareListItem } from '@/types'
+import ComprehensiveShareModal from '@/components/ComprehensiveShareModal.vue'
+import type { ShareListItem, AnnualReportData } from '@/types'
+import { API_BASE } from '@/constants/api'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -141,6 +143,35 @@ const openShareModal = (share: ShareListItem, tab: TabKey, e: Event) => {
   showShareModal.value = true
 }
 
+// 综合分享弹窗
+const showComprehensiveShareModal = ref(false)
+const comprehensiveShareId = ref('')
+const comprehensiveShareUrl = ref('')
+const comprehensiveReport = ref<AnnualReportData | null>(null)
+const loadingReport = ref(false)
+
+const openComprehensiveShareModal = async (share: ShareListItem, e: Event) => {
+  e.stopPropagation()
+  comprehensiveShareId.value = share.share_id
+  comprehensiveShareUrl.value = share.share_url
+  comprehensiveReport.value = null
+  showComprehensiveShareModal.value = true
+
+  // 加载 report 数据
+  loadingReport.value = true
+  try {
+    const res = await fetch(`${API_BASE}/share/${share.share_id}`)
+    const j = await res.json()
+    if (j.status === 'success' && j.data?.report) {
+      comprehensiveReport.value = j.data.report
+    }
+  } catch (err) {
+    console.error('Failed to load report:', err)
+  } finally {
+    loadingReport.value = false
+  }
+}
+
 onMounted(() => {
   if (authStore.isLoggedIn) {
     loadShares()
@@ -221,7 +252,7 @@ onMounted(() => {
               {{ copySuccessId === share.share_id ? '已复制!' : '复制链接' }}
             </button>
             <button @click="openShareModal(share, 'edit', $event)" class="action-btn edit-btn">编辑</button>
-            <button @click="openShareModal(share, 'share', $event)" class="action-btn share-manage-btn">分享</button>
+            <button @click="openComprehensiveShareModal(share, $event)" class="action-btn share-manage-btn">分享</button>
             <button @click="confirmDelete(share.share_id, $event)" class="action-btn delete-btn">删除</button>
           </div>
         </div>
@@ -251,6 +282,16 @@ onMounted(() => {
       :initialTab="shareModalTab"
       @close="showShareModal = false"
       @updated="loadShares"
+    />
+
+    <!-- 综合分享弹窗 -->
+    <ComprehensiveShareModal
+      v-if="showComprehensiveShareModal && comprehensiveShareId"
+      :shareId="comprehensiveShareId"
+      :shareUrl="comprehensiveShareUrl"
+      :report="comprehensiveReport"
+      :loading="loadingReport"
+      @close="showComprehensiveShareModal = false"
     />
   </div>
 </template>
