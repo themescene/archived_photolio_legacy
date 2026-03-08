@@ -447,6 +447,9 @@ const startImmediateASR = async (audioFile: File) => {
   }
 }
 
+// ── 文风下拉菜单开关 ──
+const styleDropdownOpen = ref(false)
+
 // ── 模板偏好 ──
 // null 表示"自动"（由 AI 决定），设置后传给后端 preferred_template
 const selectedTemplate = computed({
@@ -1006,18 +1009,22 @@ watch(activeTab, (tab) => {
                 <span class="rec-done-text">✓ 完成</span>
                 <button class="rec-action-btn rec-rerecord" @click="startRecording">+ 追加录音</button>
               </template>
-              <template v-else>
-                <button class="rec-action-btn rec-start-btn" @click="startRecording">● 开始录音</button>
-              </template>
             </div>
           </div>
 
           <!-- ── 编辑区 ── -->
           <div class="editor-body">
-            <!-- 录音前提示（录音模式、无内容、未开始时） -->
+            <!-- 录音前大按钮（录音模式、无内容、未开始时） -->
             <div v-if="inputMode === 'record' && !textContent && !isRecording && !asrLoading && !recordingCompleted"
-              class="record-hint-placeholder">
-              <p>点击右侧开始录音，说出你的回忆</p>
+              class="record-center-area">
+              <button class="big-rec-btn" @click="startRecording" aria-label="开始录音">
+                <svg width="44" height="44" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <rect x="9" y="2" width="6" height="12" rx="3" fill="currentColor"/>
+                  <path d="M5 10a7 7 0 0 0 14 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+                  <line x1="12" y1="17" x2="12" y2="21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                  <line x1="9" y1="21" x2="15" y2="21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+              </button>
             </div>
             <!-- ASR 转写加载条 -->
             <div v-if="asrLoading" class="asr-loading-bar">
@@ -1037,49 +1044,38 @@ watch(activeTab, (tab) => {
             ></div>
           </div>
 
-          <!-- ── 文风区：浏览器 tab 样式 ── -->
+          <!-- ── 文风区：折叠下拉菜单 ── -->
           <div class="style-section">
-            <span class="style-section-label">文风</span>
-            <div class="style-tab-bar">
-              <!-- 原文 tab -->
+            <div class="style-dropdown-wrapper">
               <button
-                class="style-tab style-tab--original"
-                :class="{ active: !activeStyle }"
+                class="style-dropdown-trigger"
+                :class="{ 'is-active': !!activeStyle }"
                 :disabled="styleLoading || isGenerating || asrLoading"
-                @click="switchToOriginal"
-              >原文</button>
-              <button
-                v-for="style in (['家书','独白','给兄弟','给闺蜜'] as StyleKey[])"
-                :key="style"
-                class="style-tab"
-                :class="[`style-tab--${style}`, { active: activeStyle === style, 'is-loading': styleLoading && activeStyle === style }]"
-                :disabled="styleLoading || isGenerating || asrLoading"
-                @click="applyStyleFilter(style)"
+                @click="styleDropdownOpen = !styleDropdownOpen"
               >
-                <span v-if="styleLoading && activeStyle === style" class="btn-spinner"></span>
-                {{ STYLE_LABELS[style] }}
+                <span class="style-dropdown-label">
+                  文风：{{ activeStyle ? STYLE_LABELS[activeStyle] : '原文' }}
+                </span>
+                <span v-if="styleLoading" class="btn-spinner"></span>
+                <span v-else class="style-dropdown-chevron">{{ styleDropdownOpen ? '▲' : '▼' }}</span>
               </button>
+              <div v-if="styleDropdownOpen" class="style-dropdown-menu">
+                <button
+                  class="style-dropdown-item"
+                  :class="{ active: !activeStyle }"
+                  @click="switchToOriginal(); styleDropdownOpen = false"
+                >原文</button>
+                <button
+                  v-for="style in (['家书','独白','给兄弟','给闺蜜'] as StyleKey[])"
+                  :key="style"
+                  class="style-dropdown-item"
+                  :class="{ active: activeStyle === style }"
+                  @click="applyStyleFilter(style); styleDropdownOpen = false"
+                >{{ STYLE_LABELS[style] }}</button>
+              </div>
             </div>
           </div>
 
-          <!-- ── 模板偏好 ── -->
-          <div class="template-section">
-            <span class="style-section-label">模板 <span class="template-hint">可选，留空则自动选择</span></span>
-            <div class="template-pill-row">
-              <button
-                class="template-pill"
-                :class="{ active: selectedTemplate === null }"
-                @click="selectedTemplate = null"
-              >自动</button>
-              <button
-                v-for="tpl in TEMPLATES"
-                :key="tpl.id"
-                class="template-pill"
-                :class="{ active: selectedTemplate === tpl.id }"
-                @click="selectedTemplate = tpl.id"
-              >{{ tpl.label }}</button>
-            </div>
-          </div>
         </div>
 
         <div v-if="errorMessage" class="error-toast">{{ errorMessage }}</div>

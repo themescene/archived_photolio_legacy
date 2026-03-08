@@ -40,6 +40,14 @@ const themeStore = useThemeStore()
 // ── 通用状态 ──
 const activeTab = ref<TabKey>(props.initialTab ?? 'share')
 
+// 监听 props.initialTab 变化，同步更新 activeTab
+watch(() => props.initialTab, (newTab) => {
+  if (newTab) {
+    console.log('📋 initialTab changed to:', newTab)
+    activeTab.value = newTab
+  }
+}, { immediate: true })
+
 // ── 分享链接 ──
 const inviteCode = ref('')
 const inviteLoading = ref(false)
@@ -52,14 +60,25 @@ const inviteLink = computed(() =>
 
 
 const generateInviteLink = async () => {
+  console.log('📞 generateInviteLink called', {
+    isLoggedIn: authStore.isLoggedIn,
+    inviteLoading: inviteLoading.value,
+    inviteCode: inviteCode.value,
+    inviteLink: inviteLink.value,
+  })
+
   if (!authStore.isLoggedIn) {
     inviteError.value = '请先登录后再生成邀请链接'
+    console.warn('❌ Not logged in, cannot generate invite link')
     return
   }
+
   inviteLoading.value = true
   inviteError.value = ''
   inviteCode.value = ''
+
   try {
+    console.log('🌐 Fetching invite link from API...')
     const res = await fetch(`${API_BASE}/share/${props.shareId}/invite`, {
       method: 'POST',
       headers: {
@@ -71,11 +90,14 @@ const generateInviteLink = async () => {
     const j = await res.json()
     if (j.status === 'success') {
       inviteCode.value = j.data.code
+      console.log('✅ Invite link generated successfully:', inviteLink.value)
     } else {
       inviteError.value = j.message || '生成失败'
+      console.error('❌ API returned error:', j.message)
     }
-  } catch {
+  } catch (err) {
     inviteError.value = '网络错误，请稍后重试'
+    console.error('❌ Network error:', err)
   } finally {
     inviteLoading.value = false
   }
@@ -323,14 +345,55 @@ const { isExporting, exportError: shareExportError, exportShare } = useShareExpo
   report: fullReport,   // 支持合并报告（多 episode）
 })
 
+// 分别跟踪两个下载按钮的加载状态
+const isExportingInvite = ref(false)
+const isExportingView = ref(false)
+
 const copyViewLink = async () => {
   if (!fullReport.value) await loadReportForEdit()
-  await exportShare('view', viewLink.value)
+  isExportingView.value = true
+  try {
+    await exportShare('view', viewLink.value)
+  } finally {
+    isExportingView.value = false
+  }
 }
 
 const copyInviteLink = async () => {
   if (!fullReport.value) await loadReportForEdit()
-  await exportShare('edit', inviteLink.value)
+  isExportingInvite.value = true
+  try {
+    await exportShare('edit', inviteLink.value)
+  } finally {
+    isExportingInvite.value = false
+  }
+}
+
+// 纯复制链接文本（不下载图片）
+const copyViewLinkText = async () => {
+  try {
+    await navigator.clipboard.writeText(viewLink.value)
+  } catch {
+    const input = document.createElement('input')
+    input.value = viewLink.value
+    document.body.appendChild(input)
+    input.select()
+    document.execCommand('copy')
+    document.body.removeChild(input)
+  }
+}
+
+const copyInviteLinkText = async () => {
+  try {
+    await navigator.clipboard.writeText(inviteLink.value)
+  } catch {
+    const input = document.createElement('input')
+    input.value = inviteLink.value
+    document.body.appendChild(input)
+    input.select()
+    document.execCommand('copy')
+    document.body.removeChild(input)
+  }
 }
 
 const loadReportForEdit = async () => {
@@ -387,15 +450,40 @@ const onTabChange = async (tab: TabKey) => {
   }
 }
 
-// 如果 initialTab 为 edit/history，组件挂载时自动加载
-import { onMounted } from 'vue'
+// 如果 initialTab 为 edit/history/share，组件挂载时自动加载
+import { onMounted, watch, nextTick, watchEffect } from 'vue'
 onMounted(async () => {
   fetchGroupInfo()  // fire & forget，不阻塞弹窗打开
+
+  // 使用 nextTick 确保 DOM 和响应式数据都已准备好
+  await nextTick()
+
   if (props.initialTab === 'edit') {
     await fetchPerms()
     await loadReportForEdit()
   } else if (props.initialTab === 'history') {
     await fetchVersions()
+  } else if (props.initialTab === 'share' || activeTab.value === 'share') {
+    // 自动生成邀请链接
+    if (!inviteLink.value && !inviteLoading.value && !inviteError.value) {
+      console.log('🔄 Auto-generating invite link on mount')
+      generateInviteLink()
+    }
+  }
+})
+
+// 使用 watchEffect 监听 activeTab，首次加载和每次切换都会执行
+watchEffect(() => {
+  console.log('👀 watchEffect triggered:', {
+    activeTab: activeTab.value,
+    hasInviteLink: !!inviteLink.value,
+    isLoading: inviteLoading.value,
+    hasError: !!inviteError.value,
+  })
+
+  if (activeTab.value === 'share' && !inviteLink.value && !inviteLoading.value && !inviteError.value) {
+    console.log('🔄 Auto-generating invite link via watchEffect')
+    generateInviteLink()
   }
 })
 
@@ -708,10 +796,9 @@ onUnmounted(async () => {
 
         <!-- ── 分享 Tab ── -->
         <div v-if="activeTab === 'share'" class="sm-body">
-          <!-- 邀请共同回忆（放上方） -->
+          <!-- 邀 TA 共创回忆 -->
           <div class="sm-section">
-            <div class="sm-section-label">邀请共同回忆</div>
-            <p class="sm-hint">获得邀请链接后，登录即可编辑此片语</p>
+            <div class="sm-section-label">邀 TA 共创回忆</div>
 
             <!-- 群组成员数 -->
             <div v-if="groupInfoLoaded" class="sm-member-status">
@@ -747,22 +834,59 @@ onUnmounted(async () => {
               </div>
             </div>
 
-            <button class="sm-generate-btn" @click="generateInviteLink" :disabled="inviteLoading">
-              {{ inviteLoading ? '生成中...' : '生成邀请链接' }}
-            </button>
-
-            <p v-if="inviteError" class="sm-error">{{ inviteError }}</p>
-
-            <div v-if="inviteLink" class="sm-link-row mt-8">
-              <input class="sm-link-input" readonly :value="inviteLink" @focus="($event.target as HTMLInputElement).select()" />
-              <button class="sm-copy-btn" @click="copyInviteLink" :disabled="isExporting">{{ isExporting ? '生成中…' : '分享长图' }}</button>
+            <!-- 加载中状态 -->
+            <div v-if="inviteLoading" class="sm-loading-box">
+              <div class="sm-spinner"></div>
+              <p>正在生成邀请链接...</p>
             </div>
-            <p v-if="inviteLink" class="sm-hint warn">⚠️ 请将此链接分享给信任的人</p>
+
+            <!-- 错误状态 -->
+            <template v-else-if="inviteError">
+              <p class="sm-error">{{ inviteError }}</p>
+              <button class="sm-generate-btn" @click="generateInviteLink">
+                重试生成邀请链接
+              </button>
+            </template>
+
+            <!-- 成功状态：显示下载按钮和链接 -->
+            <template v-else-if="inviteLink">
+              <button class="sm-download-btn" @click="copyInviteLink" :disabled="isExportingInvite">
+                {{ isExportingInvite ? '生成中…' : '下载共创邀请图片' }}
+              </button>
+
+              <div class="sm-link-row mt-8">
+                <input class="sm-link-input" readonly :value="inviteLink" @focus="($event.target as HTMLInputElement).select()" />
+                <button class="sm-copy-btn" @click="copyInviteLinkText">复制</button>
+              </div>
+              <p class="sm-hint warn">⚠️ 请将此链接分享给信任的人</p>
+
+              <!-- 重新生成链接（小按钮，不突出） -->
+              <button class="sm-text-btn" style="margin-top: 0.5rem; font-size: 0.8rem;" @click="generateInviteLink">
+                🔄 重新生成邀请链接
+              </button>
+            </template>
           </div>
 
           <div class="sm-divider"></div>
 
-          <!-- 我的署名（登录后可设置） -->
+          <!-- 邀 TA 查看回忆 -->
+          <div class="sm-section">
+            <div class="sm-section-label">邀 TA 查看回忆</div>
+
+            <button class="sm-download-btn" @click="copyViewLink" :disabled="isExportingView">
+              {{ isExportingView ? '生成中…' : '下载查看邀请图片' }}
+            </button>
+
+            <div class="sm-link-row mt-8">
+              <input class="sm-link-input" readonly :value="viewLink" @focus="($event.target as HTMLInputElement).select()" />
+              <button class="sm-copy-btn" @click="copyViewLinkText">复制</button>
+            </div>
+            <p class="sm-hint">获得此链接的任何人均可查看</p>
+          </div>
+
+          <div class="sm-divider"></div>
+
+          <!-- 我的署名 -->
           <div v-if="authStore.isLoggedIn && groupInfoLoaded" class="sm-section sm-author-section">
             <div class="sm-section-label">我的署名</div>
             <p class="sm-hint">群组片语集模式下播放时显示此名称；留空则显示用户名</p>
@@ -779,18 +903,6 @@ onUnmounted(async () => {
             </div>
             <p v-if="authorNameError" class="sm-error">{{ authorNameError }}</p>
             <p v-if="authorNameSuccess" class="sm-success">✓ 已更新</p>
-          </div>
-
-          <div class="sm-divider"></div>
-
-          <!-- 查看链接（放下方） -->
-          <div class="sm-section">
-            <div class="sm-section-label">查看链接</div>
-            <div class="sm-link-row">
-              <input class="sm-link-input" readonly :value="viewLink" @focus="($event.target as HTMLInputElement).select()" />
-              <button class="sm-copy-btn" @click="copyViewLink" :disabled="isExporting">{{ isExporting ? '生成中…' : '分享长图' }}</button>
-            </div>
-            <p class="sm-hint">获得此链接的任何人均可查看</p>
           </div>
 
           <p v-if="shareExportError" class="sm-error" style="margin-top:12px">导出失败：{{ shareExportError }}</p>

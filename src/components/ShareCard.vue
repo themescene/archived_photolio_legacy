@@ -52,6 +52,7 @@ const inviteLines = computed(() => INVITE_TEXTS[props.inviteType])
           :key="j"
           :src="src"
           class="full-width-img"
+          crossorigin="anonymous"
           alt=""
         />
       </div>
@@ -77,7 +78,7 @@ const inviteLines = computed(() => INVITE_TEXTS[props.inviteType])
         <p class="branding">片语 · 年度回忆</p>
       </div>
       <div class="bottom-right">
-        <img :src="qrDataUrl" width="128" height="128" alt="QR Code" />
+        <img :src="qrDataUrl" width="128" height="128" crossorigin="anonymous" alt="QR Code" />
       </div>
     </div>
 
