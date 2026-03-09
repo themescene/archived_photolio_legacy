@@ -10,7 +10,7 @@
  * 用法：
  *   <ShareModal :shareId="xxx" :shareTitle="yyy" @close="..." @updated="..." />
  */
-import { ref, computed, watch, onUnmounted, type Ref } from 'vue'
+import { ref, computed, watch, onUnmounted, onMounted, nextTick, watchEffect, type Ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
 import { API_BASE } from '@/constants/api'
@@ -451,7 +451,6 @@ const onTabChange = async (tab: TabKey) => {
 }
 
 // 如果 initialTab 为 edit/history/share，组件挂载时自动加载
-import { onMounted, watch, nextTick, watchEffect } from 'vue'
 onMounted(async () => {
   fetchGroupInfo()  // fire & forget，不阻塞弹窗打开
 
