@@ -353,13 +353,8 @@ const _uploadAdditionalMedia = async (firstImageIdx: number) => {
 const _isVideoUrl = (url: string) =>
   /\.(mp4|mov|webm|avi|mkv|3gp|m4v)(\?|$)/i.test(url)
 
-/** 将额外媒体合并到第一个 episode 的 images 数组（等待后台上传完成） */
-const _patchEpisodeWithAdditionalMedia = async () => {
-  if (_additionalMediaUploadPromise.value) {
-    isUploadingMedia.value = true
-    await _additionalMediaUploadPromise.value
-    isUploadingMedia.value = false
-  }
+/** 将额外媒体合并到第一个 episode 的 images 数组 */
+const _patchEpisodeWithAdditionalMedia = () => {
   if (additionalMediaItems.value.length === 0) return
   const ep = reportStore.reportData?.episodes[0]
   if (!ep) return
@@ -690,7 +685,7 @@ const _generateReport = async () => {
   _navigateWhenReady = false
   try {
     await reportStore.generateReport()
-    await _patchEpisodeWithAdditionalMedia()
+    _patchEpisodeWithAdditionalMedia()
     // 将原始正文写入对应 episode 的 copywriting.original_body
     if (snapshotOriginalText) {
       const ep = findCurrentEp()
@@ -725,7 +720,6 @@ const appendQuestion = (question: string) => {
 
 // ==================== 完成生成 ====================
 const isGenerating = ref(false)
-const isUploadingMedia = ref(false)
 
 /** 调用报告生成并自动导航，统一管理 isGenerating / errorMessage 状态 */
 const _runGenerateAndNavigate = async (setup?: () => void) => {
@@ -735,7 +729,7 @@ const _runGenerateAndNavigate = async (setup?: () => void) => {
     setup?.()
     _setupRoundForGeneration()
     await reportStore.generateReport()
-    await _patchEpisodeWithAdditionalMedia()
+    _patchEpisodeWithAdditionalMedia()
     router.push('/play')
   } catch (e: any) {
     errorMessage.value = e.message || '生成失败，请重试'
@@ -769,7 +763,7 @@ const handleFinish = async () => {
       // 字数变化极小：直接把当前文字写入已有报告的 body，零 AI 调用，直接跳转
       const ep = findCurrentEp()
       if (ep) ep.copywriting.body = textContent.value
-      await _patchEpisodeWithAdditionalMedia()
+      _patchEpisodeWithAdditionalMedia()
       router.push('/play')
     } else {
       // 字数变化较大（≥10字）：需要重新套当前文风再保存
@@ -1221,8 +1215,8 @@ watch(activeTab, (tab) => {
           <div v-if="isGenerating && showMediaHint" class="media-hint-text">
             媒体较多，处理需要一点时间～
           </div>
-          <button @click="handleFinish" :disabled="isGenerating || isUploadingMedia || styleLoading || isRecording || asrLoading" class="submit-finish-btn">
-            {{ isRecording ? '录音中...' : asrLoading ? '转写中...' : styleLoading ? '文风处理中...' : isUploadingMedia ? '上传中...' : isGenerating ? '回忆中...' : '完成' }}
+          <button @click="handleFinish" :disabled="isGenerating || styleLoading || isRecording || asrLoading" class="submit-finish-btn">
+            {{ isRecording ? '录音中...' : asrLoading ? '转写中...' : styleLoading ? '文风处理中...' : isGenerating ? '回忆中...' : '完成' }}
           </button>
         </footer>
       </main>
