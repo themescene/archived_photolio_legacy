@@ -109,15 +109,20 @@ async function analyzeForIndex(index: number, useStore: boolean): Promise<void> 
 
     } else {
       // Video or non-primary switch: get image blob first
-      let imgBlob: Blob = media.file
+      let imgBlob: Blob | null = null
       if (media.type === 'video') {
-        imgBlob = await extractVideoFrame(media.file)
-        // 保存帧预览 URL（WeChat 用 <img> 显示，桌面端作为 poster）
-        if (!videoPosterUrls.value[index]) {
-          videoPosterUrls.value[index] = URL.createObjectURL(imgBlob)
+        try {
+          imgBlob = await extractVideoFrame(media.file)
+          // 保存帧预览 URL（WeChat 用 <img> 显示，桌面端作为 poster）
+          if (!videoPosterUrls.value[index]) {
+            videoPosterUrls.value[index] = URL.createObjectURL(imgBlob)
+          }
+        } catch {
+          // 设备不支持该视频编码（如 H.265），跳过帧提取，后续仅做文字生成
+          imgBlob = null
         }
         // For initial video (no images in selection): also upload via store to set image_urls
-        if (useStore) {
+        if (useStore && imgBlob) {
           try {
             analysis = await reportStore.analyzeImage(
               new File([imgBlob], 'frame.jpg', { type: 'image/jpeg' })
@@ -127,7 +132,15 @@ async function analyzeForIndex(index: number, useStore: boolean): Promise<void> 
             return
           } catch { /* fall through to direct API */ }
         }
+        if (!imgBlob) {
+          // 无法提取帧：静默跳过识图，返回空分析
+          analysisCache.value.set(index, { description: '', comment: '', memory_questions: [], visual_tags: [], ocr_text: '', image_url: '' })
+          emit('analysisChange', analysisCache.value.get(index)!)
+          isAnalyzing.value = false
+          return
+        }
       }
+      if (!imgBlob) imgBlob = media.file
 
       // Direct API call (no store mutation) for switches or fallback
       const fd = new FormData()

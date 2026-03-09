@@ -256,6 +256,7 @@ interface SelectedMedia { file: File; type: 'image' | 'video'; previewUrl: strin
 
 const selectedMediaFiles = ref<SelectedMedia[]>([])
 const additionalMediaItems = ref<{ url: string; media_type: 'image' | 'video'; display_order: number }[]>([])
+const _additionalMediaUploadPromise = ref<Promise<void> | null>(null)
 const imageAnalysis = ref<ImageAnalysis | null>(null)
 const showMediaHint = ref(false)
 // 是否本次只上传了视频（无真实图片）——用于标记视频中间帧为封面专用
@@ -299,7 +300,7 @@ const handleMediaSelect = async (event: Event) => {
   }
 
   // 后台上传额外媒体（MediaAiPanel 负责通过 analyzeImage 上传并分析第一张图）
-  _uploadAdditionalMedia(firstImageIdx)
+  _additionalMediaUploadPromise.value = _uploadAdditionalMedia(firstImageIdx)
 }
 
 const VIDEO_MAX_BYTES = 50 * 1024 * 1024 // 50MB
@@ -352,8 +353,11 @@ const _uploadAdditionalMedia = async (firstImageIdx: number) => {
 const _isVideoUrl = (url: string) =>
   /\.(mp4|mov|webm|avi|mkv|3gp|m4v)(\?|$)/i.test(url)
 
-/** 将额外媒体合并到第一个 episode 的 images 数组 */
-const _patchEpisodeWithAdditionalMedia = () => {
+/** 将额外媒体合并到第一个 episode 的 images 数组（等待后台上传完成） */
+const _patchEpisodeWithAdditionalMedia = async () => {
+  if (_additionalMediaUploadPromise.value) {
+    await _additionalMediaUploadPromise.value
+  }
   if (additionalMediaItems.value.length === 0) return
   const ep = reportStore.reportData?.episodes[0]
   if (!ep) return
@@ -684,7 +688,7 @@ const _generateReport = async () => {
   _navigateWhenReady = false
   try {
     await reportStore.generateReport()
-    _patchEpisodeWithAdditionalMedia()
+    await _patchEpisodeWithAdditionalMedia()
     // 将原始正文写入对应 episode 的 copywriting.original_body
     if (snapshotOriginalText) {
       const ep = findCurrentEp()
@@ -728,7 +732,7 @@ const _runGenerateAndNavigate = async (setup?: () => void) => {
     setup?.()
     _setupRoundForGeneration()
     await reportStore.generateReport()
-    _patchEpisodeWithAdditionalMedia()
+    await _patchEpisodeWithAdditionalMedia()
     router.push('/play')
   } catch (e: any) {
     errorMessage.value = e.message || '生成失败，请重试'
@@ -762,6 +766,7 @@ const handleFinish = async () => {
       // 字数变化极小：直接把当前文字写入已有报告的 body，零 AI 调用，直接跳转
       const ep = findCurrentEp()
       if (ep) ep.copywriting.body = textContent.value
+      await _patchEpisodeWithAdditionalMedia()
       router.push('/play')
     } else {
       // 字数变化较大（≥10字）：需要重新套当前文风再保存
