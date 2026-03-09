@@ -36,6 +36,9 @@ const analysisError = ref('')
 // 存储每个视频索引对应的帧预览 URL（用于 WeChat 下显示静态帧，桌面端作为 poster）
 const videoPosterUrls = ref<Record<number, string>>({})
 const videoPreviewRef = ref<HTMLVideoElement | null>(null)
+// 记录哪些视频索引在浏览器中无法播放（H.265 等不支持的编码）
+const videoErrorIndexes = ref<Record<number, boolean>>({})
+function markVideoError(index: number) { videoErrorIndexes.value = { ...videoErrorIndexes.value, [index]: true } }
 
 onUnmounted(() => {
   Object.values(videoPosterUrls.value).forEach(u => URL.revokeObjectURL(u))
@@ -209,6 +212,11 @@ watch(() => props.selectedMediaFiles, initAnalysis, { deep: false })
             alt="视频预览"
             class="map-media"
           />
+          <!-- 视频格式不支持（如 H.265）：显示提示而非破碎图标 -->
+          <div v-else-if="videoErrorIndexes[activeIndex]" class="map-video-unsupported">
+            <span>视频已选中，可继续录音完成上传</span>
+            <small>（当前浏览器不支持预览此格式，推荐用微信打开）</small>
+          </div>
           <!-- 桌面/其他：显示 video，加 controls 兜底 autoplay 失败 -->
           <video
             v-else
@@ -223,6 +231,7 @@ watch(() => props.selectedMediaFiles, initAnalysis, { deep: false })
             loop
             controls
             @loadeddata="(e: Event) => (e.target as HTMLVideoElement).play().catch(() => {})"
+            @error="markVideoError(activeIndex)"
           />
         </template>
         <img v-else :src="activeMedia.previewUrl" alt="预览" class="map-media" />
@@ -259,7 +268,7 @@ watch(() => props.selectedMediaFiles, initAnalysis, { deep: false })
     <div class="map-ai-area">
       <div v-if="isAnalyzing" class="map-ai-loading">
         <span class="map-dot-pulse"></span>
-        正在感受这张图片...
+        正在感受你的回忆...
       </div>
       <p v-if="currentAnalysis?.comment && !isAnalyzing" class="map-ai-comment">{{ currentAnalysis.comment }}</p>
       <div v-if="currentAnalysis?.memory_questions?.length && !isAnalyzing" class="map-ai-questions">
@@ -345,6 +354,20 @@ watch(() => props.selectedMediaFiles, initAnalysis, { deep: false })
   object-fit: cover;
   display: block;
 }
+.map-video-unsupported {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 1rem;
+  text-align: center;
+  color: rgba(255,255,255,0.7);
+}
+.map-video-unsupported span { font-size: 0.9rem; }
+.map-video-unsupported small { font-size: 0.75rem; opacity: 0.6; }
 .map-thumb-overlay {
   position: absolute;
   inset: 0;

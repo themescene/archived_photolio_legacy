@@ -356,7 +356,9 @@ const _isVideoUrl = (url: string) =>
 /** 将额外媒体合并到第一个 episode 的 images 数组（等待后台上传完成） */
 const _patchEpisodeWithAdditionalMedia = async () => {
   if (_additionalMediaUploadPromise.value) {
+    isUploadingMedia.value = true
     await _additionalMediaUploadPromise.value
+    isUploadingMedia.value = false
   }
   if (additionalMediaItems.value.length === 0) return
   const ep = reportStore.reportData?.episodes[0]
@@ -723,6 +725,7 @@ const appendQuestion = (question: string) => {
 
 // ==================== 完成生成 ====================
 const isGenerating = ref(false)
+const isUploadingMedia = ref(false)
 
 /** 调用报告生成并自动导航，统一管理 isGenerating / errorMessage 状态 */
 const _runGenerateAndNavigate = async (setup?: () => void) => {
@@ -1218,8 +1221,8 @@ watch(activeTab, (tab) => {
           <div v-if="isGenerating && showMediaHint" class="media-hint-text">
             媒体较多，处理需要一点时间～
           </div>
-          <button @click="handleFinish" :disabled="isGenerating || styleLoading || isRecording || asrLoading" class="submit-finish-btn">
-            {{ isRecording ? '录音中...' : asrLoading ? '转写中...' : styleLoading ? '文风处理中...' : isGenerating ? '回忆中...' : '完成' }}
+          <button @click="handleFinish" :disabled="isGenerating || isUploadingMedia || styleLoading || isRecording || asrLoading" class="submit-finish-btn">
+            {{ isRecording ? '录音中...' : asrLoading ? '转写中...' : styleLoading ? '文风处理中...' : isUploadingMedia ? '上传中...' : isGenerating ? '回忆中...' : '完成' }}
           </button>
         </footer>
       </main>
