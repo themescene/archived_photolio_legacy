@@ -182,6 +182,9 @@ watch(() => props.selectedMediaFiles, initAnalysis, { deep: false })
           playsinline
           autoplay
           loop
+          webkit-playsinline="true"
+          x5-playsinline="true"
+          x5-video-player-type="h5"
         />
         <img v-else :src="activeMedia.previewUrl" alt="预览" class="map-media" />
       </template>
@@ -205,7 +208,7 @@ watch(() => props.selectedMediaFiles, initAnalysis, { deep: false })
         :class="{ 'map-thumb-active': activeIndex === idx }"
         @click="switchMedia(idx)"
       >
-        <video v-if="item.type === 'video'" :src="item.previewUrl" class="map-thumb-el" muted playsinline />
+        <video v-if="item.type === 'video'" :src="item.previewUrl" class="map-thumb-el" muted playsinline webkit-playsinline="true" x5-playsinline="true" />
         <img v-else :src="item.previewUrl" class="map-thumb-el" alt="" />
         <span v-if="item.type === 'video'" class="map-thumb-overlay">▶</span>
       </div>

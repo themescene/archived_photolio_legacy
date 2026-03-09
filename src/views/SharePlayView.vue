@@ -98,7 +98,17 @@ const {
 } = usePlayer(reportData)
 
 // ── 视频播放 ──
-const isVideoMuted = ref(false)
+const isVideoMuted = ref(true) // 默认静音确保 autoplay 在 Edge/Chrome 生效
+
+const enterVideoFullscreen = () => {
+  const video = document.querySelector<HTMLVideoElement>('.video-in-slot')
+  if (!video) return
+  try {
+    if (video.requestFullscreen) video.requestFullscreen()
+    else if ((video as any).webkitRequestFullscreen) (video as any).webkitRequestFullscreen()
+    else if ((video as any).webkitEnterFullscreen) (video as any).webkitEnterFullscreen()
+  } catch { /* ignore */ }
+}
 
 const handleVideoEnded = () => {
   const imageCount = playableImages.value.length
@@ -446,6 +456,12 @@ onMounted(async () => {
             <button v-if="isCurrentItemVideo" class="mute-btn" @click="isVideoMuted = !isVideoMuted" aria-label="切换静音">
               <img :src="isVideoMuted ? iconMute : iconUnmute" class="mute-icon" alt="" />
             </button>
+            <button v-if="isCurrentItemVideo" class="fullscreen-btn" @click="enterVideoFullscreen" aria-label="全屏播放">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline>
+                <line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line>
+              </svg>
+            </button>
             <div v-if="playableImages.length > 1" class="image-nav-buttons">
               <button @click="previousImage" class="image-nav-btn" aria-label="上一张图片"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
               <button @click="nextImage" class="image-nav-btn" aria-label="下一张图片"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
@@ -487,6 +503,12 @@ onMounted(async () => {
           </Transition>
           <button v-if="isCurrentItemVideo" class="mute-btn" @click="isVideoMuted = !isVideoMuted" aria-label="切换静音">
             <img :src="isVideoMuted ? iconMute : iconUnmute" class="mute-icon" alt="" />
+          </button>
+          <button v-if="isCurrentItemVideo" class="fullscreen-btn" @click="enterVideoFullscreen" aria-label="全屏播放">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline>
+              <line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line>
+            </svg>
           </button>
           <div v-if="playableImages.length > 1" class="image-nav-buttons">
             <button @click="previousImage" class="image-nav-btn" aria-label="上一张图片"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
@@ -813,6 +835,28 @@ onMounted(async () => {
 }
 .mute-btn:hover { background: rgba(0,0,0,0.75); }
 .mute-icon { width: 16px; height: 16px; filter: invert(1); }
+
+/* 全屏按钮 */
+.fullscreen-btn {
+  position: absolute;
+  top: 0.75rem;
+  left: 3.8rem;
+  z-index: 30;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(0,0,0,0.55);
+  border: 1px solid rgba(255,255,255,0.25);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(4px);
+  padding: 0;
+  transition: background 0.2s;
+  color: white;
+}
+.fullscreen-btn:hover { background: rgba(0,0,0,0.75); }
 
 /* 多图切换按钮 */
 .image-nav-buttons {
