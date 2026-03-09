@@ -210,7 +210,7 @@ onMounted(() => {
               class="action-btn primary-btn"
               :disabled="isExporting || loading || !report"
             >
-              {{ isExporting ? '生成中…' : '下载共创邀请图片' }}
+              {{ isExporting ? '生成中…' : '查看共创邀请长图' }}
             </button>
 
             <div class="link-row">
@@ -238,7 +238,7 @@ onMounted(() => {
             class="action-btn secondary-btn"
             :disabled="isExporting || loading || !report"
           >
-            {{ isExporting ? '生成中…' : '下载查看邀请图片' }}
+            {{ isExporting ? '生成中…' : '查看分享长图' }}
           </button>
 
           <div class="link-row">

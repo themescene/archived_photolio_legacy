@@ -14,13 +14,29 @@ export function useRecorder({ onAudioReady, onError }: UseRecorderOptions) {
   let mediaStream: MediaStream | null = null
   let audioChunks: Blob[] = []
   let recordingTimer: number | null = null
+  let audioContext: AudioContext | null = null
+  let analyserNode: AnalyserNode | null = null
+  let silenceSeconds = 0
+  let hasSpoken = false
 
   const MAX_RECORDING_SECONDS = 300 // 5分钟
+  const SILENCE_THRESHOLD = 0.05    // 音量阈值（0~1）
+  const SILENCE_WARN_SECONDS = 15   // 连续静音超过此秒数后警告
 
   const formatRecordingTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60)
     const secs = seconds % 60
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
+  }
+
+  const _closeAudioContext = () => {
+    if (audioContext) {
+      audioContext.close().catch(() => {})
+      audioContext = null
+      analyserNode = null
+    }
+    silenceSeconds = 0
+    hasSpoken = false
   }
 
   const stopRecording = () => {
@@ -31,6 +47,7 @@ export function useRecorder({ onAudioReady, onError }: UseRecorderOptions) {
         clearInterval(recordingTimer)
         recordingTimer = null
       }
+      _closeAudioContext()
       // 备用释放：如果 onstop 回调中未能释放（边缘情况保护）
       setTimeout(() => {
         if (mediaStream) {
@@ -86,11 +103,44 @@ export function useRecorder({ onAudioReady, onError }: UseRecorderOptions) {
         onAudioReady(audioFile)
       }
 
+      // 音量监测（静音检测），iOS/Safari 不支持时静默跳过
+      try {
+        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext
+        if (AudioCtx) {
+          audioContext = new AudioCtx()
+          const source = audioContext.createMediaStreamSource(stream)
+          analyserNode = audioContext.createAnalyser()
+          analyserNode.fftSize = 256
+          source.connect(analyserNode)
+          silenceSeconds = 0
+          hasSpoken = false
+        }
+      } catch (_) { /* 不支持则跳过静音检测 */ }
+
       mediaRecorder.start()
       isRecording.value = true
       recordingTime.value = 0
       recordingTimer = window.setInterval(() => {
         recordingTime.value++
+
+        // 静音检测：连续 SILENCE_WARN_SECONDS 秒音量低于阈值则警告并停止
+        if (analyserNode && !hasSpoken) {
+          const data = new Uint8Array(analyserNode.frequencyBinCount)
+          analyserNode.getByteFrequencyData(data)
+          const avg = data.reduce((a, b) => a + b, 0) / data.length / 255
+          if (avg > SILENCE_THRESHOLD) {
+            hasSpoken = true
+            silenceSeconds = 0
+          } else {
+            silenceSeconds++
+            if (silenceSeconds >= SILENCE_WARN_SECONDS) {
+              stopRecording()
+              onError?.('麦克风音量过低，请检查麦克风是否正常工作，或前往系统设置授予麦克风权限后重试')
+              return
+            }
+          }
+        }
+
         if (recordingTime.value >= MAX_RECORDING_SECONDS) {
           stopRecording()
           onError?.('已达到5分钟上限，录音自动停止')
@@ -110,6 +160,7 @@ export function useRecorder({ onAudioReady, onError }: UseRecorderOptions) {
   onUnmounted(() => {
     if (recordingTimer) clearInterval(recordingTimer)
     if (isRecording.value) stopRecording()
+    _closeAudioContext()
     if (mediaStream) {
       mediaStream.getTracks().forEach(track => track.stop())
       mediaStream = null

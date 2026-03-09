@@ -6,23 +6,80 @@ import { generateQRDataURL } from '@/utils/qrcode'
 import ShareCard from '@/components/ShareCard.vue'
 import type { AnnualReportData } from '@/types'
 
-function loadImage(src: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const img = new Image()
-    // 只有跨域图片才设置 crossOrigin
-    if (src.startsWith('http') && !src.includes(window.location.hostname)) {
-      img.crossOrigin = 'anonymous'
-    }
-    img.onload = () => {
-      console.log('✓ Image loaded:', src)
-      resolve()
-    }
-    img.onerror = (e) => {
-      console.warn('✗ Image failed to load:', src, e)
-      resolve() // 失败也继续，避免阻塞
-    }
-    img.src = src
-  })
+/**
+ * 将图片 URL 转为 base64 data URI
+ * 解决 iOS 微信 WebView 中 canvas.drawImage 跨域导致图片空白的问题：
+ * data URI 属于同源数据，不受 canvas 跨域限制
+ */
+async function imageToBase64(src: string): Promise<string> {
+  if (!src || src.startsWith('data:')) return src
+  try {
+    const resp = await fetch(src)
+    if (!resp.ok) return src
+    const blob = await resp.blob()
+    return await new Promise<string>((resolve) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(reader.result as string)
+      reader.onerror = () => resolve(src)
+      reader.readAsDataURL(blob)
+    })
+  } catch {
+    return src // 转换失败则保留原始 URL 作为兜底
+  }
+}
+
+/**
+ * 在当前页面内全屏预览长图
+ * 兼容微信 WebView（iOS / Android）：不触发下载，用户长按图片即可保存或分享
+ */
+function showImagePreview(dataUrl: string): void {
+  const overlay = document.createElement('div')
+  overlay.style.cssText = [
+    'position:fixed;inset:0;background:rgba(0,0,0,0.92);',
+    'z-index:9999;display:flex;flex-direction:column;overflow:hidden;',
+  ].join('')
+
+  // 顶部操作栏
+  const topBar = document.createElement('div')
+  topBar.style.cssText = [
+    'display:flex;align-items:center;justify-content:space-between;',
+    'padding:12px 16px;flex-shrink:0;background:rgba(0,0,0,0.5);',
+  ].join('')
+
+  const hint = document.createElement('span')
+  hint.style.cssText = 'color:rgba(255,255,255,0.85);font-size:14px;line-height:1.4;'
+  hint.textContent = '长按图片即可保存或分享'
+
+  const closeBtn = document.createElement('button')
+  closeBtn.style.cssText = [
+    'background:rgba(255,255,255,0.15);border:none;color:white;',
+    'padding:6px 16px;border-radius:6px;font-size:14px;cursor:pointer;',
+    'flex-shrink:0;margin-left:12px;',
+  ].join('')
+  closeBtn.textContent = '关闭'
+  closeBtn.onclick = () => {
+    if (overlay.parentNode) document.body.removeChild(overlay)
+  }
+
+  topBar.appendChild(hint)
+  topBar.appendChild(closeBtn)
+
+  // 可滚动图片容器（支持超长图）
+  const scrollContainer = document.createElement('div')
+  scrollContainer.style.cssText = [
+    'flex:1;overflow-y:auto;overflow-x:hidden;',
+    '-webkit-overflow-scrolling:touch;',
+  ].join('')
+
+  const img = document.createElement('img')
+  img.style.cssText = 'width:100%;display:block;'
+  img.src = dataUrl
+  img.alt = '年度回忆长图'
+
+  scrollContainer.appendChild(img)
+  overlay.appendChild(topBar)
+  overlay.appendChild(scrollContainer)
+  document.body.appendChild(overlay)
 }
 
 export function useShareExport(opts: {
@@ -37,23 +94,31 @@ export function useShareExport(opts: {
     exportError.value = ''
 
     const container = document.createElement('div')
-    // 使用 opacity:0 + pointer-events:none 代替位置偏移，确保正常渲染
     container.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none;z-index:-1;'
     let app: ReturnType<typeof createApp> | null = null
 
     try {
-      // 1. 复制链接到剪贴板
-      await navigator.clipboard.writeText(link)
+      // 1. 复制链接到剪贴板（失败不阻塞）
+      try {
+        await navigator.clipboard.writeText(link)
+      } catch {
+        const input = document.createElement('input')
+        input.value = link
+        document.body.appendChild(input)
+        input.select()
+        document.execCommand('copy')
+        document.body.removeChild(input)
+      }
 
       // 2. 生成 QR DataURL
       const qrDataUrl = await generateQRDataURL(link)
 
-      // 3. 构建每个 episode 的展示数据（支持合并报告多 episode）
+      // 3. 构建每个 episode 的展示数据
       const report = opts.report.value
       console.log('📄 Report data:', report)
       console.log('📄 Report episodes:', report?.episodes)
 
-      const episodeSlices = (report?.episodes ?? []).map((ep) => ({
+      const episodeSlicesRaw = (report?.episodes ?? []).map((ep) => ({
         templateType: ep.template_id,
         images: [...ep.images]
           .sort((a, b) => a.display_order - b.display_order)
@@ -63,13 +128,28 @@ export function useShareExport(opts: {
         body: ep.copywriting.body,
       }))
 
-      const allImages = episodeSlices.flatMap((ep) => ep.images)
-
-      console.log('📦 Episodes to export:', episodeSlices.length)
+      const allImages = episodeSlicesRaw.flatMap((ep) => ep.images)
+      console.log('📦 Episodes to export:', episodeSlicesRaw.length)
       console.log('🖼️ Total images:', allImages.length)
       console.log('📸 Images:', allImages)
 
-      // 4. 离屏挂载 ShareCard
+      // 4. 将所有图片 URL 转为 base64 data URI
+      //    核心修复：避免 iOS 微信 WebView 中 canvas 跨域导致图片空白
+      const base64Map = new Map<string, string>()
+      await Promise.all(
+        allImages.map(async (url) => {
+          const b64 = await imageToBase64(url)
+          base64Map.set(url, b64)
+          console.log(b64.startsWith('data:') ? '✓ base64:' : '✗ fallback url:', url)
+        })
+      )
+
+      const episodeSlices = episodeSlicesRaw.map((ep) => ({
+        ...ep,
+        images: ep.images.map((url) => base64Map.get(url) ?? url),
+      }))
+
+      // 5. 离屏挂载 ShareCard（使用 base64 图片）
       document.body.appendChild(container)
       app = createApp(ShareCard, {
         episodes: episodeSlices,
@@ -78,24 +158,15 @@ export function useShareExport(opts: {
       })
       app.mount(container)
 
-      // 5. 等待 DOM 更新 + 所有图片加载完毕（保证自然高度正确渲染）
+      // 6. 等待 DOM 更新 + 渲染稳定
       await nextTick()
       console.log('✓ DOM updated')
-
-      // 预加载所有图片
-      await Promise.all(allImages.map(loadImage))
-      console.log('✓ All images loaded')
-
-      // 额外等待 500ms 确保渲染完成
       await new Promise(resolve => setTimeout(resolve, 500))
       console.log('✓ Additional wait completed')
 
-      // 6. 截图（width 固定 750，高度由内容自动决定，支持超长图）
-      // skipFonts: 跳过跨域 Google Fonts CSS 读取，避免 SecurityError
+      // 7. 截图（width 固定 750，高度由内容自动决定，支持超长图）
       const cardEl = container.firstElementChild as HTMLElement
-      if (!cardEl) {
-        throw new Error('ShareCard element not found')
-      }
+      if (!cardEl) throw new Error('ShareCard element not found')
 
       console.log('📏 Card dimensions:', {
         width: cardEl.offsetWidth,
@@ -103,23 +174,18 @@ export function useShareExport(opts: {
         scrollHeight: cardEl.scrollHeight
       })
 
-      // 使用 toPng 并指定完整的配置
       const dataUrl = await htmlToImage.toPng(cardEl, {
         width: 750,
-        height: cardEl.scrollHeight, // 使用完整的滚动高度
+        height: cardEl.scrollHeight,
         pixelRatio: 2,
         skipFonts: true,
-        cacheBust: true, // 避免缓存问题
+        cacheBust: true,
       })
       console.log('✓ Image captured')
 
-      // 7. 触发下载
-      const label = type === 'view' ? '查看' : '邀请编辑'
-      const filename = `片语年度回忆_${label}_${Date.now()}.png`
-      const a = document.createElement('a')
-      a.href = dataUrl
-      a.download = filename
-      a.click()
+      // 8. 显示全屏预览（替代下载）
+      //    兼容微信 iOS / Android WebView：长按图片即可保存或分享
+      showImagePreview(dataUrl)
     } catch (err) {
       exportError.value = err instanceof Error ? err.message : String(err)
     } finally {

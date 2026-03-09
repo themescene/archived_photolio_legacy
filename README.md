@@ -48,7 +48,11 @@ annualreport/
 │   │   └── loading.ts            # 全局加载状态
 │   │
 │   ├── composables/
-│   │   └── usePlayer.ts          # 播放器逻辑（音频时间轴、图片/视频轮播，`isCurrentItemVideo` 视频判断）
+│   │   ├── usePlayer.ts          # 播放器逻辑（音频时间轴、图片/视频轮播，`isCurrentItemVideo` 视频判断）
+│   │   ├── useRecorder.ts        # ★ 录音逻辑：MediaRecorder + AudioContext 静音检测（连续15s音量<5%自动警告并停止）
+│   │   ├── useSegmentEditor.ts   # 段落着色编辑器（contenteditable + 文风缓存）
+│   │   ├── useShareExport.ts     # 分享图片导出（html-to-image，iOS WebView 兼容）
+│   │   └── useThumbnailCache.ts  # IndexedDB 缩略图两阶段缓存（7天有效期）
 │   │
 │   ├── router/
 │   │   └── index.ts              # 路由配置（/, /play, /share/:id, /my-shares, /group/:groupId）
@@ -102,6 +106,11 @@ HOME 状态下的三 Tab：
 
 桌面端点击切换 Tab，移动端支持左右滑动切换。
 
+**录音安全机制**：
+- 录音进行中（`isRecording`）或 ASR 转写中（`asrLoading`）时，「打字/录音」Tab 切换按钮和「完成」按钮均被 disabled，防止在录音过程中切换 Tab 或提前提交空内容（修复 iOS/Safari WebView 上录音-切tab-按完成导致空内容生成的竞态问题）
+- `handleFinish` 内部亦有防御性守卫，即便按钮绕过仍拒绝生成
+- `useRecorder` 内通过 AudioContext AnalyserNode 每秒采样音量，若开始录音后 15 秒内始终未检测到有效音量（均值 < 5%）则自动停止并提示检查麦克风
+
 关键逻辑：
 - `handleMediaSelect`：选择图片/视频后，图片压缩为双版本（高保真 1920px/90% + 缩略图 600×200/20%），视频直接读 previewUrl；多文件时后台调用 `_uploadAdditionalMedia` 上传额外媒体
 - `_uploadAdditionalMedia`：额外图片上传至 `/api/upload-image`，视频上传至 `/api/upload-video`（不做服务端压缩）
@@ -125,6 +134,8 @@ HOME 状态下的三 Tab：
 对外接口：
 - `defineExpose({ openPanel })` — 供父组件通过 `ref.openPanel()` 程序化打开面板
 - `emit('saving-memory')` — 登录成功且有未保存回忆时通知父组件显示"保存中"遮罩
+
+> **注意**：`devwechat.png`（账号找回二维码）通过 `import devwechatImg from '@/assets/devwechat.png'` 导入并用 `:src` 绑定，确保 Vite build 后路径正确（避免 `/src/assets/` 裸路径在生产环境失效）。
 
 ### PlayView.vue — 播放器
 

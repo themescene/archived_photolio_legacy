@@ -693,8 +693,8 @@ const _runGenerateAndNavigate = async (setup?: () => void) => {
 }
 
 const handleFinish = async () => {
-  // 正在生成中，按钮已被 disabled，此处保护性检查
-  if (isGenerating.value) return
+  // 按钮已被 disabled 保护，此处为防御性兜底
+  if (isGenerating.value || isRecording.value || asrLoading.value) return
 
   // 媒体偏多时显示提示
   const hasVideo = selectedMediaFiles.value.some(m => m.type === 'video')
@@ -707,6 +707,10 @@ const handleFinish = async () => {
   // 报告已预生成（样式 tab 点击后自动生成）→ 检查用户是否有后续编辑
   if (reportStore.reportData) {
     syncTextContent()  // 先同步 contenteditable 的最新内容
+    if (!textContent.value.trim()) {
+      errorMessage.value = '请先录入内容，或选择一个文风'
+      return
+    }
     const diff = Math.abs(textContent.value.length - _generatedTextSnapshot.length)
 
     if (diff < 10) {
@@ -990,7 +994,7 @@ watch(activeTab, (tab) => {
             <nav class="input-mode-tabs">
               <button v-for="mode in (['text', 'record'] as InputMode[])" :key="mode"
                 @click="inputMode = mode" :class="{ 'active': inputMode === mode }" class="tab-btn"
-                :disabled="asrLoading">
+                :disabled="asrLoading || isRecording">
                 {{ mode === 'text' ? '打字' : '录音' }}
               </button>
             </nav>
@@ -1134,8 +1138,8 @@ watch(activeTab, (tab) => {
           <div v-if="isGenerating && showMediaHint" class="media-hint-text">
             媒体较多，处理需要一点时间～
           </div>
-          <button @click="handleFinish" :disabled="isGenerating || styleLoading" class="submit-finish-btn">
-            {{ styleLoading ? '文风处理中...' : isGenerating ? '回忆中...' : '完成' }}
+          <button @click="handleFinish" :disabled="isGenerating || styleLoading || isRecording || asrLoading" class="submit-finish-btn">
+            {{ isRecording ? '录音中...' : asrLoading ? '转写中...' : styleLoading ? '文风处理中...' : isGenerating ? '回忆中...' : '完成' }}
           </button>
         </footer>
       </main>

@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
+import devwechatImg from '@/assets/devwechat.png'
 
 const emit = defineEmits<{
   'saving-memory': []
@@ -254,7 +255,7 @@ defineExpose({ openPanel })
         </div>
         <p class="auth-hint">如果连用户名也忘了，可以扫码联系我，我手动帮你找回账号。</p>
         <div class="wechat-qr-wrapper">
-          <img src="/src/assets/devwechat.png" alt="开发者微信二维码" class="wechat-qr-img" />
+          <img :src="devwechatImg" alt="开发者微信二维码" class="wechat-qr-img" />
         </div>
         <p class="auth-hint auth-hint-small">扫码后请说明：「片语账号找回」</p>
       </template>
