@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useReportStore } from '@/stores/report'
 import { compressImageForUpload } from '@/utils/image'
 import type { ImageAnalysis } from '@/types'
 import { API_BASE } from '@/constants/api'
+
+// 微信 X5 引擎不支持 blob: URL 视频，需用提取帧替代
+const isWechatBrowser = /MicroMessenger/i.test(navigator.userAgent)
 
 interface SelectedMedia {
   file: File
@@ -29,6 +32,14 @@ const activeIndex = ref(0)
 const analysisCache = ref(new Map<number, ImageAnalysis>())
 const isAnalyzing = ref(false)
 const analysisError = ref('')
+
+// 存储每个视频索引对应的帧预览 URL（用于 WeChat 下显示静态帧，桌面端作为 poster）
+const videoPosterUrls = ref<Record<number, string>>({})
+const videoPreviewRef = ref<HTMLVideoElement | null>(null)
+
+onUnmounted(() => {
+  Object.values(videoPosterUrls.value).forEach(u => URL.revokeObjectURL(u))
+})
 
 const activeMedia = computed(() => props.selectedMediaFiles[activeIndex.value] ?? null)
 const currentAnalysis = computed(() => analysisCache.value.get(activeIndex.value) ?? null)
@@ -101,6 +112,10 @@ async function analyzeForIndex(index: number, useStore: boolean): Promise<void> 
       let imgBlob: Blob = media.file
       if (media.type === 'video') {
         imgBlob = await extractVideoFrame(media.file)
+        // 保存帧预览 URL（WeChat 用 <img> 显示，桌面端作为 poster）
+        if (!videoPosterUrls.value[index]) {
+          videoPosterUrls.value[index] = URL.createObjectURL(imgBlob)
+        }
         // For initial video (no images in selection): also upload via store to set image_urls
         if (useStore) {
           try {
@@ -173,19 +188,30 @@ watch(() => props.selectedMediaFiles, initAnalysis, { deep: false })
     <!-- Media preview frame -->
     <div class="map-preview-frame">
       <template v-if="activeMedia">
-        <video
-          v-if="activeMedia.type === 'video'"
-          :key="activeMedia.previewUrl"
-          :src="activeMedia.previewUrl"
-          class="map-media"
-          muted
-          playsinline
-          autoplay
-          loop
-          webkit-playsinline="true"
-          x5-playsinline="true"
-          x5-video-player-type="h5"
-        />
+        <template v-if="activeMedia.type === 'video'">
+          <!-- WeChat：blob: 视频不可用，显示提取帧静态图 -->
+          <img
+            v-if="isWechatBrowser"
+            :src="videoPosterUrls[activeIndex] || ''"
+            alt="视频预览"
+            class="map-media"
+          />
+          <!-- 桌面/其他：显示 video，加 controls 兜底 autoplay 失败 -->
+          <video
+            v-else
+            ref="videoPreviewRef"
+            :key="activeMedia.previewUrl"
+            :src="activeMedia.previewUrl"
+            :poster="videoPosterUrls[activeIndex]"
+            class="map-media"
+            muted
+            playsinline
+            autoplay
+            loop
+            controls
+            @loadeddata="(e: Event) => (e.target as HTMLVideoElement).play().catch(() => {})"
+          />
+        </template>
         <img v-else :src="activeMedia.previewUrl" alt="预览" class="map-media" />
       </template>
       <div v-if="selectedMediaFiles.length > 1" class="map-count-badge">
@@ -208,7 +234,9 @@ watch(() => props.selectedMediaFiles, initAnalysis, { deep: false })
         :class="{ 'map-thumb-active': activeIndex === idx }"
         @click="switchMedia(idx)"
       >
-        <video v-if="item.type === 'video'" :src="item.previewUrl" class="map-thumb-el" muted playsinline webkit-playsinline="true" x5-playsinline="true" />
+        <!-- 缩略图：WeChat 用帧图，其他用 video -->
+        <img v-if="item.type === 'video' && (isWechatBrowser || videoPosterUrls[idx])" :src="videoPosterUrls[idx] || item.previewUrl" class="map-thumb-el" alt="" />
+        <video v-else-if="item.type === 'video'" :src="item.previewUrl" class="map-thumb-el" muted playsinline />
         <img v-else :src="item.previewUrl" class="map-thumb-el" alt="" />
         <span v-if="item.type === 'video'" class="map-thumb-overlay">▶</span>
       </div>
