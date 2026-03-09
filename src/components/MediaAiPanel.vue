@@ -60,17 +60,20 @@ function extractVideoFrame(file: File): Promise<Blob> {
       video.currentTime = (video.duration || 2) * 0.5
     })
     video.addEventListener('seeked', () => {
-      const w = Math.min(video.videoWidth || 640, 1280)
-      const h = Math.min(video.videoHeight || 360, 720)
-      const canvas = document.createElement('canvas')
-      canvas.width = w
-      canvas.height = h
-      canvas.getContext('2d')?.drawImage(video, 0, 0, w, h)
-      canvas.toBlob(blob => {
-        cleanup()
-        if (blob) resolve(blob)
-        else reject(new Error('无法提取视频帧'))
-      }, 'image/jpeg', 0.85)
+      // rAF 确保帧已渲染到 GPU，避免 Firefox/Android 抽到黑帧
+      requestAnimationFrame(() => {
+        const w = Math.min(video.videoWidth || 640, 1280)
+        const h = Math.min(video.videoHeight || 360, 720)
+        const canvas = document.createElement('canvas')
+        canvas.width = w
+        canvas.height = h
+        canvas.getContext('2d')?.drawImage(video, 0, 0, w, h)
+        canvas.toBlob(blob => {
+          cleanup()
+          if (blob) resolve(blob)
+          else reject(new Error('无法提取视频帧'))
+        }, 'image/jpeg', 0.85)
+      })
     })
     video.addEventListener('error', () => { cleanup(); reject(new Error('视频加载失败')) })
     video.load()

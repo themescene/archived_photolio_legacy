@@ -396,7 +396,7 @@ onMounted(() => {
                 :currentImageIndex="currentImageIndex"
               >
                 <template v-if="isCurrentItemVideo" #image-overlay>
-                  <video :key="currentImageUrl" class="video-in-slot" :src="currentImageUrl" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline @click.stop @ended="handleVideoEnded" />
+                  <video :key="currentImageUrl" class="video-in-slot" :src="currentImageUrl" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline @click.stop @ended="handleVideoEnded" @loadeddata="(e: Event) => (e.target as HTMLVideoElement).play().catch(() => {})" />
                 </template>
               </component>
               <div v-if="currentShareAuthorName" class="episode-author-badge">
@@ -445,7 +445,7 @@ onMounted(() => {
               :currentImageIndex="currentImageIndex"
             >
               <template v-if="isCurrentItemVideo" #image-overlay>
-                <video :key="currentImageUrl" class="video-in-slot" :src="currentImageUrl" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline @click.stop @ended="handleVideoEnded" />
+                <video :key="currentImageUrl" class="video-in-slot" :src="currentImageUrl" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline @click.stop @ended="handleVideoEnded" @loadeddata="(e: Event) => (e.target as HTMLVideoElement).play().catch(() => {})" />
               </template>
               <template #controls>
                 <CommentSection v-if="shareInfo" :shareId="shareInfo.share_id" />
