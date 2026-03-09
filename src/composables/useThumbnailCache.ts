@@ -92,7 +92,10 @@ export function useThumbnailCache() {
         // 将绝对 URL 转为相对路径，通过 Vite 代理请求，避免 CORS 问题
         let fetchUrl = share.cover_image
         try { fetchUrl = new URL(share.cover_image).pathname } catch { /* 已经是相对路径 */ }
-        const resp = await fetch(fetchUrl)
+        const controller = new AbortController()
+        const timer = setTimeout(() => controller.abort(), 8000) // 8秒超时，防止卡住主界面
+        const resp = await fetch(fetchUrl, { signal: controller.signal })
+        clearTimeout(timer)
         if (!resp.ok) return
         const blob = await resp.blob()
         const toCache = blob.size > 200 * 1024 ? (await compressToCardThumb(blob) ?? blob) : blob

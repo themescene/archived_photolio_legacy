@@ -82,6 +82,7 @@ const {
   currentTemplateComponent,
   totalEpisodes,
   isCurrentItemVideo,
+  playableImages,
   startCoverRotation,
   startPlay,
   togglePlay,
@@ -97,12 +98,10 @@ const {
 } = usePlayer(reportData)
 
 // ── 视频播放 ──
-const isVideoMuted = ref(true)
+const isVideoMuted = ref(false)
 
 const handleVideoEnded = () => {
-  const episode = currentEpisode.value
-  if (!episode) return
-  const imageCount = episode.images.length
+  const imageCount = playableImages.value.length
   if (currentImageIndex.value < imageCount - 1) {
     nextImage()
     if (!isCurrentItemVideo.value) startImageRotation()
@@ -415,83 +414,9 @@ onMounted(async () => {
           </svg>
         </button>
 
-        <!-- 横屏：左侧图片 + 右侧内容 -->
-        <div v-if="isLandscape" style="display: flex; width: 100%; height: 100%;">
-          <!-- 左侧卡片容器（图片） -->
-          <div class="card-container"
-            @touchstart="handleTouchStart"
-            @touchmove="handleTouchMove"
-            @touchend="handleTouchEnd">
-            <Transition name="slide" mode="out-in">
-              <div v-if="currentTemplateComponent && currentEpisode"
-                :key="currentEpisodeIndex"
-                class="episode-slide-wrapper">
-                <component
-                  :is="currentTemplateComponent"
-                  :h1="currentEpisode.copywriting.h1"
-                  :h3="currentEpisode.copywriting.h2"
-                  :body="currentEpisode.copywriting.body"
-                  :imageUrl="currentImageUrl"
-                  :images="currentImages"
-                  :currentImageIndex="currentImageIndex"
-                />
-                <div v-if="currentShareAuthorName" class="episode-author-badge">
-                  作者：{{ currentShareAuthorName }}
-                </div>
-              </div>
-            </Transition>
-            <video v-if="isCurrentItemVideo" :key="currentImageUrl" class="video-overlay" :src="currentImageUrl" :muted="isVideoMuted" autoplay playsinline @ended="handleVideoEnded" />
-            <button v-if="isCurrentItemVideo" class="mute-btn" @click="isVideoMuted = !isVideoMuted" aria-label="切换静音">
-              <img :src="isVideoMuted ? iconMute : iconUnmute" class="mute-icon" alt="" />
-            </button>
-            <div v-if="currentEpisode && currentEpisode.images.length > 1" class="image-nav-buttons">
-              <button @click="previousImage" class="image-nav-btn" aria-label="上一张图片"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
-              <button @click="nextImage" class="image-nav-btn" aria-label="下一张图片"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
-            </div>
-          </div>
-          <!-- 右侧：正文+评论+按钮 -->
-          <div class="controls-outer">
-            <div v-if="currentEpisode" class="episode-text-section">
-              <div class="ep-text-inner">
-                <h1 class="ep-h1">{{ currentEpisode.copywriting.h1 }}</h1>
-                <p v-if="currentEpisode.copywriting.h2" class="ep-h2">{{ currentEpisode.copywriting.h2 }}</p>
-                <p v-if="currentEpisode.copywriting.body" class="ep-body">{{ currentEpisode.copywriting.body }}</p>
-              </div>
-            </div>
-            <div class="content-scroll"><CommentSection :shareId="shareId" /></div>
-            <div class="controls">
-              <div v-if="isGroupMode || totalEpisodes > 1 || (currentEpisode && currentEpisode.images.length > 1)" class="ctrl-indicators">
-                <span v-if="isGroupMode" class="episode-ind">第 {{ currentGroupChapterIndex }} / {{ groupMemories.length }} 章</span>
-                <span v-else-if="totalEpisodes > 1" class="episode-ind">第 {{ currentEpisodeIndex + 1 }} / {{ totalEpisodes }} 段</span>
-                <span v-if="currentEpisode && currentEpisode.images.length > 1" class="img-ind">图 {{ currentImageIndex + 1 }} / {{ currentEpisode.images.length }}</span>
-              </div>
-              <div class="ctrl-main" v-if="isGroupMode || totalEpisodes > 1 || showPlayButton">
-                <template v-if="isGroupMode">
-                  <button @click="navigateToPrevChapter" class="ctrl-btn nav-btn" :disabled="currentGroupChapterIndex <= 1">⏮ 上一章</button>
-                  <button v-if="showPlayButton" @click="togglePlay" class="ctrl-btn play-btn"><span v-if="isPlaying">⏸ 暂停</span><span v-else>▶ 播放</span></button>
-                  <button @click="navigateToNextChapter" class="ctrl-btn nav-btn" :disabled="currentGroupChapterIndex >= groupMemories.length">下一章 ⏭</button>
-                </template>
-                <template v-else>
-                  <button v-if="totalEpisodes > 1" @click="previousEpisode" class="ctrl-btn nav-btn" :disabled="currentEpisodeIndex === 0">⏮ 上一段</button>
-                  <button v-if="showPlayButton" @click="togglePlay" class="ctrl-btn play-btn"><span v-if="isPlaying">⏸ 暂停</span><span v-else>▶ 播放</span></button>
-                  <button v-if="totalEpisodes > 1" @click="nextEpisode" class="ctrl-btn nav-btn" :disabled="currentEpisodeIndex === totalEpisodes - 1">下一段 ⏭</button>
-                </template>
-              </div>
-              <div class="ctrl-footer">
-                <a href="/" class="ctrl-btn back-btn">返回</a>
-                <button v-if="editPerms?.can_edit" @click="openShareModal('edit')" class="ctrl-btn edit-btn">编辑</button>
-                <button v-if="editPerms?.can_edit" @click="openShareModal('share')" class="ctrl-btn share-manage-btn">分享</button>
-                <button v-if="authStore.isLoggedIn && !editPerms?.is_owner && !savedToCollection" @click="saveToCollection" class="ctrl-btn collect-btn" :disabled="isSavingToCollection">{{ isSavingToCollection ? '保存中...' : '加入片语集' }}</button>
-                <span v-if="savedToCollection" class="ctrl-saved-hint">已加入片语集</span>
-                <a href="/?action=upload" class="ctrl-btn create-btn">创建我的回忆</a>
-              </div>
-            </div>
-          </div>
-        </div>
-
         <!-- 竖屏：可滚动区（模板 + 评论） -->
-        <template v-else>
-        <div class="portrait-scroll"
+        <div v-if="!isLandscape" class="portrait-scroll"
+          :class="currentEpisode?.template_id ? `tpl-${currentEpisode.template_id}` : ''"
           @touchstart="handleTouchStart"
           @touchmove="handleTouchMove"
           @touchend="handleTouchEnd">
@@ -508,120 +433,98 @@ onMounted(async () => {
                   :imageUrl="currentImageUrl"
                   :images="currentImages"
                   :currentImageIndex="currentImageIndex"
-                />
+                >
+                  <template v-if="isCurrentItemVideo" #image-overlay>
+                    <video :key="currentImageUrl" class="video-in-slot" :src="currentImageUrl" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline @click.stop @ended="handleVideoEnded" />
+                  </template>
+                </component>
                 <div v-if="currentShareAuthorName" class="episode-author-badge">
                   作者：{{ currentShareAuthorName }}
                 </div>
               </div>
             </Transition>
-
-            <!-- 视频覆盖层 -->
-            <video
-              v-if="isCurrentItemVideo"
-              :key="currentImageUrl"
-              class="video-overlay"
-              :src="currentImageUrl"
-              :muted="isVideoMuted"
-              autoplay
-              playsinline
-              @ended="handleVideoEnded"
-            />
-            <!-- 静音按钮（仅视频时显示，左上角） -->
             <button v-if="isCurrentItemVideo" class="mute-btn" @click="isVideoMuted = !isVideoMuted" aria-label="切换静音">
               <img :src="isVideoMuted ? iconMute : iconUnmute" class="mute-icon" alt="" />
             </button>
-
-            <!-- 多图切换按钮 -->
-            <div v-if="currentEpisode && currentEpisode.images.length > 1" class="image-nav-buttons">
-              <button @click="previousImage" class="image-nav-btn" aria-label="上一张图片">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <polyline points="15 18 9 12 15 6"></polyline>
-                </svg>
-              </button>
-              <button @click="nextImage" class="image-nav-btn" aria-label="下一张图片">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <polyline points="9 18 15 12 9 6"></polyline>
-                </svg>
-              </button>
+            <div v-if="playableImages.length > 1" class="image-nav-buttons">
+              <button @click="previousImage" class="image-nav-btn" aria-label="上一张图片"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
+              <button @click="nextImage" class="image-nav-btn" aria-label="下一张图片"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
             </div>
           </div>
           <!-- 竖屏评论区 -->
           <CommentSection :shareId="shareId" />
         </div>
 
-        <!-- 竖屏：固定在底部的控制栏 -->
-        <div class="controls portrait-controls">
-          <!-- 指示器行 -->
-          <div v-if="isGroupMode || totalEpisodes > 1 || (currentEpisode && currentEpisode.images.length > 1)" class="ctrl-indicators">
-            <span v-if="isGroupMode" class="episode-ind">
-              第 {{ currentGroupChapterIndex }} / {{ groupMemories.length }} 章
-            </span>
-            <span v-else-if="totalEpisodes > 1" class="episode-ind">
-              第 {{ currentEpisodeIndex + 1 }} / {{ totalEpisodes }} 段
-            </span>
-            <span v-if="currentEpisode && currentEpisode.images.length > 1" class="img-ind">
-              图 {{ currentImageIndex + 1 }} / {{ currentEpisode.images.length }}
-            </span>
+        <!-- 横屏：模板填满全屏，评论区注入模板文字区 slot（右侧下滑可见） -->
+        <div v-if="isLandscape" class="card-container"
+          @touchstart="handleTouchStart"
+          @touchmove="handleTouchMove"
+          @touchend="handleTouchEnd">
+          <Transition name="slide" mode="out-in">
+            <div v-if="currentTemplateComponent && currentEpisode"
+              :key="currentEpisodeIndex"
+              class="episode-slide-wrapper">
+              <component
+                :is="currentTemplateComponent"
+                :h1="currentEpisode.copywriting.h1"
+                :h3="currentEpisode.copywriting.h2"
+                :body="currentEpisode.copywriting.body"
+                :imageUrl="currentImageUrl"
+                :images="currentImages"
+                :currentImageIndex="currentImageIndex"
+              >
+                <template v-if="isCurrentItemVideo" #image-overlay>
+                  <video :key="currentImageUrl" class="video-in-slot" :src="currentImageUrl" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline @click.stop @ended="handleVideoEnded" />
+                </template>
+                <template #controls>
+                  <CommentSection :shareId="shareId" />
+                </template>
+              </component>
+              <div v-if="currentShareAuthorName" class="episode-author-badge">
+                作者：{{ currentShareAuthorName }}
+              </div>
+            </div>
+          </Transition>
+          <button v-if="isCurrentItemVideo" class="mute-btn" @click="isVideoMuted = !isVideoMuted" aria-label="切换静音">
+            <img :src="isVideoMuted ? iconMute : iconUnmute" class="mute-icon" alt="" />
+          </button>
+          <div v-if="playableImages.length > 1" class="image-nav-buttons">
+            <button @click="previousImage" class="image-nav-btn" aria-label="上一张图片"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
+            <button @click="nextImage" class="image-nav-btn" aria-label="下一张图片"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
           </div>
+        </div>
 
+        <!-- 控制栏：竖屏 flex 底部，横屏 position:fixed 覆盖底部 -->
+        <div class="controls" :class="isLandscape ? '' : 'portrait-controls'">
+          <!-- 指示器行 -->
+          <div v-if="isGroupMode || totalEpisodes > 1 || playableImages.length > 1" class="ctrl-indicators">
+            <span v-if="isGroupMode" class="episode-ind">第 {{ currentGroupChapterIndex }} / {{ groupMemories.length }} 章</span>
+            <span v-else-if="totalEpisodes > 1" class="episode-ind">第 {{ currentEpisodeIndex + 1 }} / {{ totalEpisodes }} 段</span>
+            <span v-if="playableImages.length > 1" class="img-ind">图 {{ currentImageIndex + 1 }} / {{ playableImages.length }}</span>
+          </div>
           <!-- 主控按钮行 -->
           <div class="ctrl-main" v-if="isGroupMode || totalEpisodes > 1 || showPlayButton">
-            <!-- 群组模式：跨 share 导航 -->
             <template v-if="isGroupMode">
-              <button
-                @click="navigateToPrevChapter"
-                class="ctrl-btn nav-btn"
-                :disabled="currentGroupChapterIndex <= 1">
-                ⏮ 上一章
-              </button>
-              <button v-if="showPlayButton" @click="togglePlay" class="ctrl-btn play-btn">
-                <span v-if="isPlaying">⏸ 暂停</span>
-                <span v-else>▶ 播放</span>
-              </button>
-              <button
-                @click="navigateToNextChapter"
-                class="ctrl-btn nav-btn"
-                :disabled="currentGroupChapterIndex >= groupMemories.length">
-                下一章 ⏭
-              </button>
+              <button @click="navigateToPrevChapter" class="ctrl-btn nav-btn" :disabled="currentGroupChapterIndex <= 1">⏮ 上一章</button>
+              <button v-if="showPlayButton" @click="togglePlay" class="ctrl-btn play-btn"><span v-if="isPlaying">⏸ 暂停</span><span v-else>▶ 播放</span></button>
+              <button @click="navigateToNextChapter" class="ctrl-btn nav-btn" :disabled="currentGroupChapterIndex >= groupMemories.length">下一章 ⏭</button>
             </template>
-            <!-- 单片语模式：episode 导航 -->
             <template v-else>
-              <button v-if="totalEpisodes > 1"
-                @click="previousEpisode"
-                class="ctrl-btn nav-btn"
-                :disabled="currentEpisodeIndex === 0">
-                ⏮ 上一段
-              </button>
-              <button v-if="showPlayButton" @click="togglePlay" class="ctrl-btn play-btn">
-                <span v-if="isPlaying">⏸ 暂停</span>
-                <span v-else>▶ 播放</span>
-              </button>
-              <button v-if="totalEpisodes > 1"
-                @click="nextEpisode"
-                class="ctrl-btn nav-btn"
-                :disabled="currentEpisodeIndex === totalEpisodes - 1">
-                下一段 ⏭
-              </button>
+              <button v-if="totalEpisodes > 1" @click="previousEpisode" class="ctrl-btn nav-btn" :disabled="currentEpisodeIndex === 0">⏮ 上一段</button>
+              <button v-if="showPlayButton" @click="togglePlay" class="ctrl-btn play-btn"><span v-if="isPlaying">⏸ 暂停</span><span v-else>▶ 播放</span></button>
+              <button v-if="totalEpisodes > 1" @click="nextEpisode" class="ctrl-btn nav-btn" :disabled="currentEpisodeIndex === totalEpisodes - 1">下一段 ⏭</button>
             </template>
           </div>
-
           <!-- 底部功能行 -->
           <div class="ctrl-footer">
             <a href="/" class="ctrl-btn back-btn">返回</a>
             <button v-if="editPerms?.can_edit" @click="openShareModal('edit')" class="ctrl-btn edit-btn">编辑</button>
             <button v-if="editPerms?.can_edit" @click="openShareModal('share')" class="ctrl-btn share-manage-btn">分享</button>
-            <button
-              v-if="authStore.isLoggedIn && !editPerms?.is_owner && !savedToCollection"
-              @click="saveToCollection"
-              class="ctrl-btn collect-btn"
-              :disabled="isSavingToCollection"
-            >{{ isSavingToCollection ? '保存中...' : '加入片语集' }}</button>
-            <span v-if="savedToCollection" class="ctrl-saved-hint">已加入片语集</span>
+            <button v-if="authStore.isLoggedIn && !editPerms?.is_owner && !savedToCollection" @click="saveToCollection" class="ctrl-btn collect-btn" :disabled="isSavingToCollection">{{ isSavingToCollection ? '点赞中...' : '点赞' }}</button>
+            <span v-if="savedToCollection" class="ctrl-saved-hint">已点赞 · 可在主页「我赞过的」里找到</span>
             <a href="/?action=upload" class="ctrl-btn create-btn">创建我的回忆</a>
           </div>
         </div>
-        </template>
       </div>
 
       <!-- 目录面板 -->
@@ -757,8 +660,7 @@ onMounted(async () => {
 
 /* ====== 主内容 ====== */
 .main-content { width: 100%; height: 100dvh; display: flex; flex-direction: column; }
-.main-content.landscape { flex-direction: row; }
-.main-content.portrait { overflow: hidden; }
+.main-content.landscape { flex-direction: row; position: relative; }
 
 /* ====== 竖屏可滚动区 ====== */
 .portrait-scroll {
@@ -770,71 +672,97 @@ onMounted(async () => {
 
 /* ====== 卡片容器 ====== */
 .card-container { position: relative; overflow: hidden; }
-.landscape .card-container { flex: 0 0 58%; height: 100%; }
+.landscape .card-container { flex: 1; height: 100%; }
 .portrait .card-container { position: relative; overflow: visible; min-height: 0; }
 
-/* ====== 右侧/底部面板 ====== */
-.controls-outer {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
+/* 横屏：不在文字区加 padding，由评论区自身底部内边距避开按钮区 */
+.landscape .card-container :deep(.text-section) {
+  padding-bottom: 0;
+}
+/* 横屏：取消 .content 的 flex 伸展，让评论区紧贴正文 */
+.landscape .card-container :deep(.content) {
+  flex: 0 0 auto;
+}
+/* 横屏：评论区填满剩余空间，延伸到底部；底部 padding 留出按钮高度 */
+.landscape .card-container :deep(.comment-section) {
   flex: 1;
-  height: 100%;
-  background: rgba(0, 0, 0, 0.88);
-  backdrop-filter: blur(10px);
+  min-height: 80px;
+  margin-top: 2rem;
+  padding-bottom: 80px;
 }
+/* ── 美食模板：评论区浅色主题 ── */
+.landscape .card-container :deep(.food-card .comment-section) {
+  background: #f5f1e8;
+  border-top-color: rgba(139,69,19,0.15);
+}
+.landscape .card-container :deep(.food-card .comment-title),
+.landscape .card-container :deep(.food-card .comment-empty),
+.landscape .card-container :deep(.food-card .comment-loading) { color: rgba(100,50,15,0.7); }
+.landscape .card-container :deep(.food-card .comment-add-btn) {
+  background: rgba(139,69,19,0.1); border-color: rgba(139,69,19,0.25); color: rgba(100,50,15,0.85);
+}
+.landscape .card-container :deep(.food-card .comment-item) {
+  background: rgba(139,69,19,0.05); border-color: rgba(139,69,19,0.1);
+}
+.landscape .card-container :deep(.food-card .comment-author) { color: rgba(100,50,15,0.85); }
+.landscape .card-container :deep(.food-card .comment-time) { color: rgba(139,69,19,0.5); }
+.landscape .card-container :deep(.food-card .comment-content) { color: rgba(60,30,5,0.82); }
+.landscape .card-container :deep(.food-card .form-input) {
+  background: rgba(139,69,19,0.06); border-color: rgba(139,69,19,0.2); color: rgba(60,30,5,0.9);
+}
+.landscape .card-container :deep(.food-card .form-input::placeholder) { color: rgba(139,69,19,0.35); }
+/* ── 感悟模板：评论区浅色主题 ── */
+.landscape .card-container :deep(.reflection-card .comment-section) {
+  background: #e9ecef;
+  border-top-color: rgba(55,65,81,0.12);
+}
+.landscape .card-container :deep(.reflection-card .comment-title),
+.landscape .card-container :deep(.reflection-card .comment-empty),
+.landscape .card-container :deep(.reflection-card .comment-loading) { color: rgba(55,65,81,0.7); }
+.landscape .card-container :deep(.reflection-card .comment-add-btn) {
+  background: rgba(55,65,81,0.1); border-color: rgba(55,65,81,0.25); color: rgba(55,65,81,0.85);
+}
+.landscape .card-container :deep(.reflection-card .comment-item) {
+  background: rgba(55,65,81,0.05); border-color: rgba(55,65,81,0.1);
+}
+.landscape .card-container :deep(.reflection-card .comment-author) { color: rgba(55,65,81,0.85); }
+.landscape .card-container :deep(.reflection-card .comment-time) { color: rgba(55,65,81,0.45); }
+.landscape .card-container :deep(.reflection-card .comment-content) { color: rgba(30,40,55,0.82); }
+.landscape .card-container :deep(.reflection-card .form-input) {
+  background: rgba(55,65,81,0.06); border-color: rgba(55,65,81,0.2); color: rgba(30,40,55,0.9);
+}
+.landscape .card-container :deep(.reflection-card .form-input::placeholder) { color: rgba(55,65,81,0.35); }
+/* ── 竖屏：美食/感悟模板评论区浅色主题（通过 portrait-scroll 上的模板类名匹配） ── */
+.portrait-scroll.tpl-food :deep(.comment-section) { background: #f5f1e8; border-top-color: rgba(139,69,19,0.15); }
+.portrait-scroll.tpl-food :deep(.comment-title),
+.portrait-scroll.tpl-food :deep(.comment-empty),
+.portrait-scroll.tpl-food :deep(.comment-loading) { color: rgba(100,50,15,0.7); }
+.portrait-scroll.tpl-food :deep(.comment-add-btn) { background: rgba(139,69,19,0.1); border-color: rgba(139,69,19,0.25); color: rgba(100,50,15,0.85); }
+.portrait-scroll.tpl-food :deep(.comment-item) { background: rgba(139,69,19,0.05); border-color: rgba(139,69,19,0.1); }
+.portrait-scroll.tpl-food :deep(.comment-author) { color: rgba(100,50,15,0.85); }
+.portrait-scroll.tpl-food :deep(.comment-time) { color: rgba(139,69,19,0.5); }
+.portrait-scroll.tpl-food :deep(.comment-content) { color: rgba(60,30,5,0.82); }
+.portrait-scroll.tpl-food :deep(.form-input) { background: rgba(139,69,19,0.06); border-color: rgba(139,69,19,0.2); color: rgba(60,30,5,0.9); }
+.portrait-scroll.tpl-food :deep(.form-input::placeholder) { color: rgba(139,69,19,0.35); }
+.portrait-scroll.tpl-reflection :deep(.comment-section) { background: #e9ecef; border-top-color: rgba(55,65,81,0.12); }
+.portrait-scroll.tpl-reflection :deep(.comment-title),
+.portrait-scroll.tpl-reflection :deep(.comment-empty),
+.portrait-scroll.tpl-reflection :deep(.comment-loading) { color: rgba(55,65,81,0.7); }
+.portrait-scroll.tpl-reflection :deep(.comment-add-btn) { background: rgba(55,65,81,0.1); border-color: rgba(55,65,81,0.25); color: rgba(55,65,81,0.85); }
+.portrait-scroll.tpl-reflection :deep(.comment-item) { background: rgba(55,65,81,0.05); border-color: rgba(55,65,81,0.1); }
+.portrait-scroll.tpl-reflection :deep(.comment-author) { color: rgba(55,65,81,0.85); }
+.portrait-scroll.tpl-reflection :deep(.comment-time) { color: rgba(55,65,81,0.45); }
+.portrait-scroll.tpl-reflection :deep(.comment-content) { color: rgba(30,40,55,0.82); }
+.portrait-scroll.tpl-reflection :deep(.form-input) { background: rgba(55,65,81,0.06); border-color: rgba(55,65,81,0.2); color: rgba(30,40,55,0.9); }
+.portrait-scroll.tpl-reflection :deep(.form-input::placeholder) { color: rgba(55,65,81,0.35); }
 
-/* 强制模板在左侧只显示图片（隐藏模板内的文字区） */
-.landscape .card-container :deep(.card.landscape .text-section) {
-  display: none !important;
-}
-.landscape .card-container :deep(.card.landscape .image-section) {
-  flex: 0 0 100% !important;
-}
-
-/* 正文区（右侧顶部） */
-.episode-text-section {
-  flex-shrink: 0;
-  max-height: 40%;
-  overflow-y: auto;
-  background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
-  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
-}
-.ep-text-inner {
-  padding: 1.5rem 1.5rem 1rem;
-  text-align: center;
-}
-.ep-h1 {
-  font-family: 'Noto Serif SC', 'Source Han Serif', Georgia, serif;
-  font-size: 1.3rem;
-  font-weight: 300;
-  color: #374151;
-  margin: 0 0 0.65rem 0;
-  line-height: 1.6;
-}
-.ep-h2 {
-  font-size: 0.85rem;
-  color: #6b7280;
-  margin: 0 0 0.5rem 0;
-  font-style: italic;
-}
-.ep-body {
-  font-size: 0.88rem;
-  color: #4b5563;
-  line-height: 1.85;
-  margin: 0;
-}
-
-/* ====== 滚动区（评论）====== */
-.content-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  background: rgba(0, 0, 0, 0.88);
-}
-
-/* 横屏：控制栏紧凑 */
+/* ====== 横屏：贴在右侧文字区底部 */
 .landscape .controls {
+  position: absolute;
+  bottom: 0;
+  left: 58%;
+  right: 0;
+  z-index: 100;
   padding: 0.4rem 0.75rem;
   gap: 0.3rem;
 }
@@ -854,14 +782,14 @@ onMounted(async () => {
   padding: 0.22rem 0.7rem; border-radius: 999px; pointer-events: none; z-index: 20;
 }
 
-/* 视频覆盖层 */
-.video-overlay {
+/* 视频：在模板的 image-section 内铺满（通过 #image-overlay slot 注入） */
+.video-in-slot {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  z-index: 20;
+  z-index: 5;
   background: #000;
 }
 /* 静音按钮 */

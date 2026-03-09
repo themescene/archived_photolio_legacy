@@ -62,24 +62,27 @@ export function usePlayer(reportData: Ref<AnnualReportData | null>) {
     return reportData.value.episodes[currentEpisodeIndex.value] || null
   })
 
+  /** 排除封面专用帧（is_cover_only），只保留真正参与轮播的媒体 */
+  const playableImages = computed<EpisodeImage[]>(() => {
+    if (!currentEpisode.value) return []
+    return [...currentEpisode.value.images]
+      .filter(img => !img.is_cover_only)
+      .sort((a, b) => a.display_order - b.display_order)
+  })
+
   const currentImageUrl = computed(() => {
-    if (!currentEpisode.value || currentEpisode.value.images.length === 0) return ''
-    const sortedImages = [...currentEpisode.value.images].sort((a, b) => a.display_order - b.display_order)
-    return sortedImages[currentImageIndex.value % sortedImages.length]?.image_url || ''
+    if (!playableImages.value.length) return ''
+    return playableImages.value[currentImageIndex.value % playableImages.value.length]?.image_url || ''
   })
 
   const currentImages = computed(() => {
-    if (!currentEpisode.value) return []
-    return [...currentEpisode.value.images]
-      .sort((a, b) => a.display_order - b.display_order)
-      .map(img => img.image_url)
+    return playableImages.value.map(img => img.image_url)
   })
 
   /** 当前媒体项（含 media_type 信息，供视频判断用）*/
   const currentMediaItem = computed<EpisodeImage | null>(() => {
-    if (!currentEpisode.value || currentEpisode.value.images.length === 0) return null
-    const sorted = [...currentEpisode.value.images].sort((a, b) => a.display_order - b.display_order)
-    return sorted[currentImageIndex.value % sorted.length] ?? null
+    if (!playableImages.value.length) return null
+    return playableImages.value[currentImageIndex.value % playableImages.value.length] ?? null
   })
 
   /** 当前媒体是否为视频 */
@@ -159,17 +162,15 @@ export function usePlayer(reportData: Ref<AnnualReportData | null>) {
     if (isCurrentItemVideo.value) return
 
     const transition = currentEpisode.value.image_transition
-    const imageCount = currentEpisode.value.images.length
+    const imageCount = playableImages.value.length
 
     if (transition.type === 'static' || imageCount <= 1 || transition.interval === 0) return
-
-    const sorted = () => [...currentEpisode.value!.images].sort((a, b) => a.display_order - b.display_order)
 
     imageRotationTimer = window.setInterval(() => {
       const newIdx = (currentImageIndex.value + 1) % imageCount
       currentImageIndex.value = newIdx
       // 切换到视频项：停止计时器，由视频 onended 接管
-      if (isVideoItem(sorted()[newIdx])) {
+      if (isVideoItem(playableImages.value[newIdx])) {
         stopImageRotation()
       }
     }, transition.interval * 1000)
@@ -223,15 +224,15 @@ export function usePlayer(reportData: Ref<AnnualReportData | null>) {
   }
 
   const previousImage = () => {
-    if (!currentEpisode.value || currentEpisode.value.images.length <= 1) return
-    const imageCount = currentEpisode.value.images.length
+    const imageCount = playableImages.value.length
+    if (imageCount <= 1) return
     currentImageIndex.value = (currentImageIndex.value - 1 + imageCount) % imageCount
     startImageRotation()
   }
 
   const nextImage = () => {
-    if (!currentEpisode.value || currentEpisode.value.images.length <= 1) return
-    const imageCount = currentEpisode.value.images.length
+    const imageCount = playableImages.value.length
+    if (imageCount <= 1) return
     currentImageIndex.value = (currentImageIndex.value + 1) % imageCount
     startImageRotation()
   }
@@ -249,7 +250,7 @@ export function usePlayer(reportData: Ref<AnnualReportData | null>) {
   }
 
   const handleTouchEnd = () => {
-    if (!currentEpisode.value || currentEpisode.value.images.length <= 1) return
+    if (playableImages.value.length <= 1) return
     if (touchStartX.value === 0) return
 
     const swipeThreshold = 50
@@ -299,6 +300,7 @@ export function usePlayer(reportData: Ref<AnnualReportData | null>) {
     currentImageUrl,
     currentImages,
     currentMediaItem,
+    playableImages,
     isCurrentItemVideo,
     currentTemplateComponent,
     totalEpisodes,

@@ -23,6 +23,7 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
   <div class="card hobby-card" :class="isLandscape ? 'landscape' : 'portrait'">
     <div class="image-section" @click="openLb(currentImage)">
       <img :src="currentImage" class="card-img" alt="" loading="lazy" />
+      <slot name="image-overlay" />
       <div class="zoom-hint">🔍</div>
     </div>
     <div class="text-section">

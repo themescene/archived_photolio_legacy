@@ -44,7 +44,7 @@ const activeTab = ref<HomeTab>('personal')
 
 // ── Tab 触摸滑动 ──
 let _tabTouchStartX = 0
-const TAB_ORDER: HomeTab[] = ['personal', 'activity', 'groups']
+const TAB_ORDER: HomeTab[] = ['personal', 'activity', 'liked', 'groups']
 
 const onTabTouchStart = (e: TouchEvent) => {
   _tabTouchStartX = e.touches[0]?.clientX ?? 0
@@ -160,6 +160,21 @@ const isCoupletShare = (s: ShareListItem) =>
 const myActivities = computed(() => myShares.value.filter(isCoupletShare))
 const myPersonalShares = computed(() => myShares.value.filter(s => !isCoupletShare(s)))
 
+// 点赞过的（他人片语）
+const likedShares = ref<ShareListItem[]>([])
+const loadingLiked = ref(false)
+const fetchLikedShares = async () => {
+  if (!authStore.isLoggedIn) return
+  loadingLiked.value = true
+  try {
+    likedShares.value = await authStore.fetchMyShares('liked')
+  } catch (e) {
+    console.warn('获取点赞列表失败', e)
+  } finally {
+    loadingLiked.value = false
+  }
+}
+
 // 删除片语
 const deleteConfirmId = ref<string | null>(null)
 const isDeleting = ref(false)
@@ -243,6 +258,8 @@ const selectedMediaFiles = ref<SelectedMedia[]>([])
 const additionalMediaItems = ref<{ url: string; media_type: 'image' | 'video'; display_order: number }[]>([])
 const imageAnalysis = ref<ImageAnalysis | null>(null)
 const showMediaHint = ref(false)
+// 是否本次只上传了视频（无真实图片）——用于标记视频中间帧为封面专用
+const _onlyVideosUploaded = ref(false)
 
 const handleMediaSelect = async (event: Event) => {
   const target = event.target as HTMLInputElement
@@ -260,6 +277,9 @@ const handleMediaSelect = async (event: Event) => {
     type: f.type.startsWith('video/') ? 'video' : 'image' as 'image' | 'video',
     previewUrl: URL.createObjectURL(f)
   }))
+
+  // 记录本次是否只上传了视频（无真实图片），用于后续标记封面帧
+  _onlyVideosUploaded.value = files.every(f => f.type.startsWith('video/'))
 
   // 进入 COMPOSE 视图（MediaAiPanel 挂载后会自动分析第一个媒体）
   currentView.value = 'COMPOSE'
@@ -282,7 +302,9 @@ const handleMediaSelect = async (event: Event) => {
   _uploadAdditionalMedia(firstImageIdx)
 }
 
-/** 后台上传额外媒体文件（不阻塞 UI，遇错静默跳过） */
+const VIDEO_MAX_BYTES = 50 * 1024 * 1024 // 50MB
+
+/** 后台上传额外媒体文件（不阻塞 UI，遇错提示用户） */
 const _uploadAdditionalMedia = async (firstImageIdx: number) => {
   let orderIdx = 1
   for (let i = 0; i < selectedMediaFiles.value.length; i++) {
@@ -303,6 +325,12 @@ const _uploadAdditionalMedia = async (firstImageIdx: number) => {
           additionalMediaItems.value.push({ url: j.data.image_url, media_type: 'image', display_order: orderIdx++ })
         }
       } else {
+        // 视频大小检查：超过 50MB 直接提示，不上传
+        if (item.file.size > VIDEO_MAX_BYTES) {
+          const sizeMB = (item.file.size / 1024 / 1024).toFixed(1)
+          errorMessage.value = `视频 "${item.file.name}"（${sizeMB}MB）超过 50MB 限制，请压缩后重新选择`
+          continue
+        }
         const form = new FormData()
         form.append('session_id', reportStore.sessionId)
         form.append('video', item.file)
@@ -310,19 +338,36 @@ const _uploadAdditionalMedia = async (firstImageIdx: number) => {
         const j = await res.json()
         if (j.status === 'success') {
           additionalMediaItems.value.push({ url: j.data.video_url, media_type: 'video', display_order: orderIdx++ })
+        } else {
+          errorMessage.value = j.message || '视频上传失败'
         }
       }
     } catch (e) {
       console.warn('上传额外媒体失败:', e)
+      errorMessage.value = '媒体上传失败，请检查网络后重试'
     }
   }
 }
+
+const _isVideoUrl = (url: string) =>
+  /\.(mp4|mov|webm|avi|mkv|3gp|m4v)(\?|$)/i.test(url)
 
 /** 将额外媒体合并到第一个 episode 的 images 数组 */
 const _patchEpisodeWithAdditionalMedia = () => {
   if (additionalMediaItems.value.length === 0) return
   const ep = reportStore.reportData?.episodes[0]
   if (!ep) return
+
+  // 若本次只上传了视频（无真实图片），ep.images 中已有的非视频条目
+  // 都是从视频中间帧提取的封面帧——标记为仅封面，不参与轮播
+  if (_onlyVideosUploaded.value) {
+    ep.images.forEach(img => {
+      if (!_isVideoUrl(img.image_url)) {
+        img.is_cover_only = true
+      }
+    })
+  }
+
   ep.images = [
     ...ep.images,
     ...additionalMediaItems.value.map(m => ({
@@ -798,6 +843,7 @@ const startNewPianyu = () => {
   textContent.value = ''
   errorMessage.value = ''
   folderMode.value = 'personal'
+  _onlyVideosUploaded.value = false
   currentView.value = 'UPLOAD'
 }
 
@@ -841,6 +887,9 @@ watch(() => authStore.isLoggedIn, (val) => {
 watch(activeTab, (tab) => {
   if (tab === 'groups' && myGroups.value.length === 0) {
     fetchGroups()
+  }
+  if (tab === 'liked' && likedShares.value.length === 0) {
+    fetchLikedShares()
   }
 })
 </script>
@@ -886,6 +935,7 @@ watch(activeTab, (tab) => {
         <div class="home-tabs" @touchstart="onTabTouchStart" @touchend="onTabTouchEnd">
           <button :class="{ active: activeTab === 'personal' }" @click="activeTab = 'personal'">我的片语</button>
           <button :class="{ active: activeTab === 'activity' }" @click="activeTab = 'activity'">活动</button>
+          <button :class="{ active: activeTab === 'liked' }" @click="activeTab = 'liked'">我赞过的</button>
           <button :class="{ active: activeTab === 'groups' }" @click="activeTab = 'groups'">群组·片语集</button>
         </div>
 
@@ -941,6 +991,28 @@ watch(activeTab, (tab) => {
           </template>
           <div v-else class="empty-placeholder-list">
             <p class="tab-placeholder-text">暂无活动</p>
+          </div>
+        </div>
+
+        <!-- ── 我赞过的 Tab ── -->
+        <div v-show="activeTab === 'liked'" class="shares-list-flow">
+          <template v-if="authStore.isLoggedIn && likedShares.length > 0">
+            <div v-for="share in likedShares" :key="share.share_id" class="card-wrapper">
+              <CollectionCard
+                :title="share.report_title"
+                :subtitle="share.subtitle || share.created_at?.slice(0, 10)"
+                :cover-image="share.cover_image"
+                @click="router.push(`/share/${share.share_id}`)"
+                class="item-card"
+              />
+            </div>
+          </template>
+          <div v-else-if="loadingLiked" class="empty-placeholder-list">
+            <div class="dummy-card"></div>
+            <div class="dummy-card"></div>
+          </div>
+          <div v-else class="empty-placeholder-list">
+            <p class="tab-placeholder-text">还没有点赞过的回忆</p>
           </div>
         </div>
 
@@ -1011,6 +1083,9 @@ watch(activeTab, (tab) => {
               </template>
               <template v-else-if="recordingCompleted">
                 <span class="rec-done-text">✓ 完成</span>
+                <button class="rec-action-btn rec-rerecord" @click="startRecording">+ 追加录音</button>
+              </template>
+              <template v-else-if="textContent">
                 <button class="rec-action-btn rec-rerecord" @click="startRecording">+ 追加录音</button>
               </template>
             </div>

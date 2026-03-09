@@ -145,9 +145,19 @@ HOME 状态下的三 Tab：
 
 无群组时，上一章/下一章按原 episode 内部导航（向后兼容旧数据）。
 
+**布局结构（PlayView 与 SharePlayView 统一）**：
+
+| 方向 | 布局 |
+|------|------|
+| 竖屏 | 模板卡片（可滚动）→ 评论区（卡片下方，继续下滑可见）→ 控制栏（底部固定） |
+| 横屏 | 模板卡片铺满全屏（左侧图片 58%，右侧文字 42% 可滚动）→ 评论区注入模板右侧文字区底部（右侧下滑可见）→ 控制栏（position:fixed 覆盖底部） |
+
+- 横屏时，模板卡片的文字区通过 `<slot name="controls">` 注入 `CommentSection`，保留完整模板样式（颜色/字体/背景）
+- 控制栏在横屏是 `position: fixed`（不占 flex 空间），文字区通过 `:deep(.text-section) { padding-bottom: 80px }` 避免底部内容被遮挡
+
 ### SharePlayView.vue — 分享页
 
-无需登录可访问 `/share/:id`，从后端拉取分享数据后渲染，逻辑与 PlayView 基本相同。
+无需登录可访问 `/share/:id`，从后端拉取分享数据后渲染，逻辑与 PlayView 基本相同，布局结构完全一致（见上）。
 
 支持群组章节导航。点击"编辑"按钮可打开 **ShareModal**（需登录）。
 

@@ -31,6 +31,7 @@ const {
   currentTemplateComponent,
   totalEpisodes,
   isCurrentItemVideo,
+  playableImages,
   startCoverRotation,
   startPlay,
   togglePlay,
@@ -47,12 +48,10 @@ const {
 } = usePlayer(reportData)
 
 // ── 视频播放 ──
-const isVideoMuted = ref(true)
+const isVideoMuted = ref(false)
 
 const handleVideoEnded = () => {
-  const episode = currentEpisode.value
-  if (!episode) return
-  const imageCount = episode.images.length
+  const imageCount = playableImages.value.length
   if (currentImageIndex.value < imageCount - 1) {
     nextImage()
     if (!isCurrentItemVideo.value) startImageRotation()
@@ -366,8 +365,53 @@ onMounted(() => {
         </svg>
       </button>
 
-      <!-- 卡片容器 -->
-      <div class="card-container"
+      <!-- 竖屏：可滚动区（模板卡片 + 评论） -->
+      <div v-if="!isLandscape" class="portrait-scroll"
+        :class="currentEpisode?.template_id ? `tpl-${currentEpisode.template_id}` : ''"
+        @touchstart="handleTouchStart"
+        @touchmove="handleTouchMove"
+        @touchend="handleTouchEnd">
+        <div class="card-container">
+          <Transition name="slide" mode="out-in">
+            <div v-if="currentTemplateComponent && currentEpisode"
+              :key="currentEpisodeIndex"
+              class="episode-slide-wrapper">
+              <component
+                :is="currentTemplateComponent"
+                :h1="currentEpisode.copywriting.h1"
+                :h3="currentEpisode.copywriting.h2"
+                :body="currentEpisode.copywriting.body"
+                :imageUrl="currentImageUrl"
+                :images="currentImages"
+                :currentImageIndex="currentImageIndex"
+              >
+                <template v-if="isCurrentItemVideo" #image-overlay>
+                  <video :key="currentImageUrl" class="video-in-slot" :src="currentImageUrl" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline @click.stop @ended="handleVideoEnded" />
+                </template>
+              </component>
+              <div v-if="currentShareAuthorName" class="episode-author-badge">
+                作者：{{ currentShareAuthorName }}
+              </div>
+            </div>
+          </Transition>
+          <button v-if="isCurrentItemVideo" class="mute-btn" @click="isVideoMuted = !isVideoMuted" aria-label="切换静音">
+            <img :src="isVideoMuted ? iconMute : iconUnmute" class="mute-icon" alt="" />
+          </button>
+          <div v-if="playableImages.length > 1" class="image-nav-buttons">
+            <button @click="previousImage" class="image-nav-btn" aria-label="上一张图片">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
+            </button>
+            <button @click="nextImage" class="image-nav-btn" aria-label="下一张图片">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </button>
+          </div>
+        </div>
+        <!-- 竖屏评论区（卡片下方，向下滚动可见） -->
+        <CommentSection v-if="shareInfo" :shareId="shareInfo.share_id" />
+      </div>
+
+      <!-- 横屏：模板填满全屏，评论区注入模板文字区 slot（右侧下滑可见） -->
+      <div v-if="isLandscape" class="card-container"
         @touchstart="handleTouchStart"
         @touchmove="handleTouchMove"
         @touchend="handleTouchEnd">
@@ -383,69 +427,44 @@ onMounted(() => {
               :imageUrl="currentImageUrl"
               :images="currentImages"
               :currentImageIndex="currentImageIndex"
-            />
+            >
+              <template v-if="isCurrentItemVideo" #image-overlay>
+                <video :key="currentImageUrl" class="video-in-slot" :src="currentImageUrl" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline @click.stop @ended="handleVideoEnded" />
+              </template>
+              <template #controls>
+                <CommentSection v-if="shareInfo" :shareId="shareInfo.share_id" />
+              </template>
+            </component>
             <div v-if="currentShareAuthorName" class="episode-author-badge">
               作者：{{ currentShareAuthorName }}
             </div>
           </div>
         </Transition>
-
-        <!-- 视频覆盖层 -->
-        <video
-          v-if="isCurrentItemVideo"
-          :key="currentImageUrl"
-          class="video-overlay"
-          :src="currentImageUrl"
-          :muted="isVideoMuted"
-          autoplay
-          playsinline
-          @ended="handleVideoEnded"
-        />
-        <!-- 静音按钮（仅视频时显示，左上角） -->
         <button v-if="isCurrentItemVideo" class="mute-btn" @click="isVideoMuted = !isVideoMuted" aria-label="切换静音">
           <img :src="isVideoMuted ? iconMute : iconUnmute" class="mute-icon" alt="" />
         </button>
-
-        <!-- 多图切换按钮 -->
-        <div v-if="currentEpisode && currentEpisode.images.length > 1" class="image-nav-buttons">
+        <div v-if="playableImages.length > 1" class="image-nav-buttons">
           <button @click="previousImage" class="image-nav-btn" aria-label="上一张图片">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="15 18 9 12 15 6"></polyline>
-            </svg>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
           </button>
           <button @click="nextImage" class="image-nav-btn" aria-label="下一张图片">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="9 18 15 12 9 6"></polyline>
-            </svg>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
           </button>
         </div>
       </div>
 
-      <!-- 右侧面板 / 底部面板 -->
-      <div class="controls-outer">
-        <!-- 滚动区：横屏正文 + 评论 -->
-        <div class="content-scroll">
-          <!-- 横屏：正文文字展示 -->
-          <div v-if="isLandscape && currentEpisode" class="episode-text-panel">
-            <p class="etp-h1">{{ currentEpisode.copywriting.h1 }}</p>
-            <p v-if="currentEpisode.copywriting.h2" class="etp-h2">{{ currentEpisode.copywriting.h2 }}</p>
-            <p class="etp-body">{{ currentEpisode.copywriting.body }}</p>
-          </div>
-          <!-- 评论区 -->
-          <CommentSection v-if="shareInfo" :shareId="shareInfo.share_id" />
-        </div>
-      <!-- 控制栏（固定在底部）-->
+      <!-- 控制栏：竖屏 flex 底部固定，横屏 position:fixed 覆盖底部 -->
       <div class="controls">
         <!-- 指示器行：仅多章/段时显示 -->
-        <div v-if="isGroupMode || totalEpisodes > 1 || (currentEpisode && currentEpisode.images.length > 1)" class="ctrl-indicators">
+        <div v-if="isGroupMode || totalEpisodes > 1 || playableImages.length > 1" class="ctrl-indicators">
           <span v-if="isGroupMode" class="episode-ind">
             第 {{ currentGroupChapterIndex }} / {{ groupMemories.length }} 章
           </span>
           <span v-else-if="totalEpisodes > 1" class="episode-ind">
             第 {{ currentEpisodeIndex + 1 }} / {{ totalEpisodes }} 段
           </span>
-          <span v-if="currentEpisode && currentEpisode.images.length > 1" class="img-ind">
-            图 {{ currentImageIndex + 1 }} / {{ currentEpisode.images.length }}
+          <span v-if="playableImages.length > 1" class="img-ind">
+            图 {{ currentImageIndex + 1 }} / {{ playableImages.length }}
           </span>
         </div>
 
@@ -509,7 +528,6 @@ onMounted(() => {
           <button v-if="shareInfo" @click="showInviteEditModal = true" class="ctrl-btn share-manage-btn">邀 TA 共创</button>
         </div>
       </div>
-      </div><!-- /controls-outer -->
     </div>
 
     <!-- 分享设置面板 -->
@@ -726,9 +744,15 @@ onMounted(() => {
 }
 .main-content.landscape {
   flex-direction: row;
+  position: relative;
 }
-.main-content.portrait {
-  overflow: hidden;
+
+/* ====== 竖屏可滚动区（模板 + 评论）====== */
+.portrait-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* ====== 卡片容器 ====== */
@@ -737,66 +761,95 @@ onMounted(() => {
   overflow: hidden;
 }
 .landscape .card-container {
-  flex: 0 0 58%;
+  flex: 1;
   height: 100%;
 }
 .portrait .card-container {
-  flex: 1;
+  position: relative;
+  overflow: visible;
   min-height: 0;
-  overflow: hidden;
 }
 
-/* ====== 右侧/底部面板 ====== */
-.controls-outer {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
+/* 横屏：不在文字区加 padding，由评论区自身底部内边距避开按钮区 */
+.landscape .card-container :deep(.text-section) {
+  padding-bottom: 0;
 }
-.landscape .controls-outer {
+/* 横屏：取消 .content 的 flex 伸展，让评论区紧贴正文 */
+.landscape .card-container :deep(.content) {
+  flex: 0 0 auto;
+}
+/* 横屏：评论区填满剩余空间，延伸到底部；底部 padding 留出按钮高度 */
+.landscape .card-container :deep(.comment-section) {
   flex: 1;
-  height: 100%;
-  background: rgba(0, 0, 0, 0.88);
-  backdrop-filter: blur(10px);
+  min-height: 80px;
+  margin-top: 2rem;
+  padding-bottom: 80px;
 }
-.portrait .controls-outer {
-  flex-shrink: 0;
-  max-height: 60%;
-  background: rgba(0, 0, 0, 0.88);
-  backdrop-filter: blur(10px);
+/* ── 美食模板：评论区浅色主题 ── */
+.landscape .card-container :deep(.food-card .comment-section) {
+  background: #f5f1e8;
+  border-top-color: rgba(139,69,19,0.15);
 }
-
-/* ====== 滚动区（正文 + 评论）====== */
-.content-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
+.landscape .card-container :deep(.food-card .comment-title),
+.landscape .card-container :deep(.food-card .comment-empty),
+.landscape .card-container :deep(.food-card .comment-loading) { color: rgba(100,50,15,0.7); }
+.landscape .card-container :deep(.food-card .comment-add-btn) {
+  background: rgba(139,69,19,0.1); border-color: rgba(139,69,19,0.25); color: rgba(100,50,15,0.85);
 }
-
-/* ====== 横屏正文面板 ====== */
-.episode-text-panel {
-  padding: 1rem 1rem 0.75rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+.landscape .card-container :deep(.food-card .comment-item) {
+  background: rgba(139,69,19,0.05); border-color: rgba(139,69,19,0.1);
 }
-.etp-h1 {
-  font-size: 1.05rem;
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.92);
-  margin: 0 0 0.35rem;
-  line-height: 1.45;
+.landscape .card-container :deep(.food-card .comment-author) { color: rgba(100,50,15,0.85); }
+.landscape .card-container :deep(.food-card .comment-time) { color: rgba(139,69,19,0.5); }
+.landscape .card-container :deep(.food-card .comment-content) { color: rgba(60,30,5,0.82); }
+.landscape .card-container :deep(.food-card .form-input) {
+  background: rgba(139,69,19,0.06); border-color: rgba(139,69,19,0.2); color: rgba(60,30,5,0.9);
 }
-.etp-h2 {
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.55);
-  margin: 0 0 0.5rem;
+.landscape .card-container :deep(.food-card .form-input::placeholder) { color: rgba(139,69,19,0.35); }
+/* ── 感悟模板：评论区浅色主题 ── */
+.landscape .card-container :deep(.reflection-card .comment-section) {
+  background: #e9ecef;
+  border-top-color: rgba(55,65,81,0.12);
 }
-.etp-body {
-  font-size: 0.84rem;
-  color: rgba(255, 255, 255, 0.72);
-  line-height: 1.75;
-  margin: 0;
-  white-space: pre-wrap;
+.landscape .card-container :deep(.reflection-card .comment-title),
+.landscape .card-container :deep(.reflection-card .comment-empty),
+.landscape .card-container :deep(.reflection-card .comment-loading) { color: rgba(55,65,81,0.7); }
+.landscape .card-container :deep(.reflection-card .comment-add-btn) {
+  background: rgba(55,65,81,0.1); border-color: rgba(55,65,81,0.25); color: rgba(55,65,81,0.85);
 }
+.landscape .card-container :deep(.reflection-card .comment-item) {
+  background: rgba(55,65,81,0.05); border-color: rgba(55,65,81,0.1);
+}
+.landscape .card-container :deep(.reflection-card .comment-author) { color: rgba(55,65,81,0.85); }
+.landscape .card-container :deep(.reflection-card .comment-time) { color: rgba(55,65,81,0.45); }
+.landscape .card-container :deep(.reflection-card .comment-content) { color: rgba(30,40,55,0.82); }
+.landscape .card-container :deep(.reflection-card .form-input) {
+  background: rgba(55,65,81,0.06); border-color: rgba(55,65,81,0.2); color: rgba(30,40,55,0.9);
+}
+.landscape .card-container :deep(.reflection-card .form-input::placeholder) { color: rgba(55,65,81,0.35); }
+/* ── 竖屏：美食/感悟模板评论区浅色主题（通过 portrait-scroll 上的模板类名匹配） ── */
+.portrait-scroll.tpl-food :deep(.comment-section) { background: #f5f1e8; border-top-color: rgba(139,69,19,0.15); }
+.portrait-scroll.tpl-food :deep(.comment-title),
+.portrait-scroll.tpl-food :deep(.comment-empty),
+.portrait-scroll.tpl-food :deep(.comment-loading) { color: rgba(100,50,15,0.7); }
+.portrait-scroll.tpl-food :deep(.comment-add-btn) { background: rgba(139,69,19,0.1); border-color: rgba(139,69,19,0.25); color: rgba(100,50,15,0.85); }
+.portrait-scroll.tpl-food :deep(.comment-item) { background: rgba(139,69,19,0.05); border-color: rgba(139,69,19,0.1); }
+.portrait-scroll.tpl-food :deep(.comment-author) { color: rgba(100,50,15,0.85); }
+.portrait-scroll.tpl-food :deep(.comment-time) { color: rgba(139,69,19,0.5); }
+.portrait-scroll.tpl-food :deep(.comment-content) { color: rgba(60,30,5,0.82); }
+.portrait-scroll.tpl-food :deep(.form-input) { background: rgba(139,69,19,0.06); border-color: rgba(139,69,19,0.2); color: rgba(60,30,5,0.9); }
+.portrait-scroll.tpl-food :deep(.form-input::placeholder) { color: rgba(139,69,19,0.35); }
+.portrait-scroll.tpl-reflection :deep(.comment-section) { background: #e9ecef; border-top-color: rgba(55,65,81,0.12); }
+.portrait-scroll.tpl-reflection :deep(.comment-title),
+.portrait-scroll.tpl-reflection :deep(.comment-empty),
+.portrait-scroll.tpl-reflection :deep(.comment-loading) { color: rgba(55,65,81,0.7); }
+.portrait-scroll.tpl-reflection :deep(.comment-add-btn) { background: rgba(55,65,81,0.1); border-color: rgba(55,65,81,0.25); color: rgba(55,65,81,0.85); }
+.portrait-scroll.tpl-reflection :deep(.comment-item) { background: rgba(55,65,81,0.05); border-color: rgba(55,65,81,0.1); }
+.portrait-scroll.tpl-reflection :deep(.comment-author) { color: rgba(55,65,81,0.85); }
+.portrait-scroll.tpl-reflection :deep(.comment-time) { color: rgba(55,65,81,0.45); }
+.portrait-scroll.tpl-reflection :deep(.comment-content) { color: rgba(30,40,55,0.82); }
+.portrait-scroll.tpl-reflection :deep(.form-input) { background: rgba(55,65,81,0.06); border-color: rgba(55,65,81,0.2); color: rgba(30,40,55,0.9); }
+.portrait-scroll.tpl-reflection :deep(.form-input::placeholder) { color: rgba(55,65,81,0.35); }
 .episode-slide-wrapper { display: contents; }
 .episode-author-badge {
   position: absolute; bottom: 3.2rem; left: 50%; transform: translateX(-50%);
@@ -805,14 +858,14 @@ onMounted(() => {
   padding: 0.22rem 0.7rem; border-radius: 999px; pointer-events: none; z-index: 20;
 }
 
-/* 视频覆盖层 */
-.video-overlay {
+/* 视频：在模板的 image-section 内铺满（通过 #image-overlay slot 注入） */
+.video-in-slot {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  z-index: 20;
+  z-index: 5;
   background: #000;
 }
 /* 静音按钮 */
@@ -864,7 +917,8 @@ onMounted(() => {
 }
 .image-nav-btn:hover { background: rgba(0,0,0,0.7); }
 
-/* ====== 控制栏（固定在面板底部）====== */
+/* ====== 控制栏 ====== */
+/* 竖屏：自然底部（flex-shrink:0 撑开 flex 列底部） */
 .controls {
   flex-shrink: 0;
   background: rgba(0,0,0,0.88);
@@ -874,8 +928,13 @@ onMounted(() => {
   flex-direction: column;
   gap: 0.4rem;
 }
-/* 横屏：控制栏紧凑 */
+/* 横屏：贴在右侧文字区底部（与旧版保持一致） */
 .landscape .controls {
+  position: absolute;
+  bottom: 0;
+  left: 58%;
+  right: 0;
+  z-index: 100;
   padding: 0.4rem 0.75rem;
   gap: 0.3rem;
 }

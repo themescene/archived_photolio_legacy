@@ -189,7 +189,7 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  const fetchMyShares = async (type?: 'personal'): Promise<ShareListItem[]> => {
+  const fetchMyShares = async (type?: 'personal' | 'liked'): Promise<ShareListItem[]> => {
     if (!token.value) throw new Error('未登录')
 
     const url = type ? `${API_BASE}/user/shares?type=${type}` : `${API_BASE}/user/shares`

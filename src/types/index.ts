@@ -79,6 +79,7 @@ export interface EpisodeImage {
   image_url: string
   display_order: number
   media_type?: 'image' | 'video'  // 媒体类型，undefined 或 'image' 表示图片
+  is_cover_only?: boolean          // 仅作为封面缩略图，不参与轮播（视频上传时的中间帧）
 }
 
 // 图片转场配置
@@ -184,6 +185,7 @@ export interface ShareListItem {
   share_url: string
   cover_image?: string // 封面缩略图URL（可选，用于卡片背景）
   subtitle?: string // 副标题（可选）
+  is_owner?: boolean // 是否为自己创建（false = 点赞/收藏的他人片语）
 }
 
 // 认证用户信息
@@ -275,7 +277,7 @@ export interface GenerateReportResponse {
 
 // ==================== 群组·片语集 ====================
 
-export type HomeTab = 'personal' | 'activity' | 'groups'
+export type HomeTab = 'personal' | 'activity' | 'liked' | 'groups'
 
 export interface GroupInfo {
   group_id: string

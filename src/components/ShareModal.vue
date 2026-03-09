@@ -512,7 +512,7 @@ const saveEdit = async () => {
       updates.episode_patch = {
         episode_id: ep.episode_id,
         copywriting: {
-          h1: editH1.value,
+          h1: editTitle.value,
           h2: editH2.value,
           body: editBody.value,
           style: editStyle.value,  // ← 权威来源：per-episode style，与 body 同步
@@ -932,10 +932,10 @@ onUnmounted(async () => {
 
           <!-- 编辑表单 -->
           <template v-else-if="fullReport">
-            <!-- 整体标题 -->
+            <!-- 标题（片语标题与主标题合并） -->
             <div class="sm-field">
-              <label class="sm-label">片语标题</label>
-              <input class="sm-input" v-model="editTitle" placeholder="片语标题" maxlength="60" />
+              <label class="sm-label">标题</label>
+              <input class="sm-input" v-model="editTitle" placeholder="标题（3-12字）" maxlength="60" />
             </div>
 
             <!-- 作者署名（群组模式下，且当前用户可编辑自己的章节时显示） -->
@@ -978,17 +978,6 @@ onUnmounted(async () => {
 
             <!-- 当前 episode 可编辑：显示完整表单 -->
             <template v-if="isCurrentEpEditable">
-              <!-- h1 / h2 -->
-              <div class="sm-row2">
-                <div class="sm-field">
-                  <label class="sm-label">主标题</label>
-                  <input class="sm-input" v-model="editH1" placeholder="主标题（3-12字）" maxlength="20" />
-                </div>
-                <div class="sm-field">
-                  <label class="sm-label">副标题</label>
-                  <input class="sm-input" v-model="editH2" placeholder="副标题（5-17字）" maxlength="30" />
-                </div>
-              </div>
 
               <!-- 正文 + 录音 -->
               <div class="sm-field">
