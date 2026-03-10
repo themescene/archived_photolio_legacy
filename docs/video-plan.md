@@ -322,7 +322,7 @@ except Exception:
 
 ## Phase 4：清理 + 构建
 
-### T8 — 移除废弃代码 + 构建 + commit
+### [x] T8 — 移除废弃代码 + 构建 + commit ✓ done
 **文件**：上述所有改动文件
 
 **清理清单**：
@@ -386,5 +386,6 @@ feat(video): 服务端全权提帧+AI分析，移除浏览器Canvas依赖
 - T5: ShareModal `uploadEpisodeVideo` timeout 240s→300s；存入 thumbnail_url；模板改用服务器缩略图替代 ▶ 占位符
 - T6: PlayView + SharePlayView 所有 `<video>` 补全 `webkit-playsinline` + `x5-playsinline` 属性
 - T7: UploadView 视频上传提示条（黄色横幅"约10-20秒"）+ 完成按钮加 spinner；防并发由视图架构自然保证（UPLOAD/COMPOSE 互斥）
+- T8: 废弃代码确认已清除（T4 完成）；npm run build 0 error；最终 commit
 
-**下一步**：执行 T8（移除废弃代码 + 构建 + commit）
+**全部任务完成。**
