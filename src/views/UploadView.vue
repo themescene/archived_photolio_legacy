@@ -1120,6 +1120,8 @@ watch(activeTab, (tab) => {
         <MediaAiPanel
           :selected-media-files="selectedMediaFiles"
           :session-id="reportStore.sessionId"
+          :is-video-uploading="isVideoUploading"
+          :additional-media-items="additionalMediaItems"
           @append-question="appendQuestion"
           @analysis-change="imageAnalysis = $event"
         />
