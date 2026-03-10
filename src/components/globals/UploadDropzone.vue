@@ -7,6 +7,7 @@ const videoInput = ref<HTMLInputElement | null>(null)
 
 // 微信 WebView 中 accept 含视频类型会使多选失效，需分开选择
 const isWechat = computed(() => /MicroMessenger/i.test(navigator.userAgent))
+const isIosWechat = computed(() => isWechat.value && /iPhone/i.test(navigator.userAgent))
 
 const openMediaPicker = () => mediaInput.value?.click()
 const openVideoPicker = () => videoInput.value?.click()
@@ -44,6 +45,7 @@ const openVideoPicker = () => videoInput.value?.click()
       </div>
       <p>点击选择视频</p>
       <p class="upload-hint">单个视频，上限 50MB</p>
+      <p v-if="isIosWechat" class="upload-hint upload-hint-warn">iPhone视频建议30秒以内，过长视频请先压缩</p>
     </div>
     <input
       v-if="isWechat"
@@ -69,5 +71,11 @@ const openVideoPicker = () => videoInput.value?.click()
 .upload-dropzone-video {
   margin-top: 0.75rem;
   opacity: 0.85;
+}
+.upload-hint-warn {
+  color: rgba(255, 200, 100, 0.85);
+}
+.is-light .upload-hint-warn {
+  color: rgba(180, 100, 0, 0.85);
 }
 </style>

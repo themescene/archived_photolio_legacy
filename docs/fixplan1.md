@@ -226,7 +226,7 @@ const h = Math.min(video.videoHeight || 360, 720)  // HEVC失败时 videoHeight=
   - 注意：P0-B 完成后，服务器会转码 HEVC，iOS 用户上传后仍需等待转码时间（约 10-30 秒），总耗时增加但不会无限卡死
   - 风险：**低**（纯前端逻辑保护，不影响成功路径）
 
-- [ ] **P1-B** · 前端: UploadDropzone iOS WeChat 提示优化
+- [x] **P1-B** · 前端: UploadDropzone iOS WeChat 提示优化 ✓ done
   - 文件：`src/components/globals/UploadDropzone.vue`
   - 改动：视频选择器下方增加提示文字 "iPhone视频建议30秒以内，过长视频请先压缩"（仅 `isWechat && /iPhone/i.test(UA)` 时显示）
   - 风险：**极低**（纯 UI 文字）
@@ -348,9 +348,12 @@ ls -la /var/www/pianyu-backend/data/uploads/<session_id>/
 **待完成（下次手动执行）**：
 - P0-A — nginx 服务器手动操作（见下方说明）
 
-**下一次触发"读 fixplan1.md 然后执行"**：P1-B — UploadDropzone iOS WeChat 提示优化。
-- 文件：`src/components/globals/UploadDropzone.vue`
-- iOS WeChat 时在视频选择器下方添加提示文字
+- P1-B — `src/components/globals/UploadDropzone.vue`：
+  - 新增 `isIosWechat` computed（MicroMessenger + iPhone）
+  - iOS WeChat 微信视频选择器下方显示警示文字"iPhone视频建议30秒以内，过长视频请先压缩"（黄色 `.upload-hint-warn`，深色/浅色主题均适配）
+
+**下一次触发"读 fixplan1.md 然后执行"**：P2-A — PlayView + SharePlayView 添加 X5 属性 + Android WeChat 视频降级。
+- 文件：`src/views/PlayView.vue`，`src/views/SharePlayView.vue`
 
 ---
 
