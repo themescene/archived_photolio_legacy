@@ -332,15 +332,34 @@ const _uploadAdditionalMedia = async (firstImageIdx: number) => {
           errorMessage.value = `视频 "${item.file.name}"（${sizeMB}MB）超过 50MB 限制，请压缩后重新选择`
           continue
         }
-        const form = new FormData()
-        form.append('session_id', reportStore.sessionId)
-        form.append('video', item.file)
-        const res = await fetch(`${API_BASE}/upload-video`, { method: 'POST', body: form })
-        const j = await res.json()
-        if (j.status === 'success') {
-          additionalMediaItems.value.push({ url: j.data.video_url, media_type: 'video', display_order: orderIdx++ })
+        const isIosWechat = /MicroMessenger/i.test(navigator.userAgent) && /iPhone/i.test(navigator.userAgent)
+        if (isIosWechat) {
+          errorMessage.value = '正在上传视频，iPhone视频文件较大，请耐心等待...'
         } else {
-          errorMessage.value = j.message || '视频上传失败'
+          errorMessage.value = '视频上传中，请稍候...'
+        }
+        const videoAbort = new AbortController()
+        const videoTimeout = setTimeout(() => videoAbort.abort(), 180_000)
+        try {
+          const form = new FormData()
+          form.append('session_id', reportStore.sessionId)
+          form.append('video', item.file)
+          const res = await fetch(`${API_BASE}/upload-video`, { method: 'POST', body: form, signal: videoAbort.signal })
+          clearTimeout(videoTimeout)
+          const j = await res.json()
+          if (j.status === 'success') {
+            additionalMediaItems.value.push({ url: j.data.video_url, media_type: 'video', display_order: orderIdx++ })
+            errorMessage.value = ''
+          } else {
+            errorMessage.value = j.message || '视频上传失败'
+          }
+        } catch (videoErr: unknown) {
+          clearTimeout(videoTimeout)
+          if (videoErr instanceof Error && videoErr.name === 'AbortError') {
+            errorMessage.value = '视频上传超时，请压缩视频后重试（建议 30 秒以内）'
+          } else {
+            throw videoErr
+          }
         }
       }
     } catch (e) {
