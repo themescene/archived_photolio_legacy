@@ -1276,10 +1276,14 @@ watch(activeTab, (tab) => {
         </div>
 
         <footer class="compose-footer-actions">
+          <div v-if="isVideoUploading" class="video-uploading-hint">
+            ⏳ 已选视频，服务器处理约 10–20 秒（转码+识图），请耐心等待
+          </div>
           <div v-if="isGenerating && showMediaHint" class="media-hint-text">
             媒体较多，处理需要一点时间～
           </div>
           <button @click="handleFinish" :disabled="isGenerating || styleLoading || isRecording || asrLoading || isVideoUploading" class="submit-finish-btn">
+            <span v-if="isVideoUploading" class="btn-spinner"></span>
             {{ isRecording ? '录音中...' : asrLoading ? '转写中...' : styleLoading ? '文风处理中...' : isGenerating ? '回忆中...' : isVideoUploading ? '视频处理中...' : '完成' }}
           </button>
         </footer>
