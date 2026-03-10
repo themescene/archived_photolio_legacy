@@ -255,8 +255,18 @@ const fetchShares = async () => {
 interface SelectedMedia { file: File; type: 'image' | 'video'; previewUrl: string }
 
 const selectedMediaFiles = ref<SelectedMedia[]>([])
-const additionalMediaItems = ref<{ url: string; media_type: 'image' | 'video'; display_order: number }[]>([])
+const additionalMediaItems = ref<{
+  url: string
+  media_type: 'image' | 'video'
+  display_order: number
+  thumbnailUrl?: string
+  description?: string
+  tags?: string[]
+  duration?: number
+}[]>([])
 const _additionalMediaUploadPromise = ref<Promise<void> | null>(null)
+/** 视频正在服务器处理（转码+提帧+AI分析）时为 true，完成/失败后置 false */
+const isVideoUploading = ref(false)
 const imageAnalysis = ref<ImageAnalysis | null>(null)
 const showMediaHint = ref(false)
 // 是否本次只上传了视频（无真实图片）——用于标记视频中间帧为封面专用
@@ -307,68 +317,85 @@ const VIDEO_MAX_BYTES = 50 * 1024 * 1024 // 50MB
 
 /** 后台上传额外媒体文件（不阻塞 UI，遇错提示用户） */
 const _uploadAdditionalMedia = async (firstImageIdx: number) => {
-  let orderIdx = 1
-  for (let i = 0; i < selectedMediaFiles.value.length; i++) {
-    const item = selectedMediaFiles.value[i]
-    if (!item) continue
-    if (i === firstImageIdx && item.type === 'image') continue // 已由 analyzeImage 上传
+  // 如果本次选择中含视频，立即置 isVideoUploading，让"完成"按钮禁用
+  const hasVideos = selectedMediaFiles.value.some(m => m.type === 'video')
+  if (hasVideos) isVideoUploading.value = true
 
-    try {
-      if (item.type === 'image') {
-        const { highQuality } = await compressImageForUpload(item.file)
-        const form = new FormData()
-        form.append('session_id', reportStore.sessionId)
-        form.append('image', highQuality)
-        form.append('analyze', '0')
-        const res = await fetch(`${API_BASE}/upload-image`, { method: 'POST', body: form })
-        const j = await res.json()
-        if (j.status === 'success') {
-          additionalMediaItems.value.push({ url: j.data.image_url, media_type: 'image', display_order: orderIdx++ })
-        }
-      } else {
-        // 视频大小检查：超过 50MB 直接提示，不上传
-        if (item.file.size > VIDEO_MAX_BYTES) {
-          const sizeMB = (item.file.size / 1024 / 1024).toFixed(1)
-          errorMessage.value = `视频 "${item.file.name}"（${sizeMB}MB）超过 50MB 限制，请压缩后重新选择`
-          continue
-        }
-        const isIosWechat = /MicroMessenger/i.test(navigator.userAgent) && /iPhone/i.test(navigator.userAgent)
-        // iOS 微信 WKWebView 必须先将整个 HEVC 文件读入内存才能上传，
-        // 内存压力极大会冻结 JS 线程，AbortController 也无法救场。
-        // 100% 必现，唯一解是拦截并引导用户改用 Safari。
-        if (isIosWechat) {
-          errorMessage.value = '抱歉，iPhone微信暂不支持视频上传（会卡死）。请点击右上角"..."→"在浏览器中打开"，用Safari上传视频。'
-          continue
-        }
-        errorMessage.value = '视频上传中，请稍候...'
-        const videoAbort = new AbortController()
-        const videoTimeout = setTimeout(() => videoAbort.abort(), 180_000)
-        try {
+  let orderIdx = 1
+  try {
+    for (let i = 0; i < selectedMediaFiles.value.length; i++) {
+      const item = selectedMediaFiles.value[i]
+      if (!item) continue
+      if (i === firstImageIdx && item.type === 'image') continue // 已由 analyzeImage 上传
+
+      try {
+        if (item.type === 'image') {
+          const { highQuality } = await compressImageForUpload(item.file)
           const form = new FormData()
           form.append('session_id', reportStore.sessionId)
-          form.append('video', item.file)
-          const res = await fetch(`${API_BASE}/upload-video`, { method: 'POST', body: form, signal: videoAbort.signal })
-          clearTimeout(videoTimeout)
+          form.append('image', highQuality)
+          form.append('analyze', '0')
+          const res = await fetch(`${API_BASE}/upload-image`, { method: 'POST', body: form })
           const j = await res.json()
           if (j.status === 'success') {
-            additionalMediaItems.value.push({ url: j.data.video_url, media_type: 'video', display_order: orderIdx++ })
-            errorMessage.value = ''
-          } else {
-            errorMessage.value = j.message || '视频上传失败'
+            additionalMediaItems.value.push({ url: j.data.image_url, media_type: 'image', display_order: orderIdx++ })
           }
-        } catch (videoErr: unknown) {
-          clearTimeout(videoTimeout)
-          if (videoErr instanceof Error && videoErr.name === 'AbortError') {
-            errorMessage.value = '视频上传超时，请压缩视频后重试（建议 30 秒以内）'
-          } else {
-            throw videoErr
+        } else {
+          // 视频大小检查：超过 50MB 直接提示，不上传
+          if (item.file.size > VIDEO_MAX_BYTES) {
+            const sizeMB = (item.file.size / 1024 / 1024).toFixed(1)
+            errorMessage.value = `视频 "${item.file.name}"（${sizeMB}MB）超过 50MB 限制，请压缩后重新选择`
+            continue
+          }
+          const isIosWechat = /MicroMessenger/i.test(navigator.userAgent) && /iPhone/i.test(navigator.userAgent)
+          // iOS 微信 WKWebView 必须先将整个 HEVC 文件读入内存才能上传，
+          // 内存压力极大会冻结 JS 线程，AbortController 也无法救场。
+          // 100% 必现，唯一解是拦截并引导用户改用 Safari。
+          if (isIosWechat) {
+            errorMessage.value = '抱歉，iPhone微信暂不支持视频上传（会卡死）。请点击右上角"..."→"在浏览器中打开"，用Safari上传视频。'
+            continue
+          }
+          // 服务器端处理：转码 + 提帧 + AI 分析，约 10–20 秒
+          errorMessage.value = '视频服务器处理中（转码+识图），约 10–20 秒…'
+          const videoAbort = new AbortController()
+          const videoTimeout = setTimeout(() => videoAbort.abort(), 300_000) // 300s
+          try {
+            const form = new FormData()
+            form.append('session_id', reportStore.sessionId)
+            form.append('video', item.file)
+            const res = await fetch(`${API_BASE}/upload-video`, { method: 'POST', body: form, signal: videoAbort.signal })
+            clearTimeout(videoTimeout)
+            const j = await res.json()
+            if (j.status === 'success') {
+              additionalMediaItems.value.push({
+                url: j.data.video_url,
+                media_type: 'video',
+                display_order: orderIdx++,
+                thumbnailUrl: j.data.thumbnail_url || undefined,
+                description: j.data.description || '',
+                tags: j.data.tags || [],
+                duration: j.data.duration || undefined,
+              })
+              errorMessage.value = ''
+            } else {
+              errorMessage.value = j.message || '视频上传失败'
+            }
+          } catch (videoErr: unknown) {
+            clearTimeout(videoTimeout)
+            if (videoErr instanceof Error && videoErr.name === 'AbortError') {
+              errorMessage.value = '视频处理超时，请压缩视频后重试（建议 30 秒以内）'
+            } else {
+              throw videoErr
+            }
           }
         }
+      } catch (e) {
+        console.warn('上传额外媒体失败:', e)
+        errorMessage.value = '媒体上传失败，请检查网络后重试'
       }
-    } catch (e) {
-      console.warn('上传额外媒体失败:', e)
-      errorMessage.value = '媒体上传失败，请检查网络后重试'
     }
+  } finally {
+    isVideoUploading.value = false
   }
 }
 
@@ -1250,8 +1277,8 @@ watch(activeTab, (tab) => {
           <div v-if="isGenerating && showMediaHint" class="media-hint-text">
             媒体较多，处理需要一点时间～
           </div>
-          <button @click="handleFinish" :disabled="isGenerating || styleLoading || isRecording || asrLoading" class="submit-finish-btn">
-            {{ isRecording ? '录音中...' : asrLoading ? '转写中...' : styleLoading ? '文风处理中...' : isGenerating ? '回忆中...' : '完成' }}
+          <button @click="handleFinish" :disabled="isGenerating || styleLoading || isRecording || asrLoading || isVideoUploading" class="submit-finish-btn">
+            {{ isRecording ? '录音中...' : asrLoading ? '转写中...' : styleLoading ? '文风处理中...' : isGenerating ? '回忆中...' : isVideoUploading ? '视频处理中...' : '完成' }}
           </button>
         </footer>
       </main>
