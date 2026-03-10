@@ -264,7 +264,7 @@ const h = Math.min(video.videoHeight || 360, 720)  // HEVC失败时 videoHeight=
     3. `saveEdit()` 中 `episode_patch.images` 传完整字段（已有 `images: editImages.value`，只需 populate 时正确保留字段即可）
   - 风险：**低**（修复数据类型，不改 UI）
 
-- [ ] **P3-B** · 前端: ShareModal 编辑 Tab 添加视频上传入口
+- [x] **P3-B** · 前端: ShareModal 编辑 Tab 添加视频上传入口 ✓ done
   - 文件：`src/components/ShareModal.vue`
   - 改动：
     1. 在图片上传 `<input type="file" accept="image/*">` 旁边，新增视频上传 `<input type="file" accept="video/*">`（单文件，非微信环境下可合并为 `accept="image/*,video/*"`）
@@ -365,8 +365,8 @@ ls -la /var/www/pianyu-backend/data/uploads/<session_id>/
   - video 元素加 `@error="handleVideoError"`；错误时叠加 `.video-load-error` div（封面图 + 全屏播放按钮）
   - CSS：`.video-load-error`、`.video-error-play-btn`
 
-**下一次触发"读 fixplan1.md 然后执行"**：P3-B — ShareModal 编辑 Tab 添加视频上传入口。
-- 文件：`src/components/ShareModal.vue`
+**下一次触发"读 fixplan1.md 然后执行"**：所有代码任务已全部完成（P0-B ~ P3-B）。
+- 剩余：P0-A（nginx 服务器手动操作，见上方说明）
 
 ---
 
