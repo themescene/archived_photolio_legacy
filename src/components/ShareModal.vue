@@ -291,7 +291,7 @@ const editH2 = ref('')          // episode.copywriting.h2
 const editBody = ref('')        // episode.copywriting.body（当前显示内容）
 const editTemplate = ref<TemplateId>('food')
 const editAudioUrl = ref('')    // episode.audio_url（录音后更新）
-const editImages = ref<Array<{ image_url: string; display_order: number; media_type?: 'image' | 'video'; is_cover_only?: boolean }>>([])
+const editImages = ref<Array<{ image_url: string; display_order: number; media_type?: 'image' | 'video'; is_cover_only?: boolean; thumbnail_url?: string | null }>>([])
 const uploadingImage = ref(false)
 const uploadingVideo = ref(false)
 // AI 分析返回的引导问题（上传图片时获取，点击可插入正文）
@@ -664,7 +664,7 @@ const runASR = async (audioFile: File, targetBody: Ref<string>, onAudioUrl?: (ur
 
 const uploadEpisodeImage = async (
   file: File,
-  targetImages: Ref<Array<{ image_url: string; display_order: number; media_type?: 'image' | 'video'; is_cover_only?: boolean }>>,
+  targetImages: Ref<Array<{ image_url: string; display_order: number; media_type?: 'image' | 'video'; is_cover_only?: boolean; thumbnail_url?: string | null }>>,
   targetQuestions: Ref<string[]>
 ) => {
   uploadingImage.value = true
@@ -705,7 +705,7 @@ const uploadEpisodeImage = async (
   } catch { editError.value = '图片上传失败'; uploadingImage.value = false }
 }
 
-const removeImage = (idx: number, targetImages: Ref<Array<{ image_url: string; display_order: number; media_type?: 'image' | 'video'; is_cover_only?: boolean }>>) => {
+const removeImage = (idx: number, targetImages: Ref<Array<{ image_url: string; display_order: number; media_type?: 'image' | 'video'; is_cover_only?: boolean; thumbnail_url?: string | null }>>) => {
   targetImages.value = targetImages.value.filter((_, i) => i !== idx).map((img, i) => ({ ...img, display_order: i }))
 }
 
@@ -729,7 +729,7 @@ const uploadEpisodeVideo = async (file: File) => {
   editError.value = ''
   const sessionId = (window as any).__pianyu_session_id || localStorage.getItem('pianyu_session_id') || `edit_${props.shareId}`
   const abort = new AbortController()
-  const timer = setTimeout(() => abort.abort(), 240_000)
+  const timer = setTimeout(() => abort.abort(), 300_000)
   try {
     const form = new FormData()
     form.append('video', file)
@@ -739,7 +739,12 @@ const uploadEpisodeVideo = async (file: File) => {
     const j = await res.json()
     if (j.status !== 'success') { editError.value = j.message || '视频上传失败'; return }
     const newOrder = editImages.value.length
-    editImages.value = [...editImages.value, { image_url: j.data.video_url, display_order: newOrder, media_type: 'video' as const }]
+    editImages.value = [...editImages.value, {
+      image_url: j.data.video_url,
+      display_order: newOrder,
+      media_type: 'video' as const,
+      thumbnail_url: j.data.thumbnail_url || null,
+    }]
   } catch (err: any) {
     clearTimeout(timer)
     if (err?.name === 'AbortError') {
@@ -1100,7 +1105,10 @@ onUnmounted(async () => {
                 <div v-if="editImages.length" class="sm-img-list">
                   <div v-for="(img, idx) in editImages" :key="idx" class="sm-img-item">
                     <template v-if="img.media_type === 'video'">
-                      <div class="sm-video-thumb">▶</div>
+                      <div class="sm-video-thumb">
+                        <img v-if="img.thumbnail_url" :src="img.thumbnail_url" class="sm-img-thumb sm-video-thumbnail" />
+                        <span v-else>▶</span>
+                      </div>
                     </template>
                     <img v-else :src="img.image_url" class="sm-img-thumb" />
                     <button class="sm-img-del" @click="removeEditImage(idx)" title="删除">✕</button>
