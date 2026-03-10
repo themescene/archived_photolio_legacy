@@ -244,7 +244,7 @@ const h = Math.min(video.videoHeight || 360, 720)  // HEVC失败时 videoHeight=
     4. 注意：P0-B 完成后，所有 HEVC 视频都会被转为 H.264 MP4，X5 对 H.264 MP4 的内联播放支持较好，所以这个问题的长期解法是 P0-B
   - 风险：**低中**（需测试 X5 属性对 Android WeChat 版本的兼容性）
 
-- [ ] **P2-B** · 前端: video 元素 onerror 降级（非 WeChat 浏览器 HEVC 失败处理）
+- [x] **P2-B** · 前端: video 元素 onerror 降级（非 WeChat 浏览器 HEVC 失败处理） ✓ done
   - 文件：`src/views/PlayView.vue`，`src/views/SharePlayView.vue`
   - 改动：video 元素添加 `@error="handleVideoError"` 处理函数
     - 触发时：将当前媒体项标记为 `videoErrored`（本地 ref），在模板中切换显示封面图 + "格式不支持，点击全屏播放" 按钮
@@ -358,8 +358,14 @@ ls -la /var/www/pianyu-backend/data/uploads/<session_id>/
   - `<video>` 新增 `x5-video-player-type="h5-page"` + `x5-video-orientation="portrait"`
   - CSS：`.android-wechat-*` 系列样式
 
-**下一次触发"读 fixplan1.md 然后执行"**：P2-B — video 元素 onerror 降级（非 WeChat 浏览器 HEVC 失败处理）。
-- 文件：`src/views/PlayView.vue`，`src/views/SharePlayView.vue`
+- P2-B — `src/views/PlayView.vue` + `src/views/SharePlayView.vue`：
+  - script：新增 `videoErroredUrls`（ref Set）、`handleVideoError`（新建 Set 触发响应）、`isCurrentVideoErrored` computed
+  - 模板（竖屏+横屏共 4 处）：`<video v-else>` 改为 `<template v-else>` 包裹 video + error 覆盖层
+  - video 元素加 `@error="handleVideoError"`；错误时叠加 `.video-load-error` div（封面图 + 全屏播放按钮）
+  - CSS：`.video-load-error`、`.video-error-play-btn`
+
+**下一次触发"读 fixplan1.md 然后执行"**：P3-A — ShareModal 编辑 Tab 的 editImages 类型修复。
+- 文件：`src/components/ShareModal.vue`
 
 ---
 
