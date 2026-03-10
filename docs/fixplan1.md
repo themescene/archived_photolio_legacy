@@ -256,7 +256,7 @@ const h = Math.min(video.videoHeight || 360, 720)  // HEVC失败时 videoHeight=
 
 ### P3 阶段：ShareModal 视频支持
 
-- [ ] **P3-A** · 前端: ShareModal 编辑 Tab 的 editImages 类型修复
+- [x] **P3-A** · 前端: ShareModal 编辑 Tab 的 editImages 类型修复 ✓ done
   - 文件：`src/components/ShareModal.vue`
   - 改动：
     1. `editImages` 类型从 `Array<{ image_url: string; display_order: number }>` 改为 `Array<{ image_url: string; display_order: number; media_type?: 'image' | 'video'; is_cover_only?: boolean }>`
@@ -347,6 +347,7 @@ ls -la /var/www/pianyu-backend/data/uploads/<session_id>/
 
 **待完成（下次手动执行）**：
 - P0-A — nginx 服务器手动操作（见下方说明）
+- P3-A — `src/components/ShareModal.vue`：editImages 类型修复（已完成）
 
 - P1-B — `src/components/globals/UploadDropzone.vue`：
   - 新增 `isIosWechat` computed（MicroMessenger + iPhone）
@@ -364,7 +365,7 @@ ls -la /var/www/pianyu-backend/data/uploads/<session_id>/
   - video 元素加 `@error="handleVideoError"`；错误时叠加 `.video-load-error` div（封面图 + 全屏播放按钮）
   - CSS：`.video-load-error`、`.video-error-play-btn`
 
-**下一次触发"读 fixplan1.md 然后执行"**：P3-A — ShareModal 编辑 Tab 的 editImages 类型修复。
+**下一次触发"读 fixplan1.md 然后执行"**：P3-B — ShareModal 编辑 Tab 添加视频上传入口。
 - 文件：`src/components/ShareModal.vue`
 
 ---
