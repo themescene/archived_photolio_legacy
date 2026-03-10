@@ -276,7 +276,7 @@ except Exception:
 
 ## Phase 3：前端 — 播放稳定性
 
-### T6 — 所有 video 标签加 playsinline
+### [x] T6 — 所有 video 标签加 playsinline ✓ done
 **文件**：`src/views/PlayView.vue`、`src/views/SharePlayView.vue`
 
 对所有 `<video>` 元素补充属性（行内播放，对 WeChat/Safari 必需）：
@@ -376,7 +376,7 @@ feat(video): 服务端全权提帧+AI分析，移除浏览器Canvas依赖
 
 ## 当前状态
 
-**最后更新**：T1–T5 完成
+**最后更新**：T1–T6 完成
 
 **已完成**：
 - T1: 后端 `_extract_video_thumbnail()` + preset→fast + 1080p cap + 返回 thumbnail_url/description/tags/duration（commit 3f2fadf）
@@ -384,5 +384,6 @@ feat(video): 服务端全权提帧+AI分析，移除浏览器Canvas依赖
 - T3: UploadView `additionalMediaItems` 扩展新字段；`isVideoUploading` ref；视频超时 300s；"完成"按钮在视频处理完前禁用（commit c59be6f）
 - T4: MediaAiPanel 移除全部视频 Canvas 逻辑；新增 isVideoUploading/additionalMediaItems props；视频项展示上传中 spinner 或服务器缩略图（commit 2f63fb2）
 - T5: ShareModal `uploadEpisodeVideo` timeout 240s→300s；存入 thumbnail_url；模板改用服务器缩略图替代 ▶ 占位符
+- T6: PlayView + SharePlayView 所有 `<video>` 补全 `webkit-playsinline` + `x5-playsinline` 属性
 
-**下一步**：执行 T6（PlayView / SharePlayView 所有 video 标签加 playsinline/x5 属性）
+**下一步**：执行 T7（UploadView 视频上传 UX 优化：完成按钮文案、提示条、防并发）
