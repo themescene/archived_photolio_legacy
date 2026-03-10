@@ -235,7 +235,7 @@ const h = Math.min(video.videoHeight || 360, 720)  // HEVC失败时 videoHeight=
 
 ### P2 阶段：Android 播放降级处理
 
-- [ ] **P2-A** · 前端: PlayView + SharePlayView 添加 X5 属性 + WeChat Android 视频降级
+- [x] **P2-A** · 前端: PlayView + SharePlayView 添加 X5 属性 + WeChat Android 视频降级 ✓ done
   - 文件：`src/views/PlayView.vue`，`src/views/SharePlayView.vue`
   - 改动：
     1. `<video class="video-in-slot">` 添加 X5 专用属性：`x5-video-player-type="h5-page"` 和 `x5-video-orientation="portrait"`（告知 X5 使用内联 H5 播放器而非全屏原生播放器）
@@ -352,7 +352,13 @@ ls -la /var/www/pianyu-backend/data/uploads/<session_id>/
   - 新增 `isIosWechat` computed（MicroMessenger + iPhone）
   - iOS WeChat 微信视频选择器下方显示警示文字"iPhone视频建议30秒以内，过长视频请先压缩"（黄色 `.upload-hint-warn`，深色/浅色主题均适配）
 
-**下一次触发"读 fixplan1.md 然后执行"**：P2-A — PlayView + SharePlayView 添加 X5 属性 + Android WeChat 视频降级。
+- P2-A — `src/views/PlayView.vue` + `src/views/SharePlayView.vue`：
+  - script：新增 `isAndroidWeChat`、`currentVideoPoster`（取 episode 中 `is_cover_only` 帧）、`openVideoInBrowser`
+  - 模板（竖屏+横屏共 4 处）：`isAndroidWeChat` 时显示封面图+点击播放覆盖层（或兼容性提示）；否则正常 `<video>` 加 X5 属性
+  - `<video>` 新增 `x5-video-player-type="h5-page"` + `x5-video-orientation="portrait"`
+  - CSS：`.android-wechat-*` 系列样式
+
+**下一次触发"读 fixplan1.md 然后执行"**：P2-B — video 元素 onerror 降级（非 WeChat 浏览器 HEVC 失败处理）。
 - 文件：`src/views/PlayView.vue`，`src/views/SharePlayView.vue`
 
 ---
