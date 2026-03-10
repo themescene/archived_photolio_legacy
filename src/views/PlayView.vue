@@ -418,7 +418,7 @@ onMounted(() => {
                     <div v-else class="video-in-slot android-wechat-incompat"><p>视频格式不兼容</p><a :href="currentImageUrl" target="_blank">点击在浏览器中打开</a></div>
                   </template>
                   <template v-else>
-                    <video :key="currentImageUrl" class="video-in-slot" :src="currentImageUrl" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline x5-video-player-type="h5-page" x5-video-orientation="portrait" @click.stop @ended="handleVideoEnded" @loadeddata="(e: Event) => (e.target as HTMLVideoElement).play().catch(() => {})" @error="handleVideoError" />
+                    <video v-show="!isCurrentVideoErrored" :key="currentImageUrl" class="video-in-slot" :src="currentImageUrl" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline x5-video-player-type="h5-page" x5-video-orientation="portrait" @click.stop @ended="handleVideoEnded" @loadeddata="(e: Event) => (e.target as HTMLVideoElement).play().catch(() => {})" @error="handleVideoError" />
                     <div v-if="isCurrentVideoErrored" class="video-in-slot video-load-error">
                       <img v-if="currentVideoPoster" :src="currentVideoPoster" class="android-wechat-poster-img" />
                       <button @click.stop="enterVideoFullscreen" class="video-error-play-btn">格式不支持，点击全屏播放</button>
@@ -480,7 +480,7 @@ onMounted(() => {
                   <div v-else class="video-in-slot android-wechat-incompat"><p>视频格式不兼容</p><a :href="currentImageUrl" target="_blank">点击在浏览器中打开</a></div>
                 </template>
                 <template v-else>
-                  <video :key="currentImageUrl" class="video-in-slot" :src="currentImageUrl" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline x5-video-player-type="h5-page" x5-video-orientation="portrait" @click.stop @ended="handleVideoEnded" @loadeddata="(e: Event) => (e.target as HTMLVideoElement).play().catch(() => {})" @error="handleVideoError" />
+                  <video v-show="!isCurrentVideoErrored" :key="currentImageUrl" class="video-in-slot" :src="currentImageUrl" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline x5-video-player-type="h5-page" x5-video-orientation="portrait" @click.stop @ended="handleVideoEnded" @loadeddata="(e: Event) => (e.target as HTMLVideoElement).play().catch(() => {})" @error="handleVideoError" />
                   <div v-if="isCurrentVideoErrored" class="video-in-slot video-load-error">
                     <img v-if="currentVideoPoster" :src="currentVideoPoster" class="android-wechat-poster-img" />
                     <button @click.stop="enterVideoFullscreen" class="video-error-play-btn">格式不支持，点击全屏播放</button>
@@ -937,8 +937,8 @@ onMounted(() => {
 .android-wechat-play-btn { color: #fff; font-size: 0.95rem; padding: 0.45rem 1.1rem; border: 1.5px solid rgba(255,255,255,0.85); border-radius: 2rem; }
 .android-wechat-incompat { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.4rem; font-size: 0.8rem; color: rgba(255,255,255,0.65); text-align: center; padding: 1rem; }
 .android-wechat-incompat a { color: #90caf9; text-decoration: underline; }
-/* video onerror 降级 */
-.video-load-error { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; }
+/* video onerror 降级：必须有背景色，否则透明遮罩透出原生 broken icon */
+.video-load-error { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; background: rgba(10,10,10,0.92); }
 .video-error-play-btn { color: #fff; font-size: 0.85rem; padding: 0.4rem 1rem; border: 1.5px solid rgba(255,255,255,0.7); border-radius: 2rem; background: rgba(0,0,0,0.5); cursor: pointer; }
 /* 静音按钮 */
 .mute-btn {

@@ -706,6 +706,11 @@ const _generateReport = async () => {
   const shouldNavigate = _navigateWhenReady
   _navigateWhenReady = false
   try {
+    // 等待视频上传完成：避免"上传中点完成"导致视频丢失
+    // 即使上传失败也继续（用户已通过 errorMessage 看到了失败提示）
+    if (_additionalMediaUploadPromise.value) {
+      await _additionalMediaUploadPromise.value.catch(() => {})
+    }
     await reportStore.generateReport()
     _patchEpisodeWithAdditionalMedia()
     // 将原始正文写入对应 episode 的 copywriting.original_body
@@ -750,6 +755,10 @@ const _runGenerateAndNavigate = async (setup?: () => void) => {
   try {
     setup?.()
     _setupRoundForGeneration()
+    // 等待视频上传完成，避免"上传中点完成"导致视频丢失
+    if (_additionalMediaUploadPromise.value) {
+      await _additionalMediaUploadPromise.value.catch(() => {})
+    }
     await reportStore.generateReport()
     _patchEpisodeWithAdditionalMedia()
     router.push('/play')
@@ -785,6 +794,10 @@ const handleFinish = async () => {
       // 字数变化极小：直接把当前文字写入已有报告的 body，零 AI 调用，直接跳转
       const ep = findCurrentEp()
       if (ep) ep.copywriting.body = textContent.value
+      // 等待视频上传完成，避免"上传中点完成"导致视频丢失
+      if (_additionalMediaUploadPromise.value) {
+        await _additionalMediaUploadPromise.value.catch(() => {})
+      }
       _patchEpisodeWithAdditionalMedia()
       router.push('/play')
     } else {

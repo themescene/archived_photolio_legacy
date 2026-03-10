@@ -47,6 +47,22 @@ onUnmounted(() => {
 const activeMedia = computed(() => props.selectedMediaFiles[activeIndex.value] ?? null)
 const currentAnalysis = computed(() => analysisCache.value.get(activeIndex.value) ?? null)
 
+/** 采样 canvas 中心区域，判断是否是纯黑帧（平均亮度 < 12/255）。
+ *  Firefox Android 有 HEVC 硬解码器，videoWidth 非零，但 seeked 后帧未完全渲染，
+ *  drawImage 拿到的是全黑像素——这类"假成功"黑帧必须拦截，否则 AI 会识别"黑屏图片"。
+ */
+function isCanvasMostlyBlack(canvas: HTMLCanvasElement): boolean {
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return true
+  const size = Math.min(canvas.width, canvas.height, 80) // 采样中心 80×80 即可
+  const x = Math.floor((canvas.width - size) / 2)
+  const y = Math.floor((canvas.height - size) / 2)
+  const { data } = ctx.getImageData(x, y, size, size)
+  let total = 0
+  for (let i = 0; i < data.length; i += 4) total += ((data[i] ?? 0) + (data[i + 1] ?? 0) + (data[i + 2] ?? 0)) / 3
+  return total / (data.length / 4) < 12
+}
+
 /** Extract middle frame from a video file as JPEG Blob */
 function extractVideoFrame(file: File): Promise<Blob> {
   return new Promise((resolve, reject) => {
@@ -55,18 +71,16 @@ function extractVideoFrame(file: File): Promise<Blob> {
     video.src = url
     video.muted = true
     video.preload = 'metadata'
+    let seekAttempts = 0 // 最多尝试 2 个不同时间戳（中间帧 → 0.1s）
     const cleanup = () => { URL.revokeObjectURL(url) }
-    video.addEventListener('loadedmetadata', () => {
-      video.currentTime = (video.duration || 2) * 0.5
-    })
-    video.addEventListener('seeked', () => {
-      // rAF 确保帧已渲染到 GPU，避免 Firefox/Android 抽到黑帧
+
+    const tryCapture = () => {
+      // rAF 确保帧已渲染到 GPU
       requestAnimationFrame(() => {
-        // videoWidth=0 说明浏览器无法解码该视频（常见于 HEVC/H.265 在 Android 上）
-        // 此时不能画 canvas——会产生全黑 640×360 图，造成 AI 识别"黑屏"
+        // videoWidth=0：浏览器完全无法解码（HEVC 无硬件解码器）
         if (!video.videoWidth || !video.videoHeight) {
           cleanup()
-          reject(new Error('无法解码视频（HEVC/H.265 格式，当前设备不支持预览）'))
+          reject(new Error('无法解码视频（HEVC/H.265，设备不支持预览）'))
           return
         }
         const w = Math.min(video.videoWidth, 1280)
@@ -75,13 +89,34 @@ function extractVideoFrame(file: File): Promise<Blob> {
         canvas.width = w
         canvas.height = h
         canvas.getContext('2d')?.drawImage(video, 0, 0, w, h)
+
+        // 检测黑帧：Firefox Android 有 HEVC 硬解，videoWidth 非零但帧未渲染完成
+        // 导致 drawImage 得到全黑像素，必须拦截
+        if (isCanvasMostlyBlack(canvas)) {
+          seekAttempts++
+          if (seekAttempts < 2) {
+            // 换到 0.1s 重试（早期帧通常不黑）
+            video.currentTime = 0.1
+            return // 等待下一次 seeked 事件
+          }
+          // 两次都是黑帧 → 视频无法提取有效帧
+          cleanup()
+          reject(new Error('视频帧为黑屏，无法提取有效帧'))
+          return
+        }
+
         canvas.toBlob(blob => {
           cleanup()
           if (blob) resolve(blob)
           else reject(new Error('无法提取视频帧'))
         }, 'image/jpeg', 0.85)
       })
+    }
+
+    video.addEventListener('loadedmetadata', () => {
+      video.currentTime = (video.duration || 2) * 0.5
     })
+    video.addEventListener('seeked', tryCapture)
     video.addEventListener('error', () => { cleanup(); reject(new Error('视频加载失败')) })
     video.load()
   })
