@@ -719,20 +719,35 @@ const uploadEpisodeVideo = async (file: File) => {
     editError.value = '视频文件不能超过 50MB，请压缩后重试'
     return
   }
+  // iOS 微信同样拦截
+  const isIosWechat = /MicroMessenger/i.test(navigator.userAgent) && /iPhone/i.test(navigator.userAgent)
+  if (isIosWechat) {
+    editError.value = 'iPhone微信暂不支持视频上传，请在浏览器中打开后上传。'
+    return
+  }
   uploadingVideo.value = true
   editError.value = ''
   const sessionId = (window as any).__pianyu_session_id || localStorage.getItem('pianyu_session_id') || `edit_${props.shareId}`
+  const abort = new AbortController()
+  const timer = setTimeout(() => abort.abort(), 240_000)
   try {
     const form = new FormData()
     form.append('video', file)
     form.append('session_id', sessionId)
-    const res = await fetch(`${API_BASE}/upload-video`, { method: 'POST', body: form })
+    const res = await fetch(`${API_BASE}/upload-video`, { method: 'POST', body: form, signal: abort.signal })
+    clearTimeout(timer)
     const j = await res.json()
     if (j.status !== 'success') { editError.value = j.message || '视频上传失败'; return }
     const newOrder = editImages.value.length
     editImages.value = [...editImages.value, { image_url: j.data.video_url, display_order: newOrder, media_type: 'video' as const }]
-  } catch { editError.value = '视频上传失败' }
-  finally { uploadingVideo.value = false }
+  } catch (err: any) {
+    clearTimeout(timer)
+    if (err?.name === 'AbortError') {
+      editError.value = '视频上传超时，请压缩视频后重试'
+    } else {
+      editError.value = '视频上传失败，请检查网络后重试'
+    }
+  } finally { uploadingVideo.value = false }
 }
 
 // ── 版本历史 ──

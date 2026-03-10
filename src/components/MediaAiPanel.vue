@@ -62,8 +62,15 @@ function extractVideoFrame(file: File): Promise<Blob> {
     video.addEventListener('seeked', () => {
       // rAF 确保帧已渲染到 GPU，避免 Firefox/Android 抽到黑帧
       requestAnimationFrame(() => {
-        const w = Math.min(video.videoWidth || 640, 1280)
-        const h = Math.min(video.videoHeight || 360, 720)
+        // videoWidth=0 说明浏览器无法解码该视频（常见于 HEVC/H.265 在 Android 上）
+        // 此时不能画 canvas——会产生全黑 640×360 图，造成 AI 识别"黑屏"
+        if (!video.videoWidth || !video.videoHeight) {
+          cleanup()
+          reject(new Error('无法解码视频（HEVC/H.265 格式，当前设备不支持预览）'))
+          return
+        }
+        const w = Math.min(video.videoWidth, 1280)
+        const h = Math.min(video.videoHeight, 720)
         const canvas = document.createElement('canvas')
         canvas.width = w
         canvas.height = h
@@ -208,13 +215,17 @@ watch(() => props.selectedMediaFiles, initAnalysis, { deep: false })
     <div class="map-preview-frame">
       <template v-if="activeMedia">
         <template v-if="activeMedia.type === 'video'">
-          <!-- WeChat：blob: 视频不可用，显示提取帧静态图 -->
+          <!-- WeChat：blob: 视频不可用；有提取帧则显示图，否则显示文字提示 -->
           <img
-            v-if="isWechatBrowser"
-            :src="videoPosterUrls[activeIndex] || ''"
+            v-if="isWechatBrowser && videoPosterUrls[activeIndex]"
+            :src="videoPosterUrls[activeIndex]"
             alt="视频预览"
             class="map-media"
           />
+          <div v-else-if="isWechatBrowser" class="map-video-unsupported">
+            <span>视频已选中，可继续录音完成上传</span>
+            <small>（微信内不支持视频预览，视频仍会正常上传）</small>
+          </div>
           <!-- 视频格式不支持（如 H.265）：显示提示而非破碎图标 -->
           <div v-else-if="videoErrorIndexes[activeIndex]" class="map-video-unsupported">
             <span>视频已选中，可继续录音完成上传</span>

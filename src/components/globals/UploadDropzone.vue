@@ -35,8 +35,8 @@ const openVideoPicker = () => videoInput.value?.click()
       class="hidden"
       @change="emit('fileChange', $event)"
     />
-    <!-- 微信专用：独立视频选择入口 -->
-    <div v-if="isWechat" @click="openVideoPicker" class="upload-dropzone upload-dropzone-video">
+    <!-- 微信专用：独立视频选择入口（iOS 微信 WKWebView 无法上传视频，不展示） -->
+    <div v-if="isWechat && !isIosWechat" @click="openVideoPicker" class="upload-dropzone upload-dropzone-video">
       <div class="icon-circle">
         <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <rect x="3" y="3" width="18" height="18" rx="2"/>
@@ -45,10 +45,20 @@ const openVideoPicker = () => videoInput.value?.click()
       </div>
       <p>点击选择视频</p>
       <p class="upload-hint">单个视频，上限 50MB</p>
-      <p v-if="isIosWechat" class="upload-hint upload-hint-warn">iPhone视频建议30秒以内，过长视频请先压缩</p>
+    </div>
+    <!-- iPhone 微信：视频上传不可用，改为引导文字 -->
+    <div v-if="isIosWechat" class="upload-dropzone upload-dropzone-video upload-dropzone-disabled">
+      <div class="icon-circle">
+        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <rect x="3" y="3" width="18" height="18" rx="2"/>
+          <polygon points="10,8 16,12 10,16"/>
+        </svg>
+      </div>
+      <p>视频上传</p>
+      <p class="upload-hint upload-hint-warn">iPhone微信暂不支持，请点右上角"..."→"在浏览器中打开"后上传</p>
     </div>
     <input
-      v-if="isWechat"
+      v-if="isWechat && !isIosWechat"
       ref="videoInput"
       type="file"
       accept="video/*"
@@ -77,5 +87,10 @@ const openVideoPicker = () => videoInput.value?.click()
 }
 .is-light .upload-hint-warn {
   color: rgba(180, 100, 0, 0.85);
+}
+.upload-dropzone-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  pointer-events: none;
 }
 </style>

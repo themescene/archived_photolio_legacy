@@ -333,11 +333,14 @@ const _uploadAdditionalMedia = async (firstImageIdx: number) => {
           continue
         }
         const isIosWechat = /MicroMessenger/i.test(navigator.userAgent) && /iPhone/i.test(navigator.userAgent)
+        // iOS 微信 WKWebView 必须先将整个 HEVC 文件读入内存才能上传，
+        // 内存压力极大会冻结 JS 线程，AbortController 也无法救场。
+        // 100% 必现，唯一解是拦截并引导用户改用 Safari。
         if (isIosWechat) {
-          errorMessage.value = '正在上传视频，iPhone视频文件较大，请耐心等待...'
-        } else {
-          errorMessage.value = '视频上传中，请稍候...'
+          errorMessage.value = '抱歉，iPhone微信暂不支持视频上传（会卡死）。请点击右上角"..."→"在浏览器中打开"，用Safari上传视频。'
+          continue
         }
+        errorMessage.value = '视频上传中，请稍候...'
         const videoAbort = new AbortController()
         const videoTimeout = setTimeout(() => videoAbort.abort(), 180_000)
         try {
