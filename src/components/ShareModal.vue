@@ -293,6 +293,7 @@ const editTemplate = ref<TemplateId>('food')
 const editAudioUrl = ref('')    // episode.audio_url（录音后更新）
 const editImages = ref<Array<{ image_url: string; display_order: number; media_type?: 'image' | 'video'; is_cover_only?: boolean }>>([])
 const uploadingImage = ref(false)
+const uploadingVideo = ref(false)
 // AI 分析返回的引导问题（上传图片时获取，点击可插入正文）
 const editImageQuestions = ref<string[]>([])
 // editStyle 是当前 episode 的文风 tag，始终与 editBody 一起保存，两者必须同步。
@@ -712,6 +713,28 @@ const removeImage = (idx: number, targetImages: Ref<Array<{ image_url: string; d
 const addEditImage = (file: File) => uploadEpisodeImage(file, editImages, editImageQuestions)
 const removeEditImage = (idx: number) => removeImage(idx, editImages)
 
+// ── 视频上传（编辑时追加视频）──
+const uploadEpisodeVideo = async (file: File) => {
+  if (file.size > 50 * 1024 * 1024) {
+    editError.value = '视频文件不能超过 50MB，请压缩后重试'
+    return
+  }
+  uploadingVideo.value = true
+  editError.value = ''
+  const sessionId = (window as any).__pianyu_session_id || localStorage.getItem('pianyu_session_id') || `edit_${props.shareId}`
+  try {
+    const form = new FormData()
+    form.append('video', file)
+    form.append('session_id', sessionId)
+    const res = await fetch(`${API_BASE}/upload-video`, { method: 'POST', body: form })
+    const j = await res.json()
+    if (j.status !== 'success') { editError.value = j.message || '视频上传失败'; return }
+    const newOrder = editImages.value.length
+    editImages.value = [...editImages.value, { image_url: j.data.video_url, display_order: newOrder, media_type: 'video' as const }]
+  } catch { editError.value = '视频上传失败' }
+  finally { uploadingVideo.value = false }
+}
+
 // ── 版本历史 ──
 const versions = ref<VersionSnapshot[]>([])
 const versionsLoading = ref(false)
@@ -1044,23 +1067,31 @@ onUnmounted(async () => {
                 </label>
               </div>
 
-              <!-- 图片管理 -->
+              <!-- 图片/视频管理 -->
               <div class="sm-field">
                 <div class="sm-label-row">
-                  <label class="sm-label">图片</label>
-                  <label class="sm-rec-btn" :class="{ disabled: uploadingImage }">
-                    {{ uploadingImage ? '上传中...' : '+ 添加图片' }}
-                    <input type="file" accept="image/*" style="display:none" :disabled="uploadingImage"
+                  <label class="sm-label">图片/视频</label>
+                  <label class="sm-rec-btn" :class="{ disabled: uploadingImage || uploadingVideo }">
+                    {{ uploadingImage ? '图片上传中...' : '+ 添加图片' }}
+                    <input type="file" accept="image/*" style="display:none" :disabled="uploadingImage || uploadingVideo"
                       @change="e => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) addEditImage(f); (e.target as HTMLInputElement).value = '' }" />
+                  </label>
+                  <label class="sm-rec-btn" :class="{ disabled: uploadingImage || uploadingVideo }" style="margin-left:6px">
+                    {{ uploadingVideo ? '视频上传中...' : '+ 添加视频' }}
+                    <input type="file" accept="video/*" style="display:none" :disabled="uploadingImage || uploadingVideo"
+                      @change="e => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) uploadEpisodeVideo(f); (e.target as HTMLInputElement).value = '' }" />
                   </label>
                 </div>
                 <div v-if="editImages.length" class="sm-img-list">
                   <div v-for="(img, idx) in editImages" :key="idx" class="sm-img-item">
-                    <img :src="img.image_url" class="sm-img-thumb" />
+                    <template v-if="img.media_type === 'video'">
+                      <div class="sm-video-thumb">▶</div>
+                    </template>
+                    <img v-else :src="img.image_url" class="sm-img-thumb" />
                     <button class="sm-img-del" @click="removeEditImage(idx)" title="删除">✕</button>
                   </div>
                 </div>
-                <p v-else class="sm-hint">暂无图片，点击"添加图片"上传</p>
+                <p v-else class="sm-hint">暂无图片/视频，点击上方按钮上传</p>
               </div>
 
               <!-- 模板选择 -->
