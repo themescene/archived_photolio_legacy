@@ -291,7 +291,7 @@ const editH2 = ref('')          // episode.copywriting.h2
 const editBody = ref('')        // episode.copywriting.body（当前显示内容）
 const editTemplate = ref<TemplateId>('food')
 const editAudioUrl = ref('')    // episode.audio_url（录音后更新）
-const editImages = ref<Array<{ image_url: string; display_order: number }>>([])
+const editImages = ref<Array<{ image_url: string; display_order: number; media_type?: 'image' | 'video'; is_cover_only?: boolean }>>([])
 const uploadingImage = ref(false)
 // AI 分析返回的引导问题（上传图片时获取，点击可插入正文）
 const editImageQuestions = ref<string[]>([])
@@ -663,7 +663,7 @@ const runASR = async (audioFile: File, targetBody: Ref<string>, onAudioUrl?: (ur
 
 const uploadEpisodeImage = async (
   file: File,
-  targetImages: Ref<Array<{ image_url: string; display_order: number }>>,
+  targetImages: Ref<Array<{ image_url: string; display_order: number; media_type?: 'image' | 'video'; is_cover_only?: boolean }>>,
   targetQuestions: Ref<string[]>
 ) => {
   uploadingImage.value = true
@@ -684,7 +684,7 @@ const uploadEpisodeImage = async (
     if (j.status !== 'success') { editError.value = j.message || '图片上传失败'; return }
 
     const newOrder = targetImages.value.length
-    targetImages.value = [...targetImages.value, { image_url: j.data.image_url, display_order: newOrder }]
+    targetImages.value = [...targetImages.value, { image_url: j.data.image_url, display_order: newOrder, media_type: 'image' as const }]
     uploadingImage.value = false  // ← 此时图片已展示，取消加载态
 
     // 3️⃣ 静默后台 AI 识别（不阻塞 UI，完成后更新引导问题）
@@ -704,7 +704,7 @@ const uploadEpisodeImage = async (
   } catch { editError.value = '图片上传失败'; uploadingImage.value = false }
 }
 
-const removeImage = (idx: number, targetImages: Ref<Array<{ image_url: string; display_order: number }>>) => {
+const removeImage = (idx: number, targetImages: Ref<Array<{ image_url: string; display_order: number; media_type?: 'image' | 'video'; is_cover_only?: boolean }>>) => {
   targetImages.value = targetImages.value.filter((_, i) => i !== idx).map((img, i) => ({ ...img, display_order: i }))
 }
 
