@@ -131,12 +131,61 @@ async function analyzeForIndex(index: number, useStore: boolean): Promise<void> 
   }
 }
 
+// Track which video indices are currently being analyzed via analyze-image-url
+const videoAnalyzing = ref(new Set<number>())
+
+/**
+ * Call /api/analyze-image-url to get full AI analysis (comment + memory_questions)
+ * for a server-side video thumbnail. Updates analysisCache for the given index.
+ */
+async function analyzeVideoThumbnail(index: number, thumbnailUrl: string): Promise<void> {
+  if (videoAnalyzing.value.has(index)) return  // already in progress
+  const newSet = new Set(videoAnalyzing.value)
+  newSet.add(index)
+  videoAnalyzing.value = newSet
+  if (activeIndex.value === index) isAnalyzing.value = true
+
+  try {
+    const res = await fetch(`${API_BASE}/analyze-image-url`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image_url: thumbnailUrl })
+    })
+    const j = await res.json()
+    const analysis: ImageAnalysis = {
+      description: j.data?.description || '',
+      comment: j.data?.comment || '',
+      memory_questions: j.data?.memory_questions || [],
+      visual_tags: [],
+      ocr_text: '',
+      image_url: thumbnailUrl,
+    }
+    analysisCache.value.set(index, analysis)
+    if (activeIndex.value === index) emit('analysisChange', analysis)
+  } catch {
+    // silent fail — leave cache empty, no questions shown
+  } finally {
+    const s = new Set(videoAnalyzing.value)
+    s.delete(index)
+    videoAnalyzing.value = s
+    if (activeIndex.value === index) isAnalyzing.value = false
+  }
+}
+
 /** Switch to a different media thumbnail */
 function switchMedia(index: number) {
   if (index === activeIndex.value) return
   activeIndex.value = index
   emit('analysisChange', analysisCache.value.get(index) ?? null)
-  if (!analysisCache.value.has(index)) {
+  const media = props.selectedMediaFiles[index]
+  if (!media) return
+  if (media.type === 'video') {
+    // Trigger full analysis if thumbnail available but not yet analyzed
+    const vResult = videoResultByIndex.value[index]
+    if (vResult?.thumbnailUrl && !analysisCache.value.get(index)?.comment) {
+      analyzeVideoThumbnail(index, vResult.thumbnailUrl)
+    }
+  } else if (!analysisCache.value.has(index)) {
     analyzeForIndex(index, false)
   }
 }
@@ -144,6 +193,7 @@ function switchMedia(index: number) {
 function initAnalysis() {
   if (props.selectedMediaFiles.length === 0) return
   analysisCache.value.clear()
+  videoAnalyzing.value = new Set()
   const firstImageIdx = props.selectedMediaFiles.findIndex(m => m.type === 'image')
   activeIndex.value = firstImageIdx >= 0 ? firstImageIdx : 0
   emit('analysisChange', null)
@@ -155,22 +205,15 @@ onMounted(initAnalysis)
 // Re-initialize when media list changes (user re-selects files)
 watch(() => props.selectedMediaFiles, initAnalysis, { deep: false })
 
-// When server video upload finishes, inject description as AI comment for the active video
+// When server video upload finishes, trigger full AI analysis for ALL completed video indices
 watch(videoResultByIndex, (newVal) => {
-  const activeMediaItem = props.selectedMediaFiles[activeIndex.value]
-  if (!activeMediaItem || activeMediaItem.type !== 'video') return
-  const result = newVal[activeIndex.value]
-  if (!result?.description) return
-  const analysis: ImageAnalysis = {
-    description: result.description,
-    comment: result.description,
-    memory_questions: [],
-    visual_tags: result.tags ?? [],
-    ocr_text: '',
-    image_url: result.thumbnailUrl ?? '',
+  for (const [idxStr, result] of Object.entries(newVal)) {
+    const index = Number(idxStr)
+    if (!result?.thumbnailUrl) continue
+    // Skip if already has full analysis (comment populated)
+    if (analysisCache.value.get(index)?.comment) continue
+    analyzeVideoThumbnail(index, result.thumbnailUrl)
   }
-  analysisCache.value.set(activeIndex.value, analysis)
-  emit('analysisChange', analysis)
 }, { deep: true })
 </script>
 
