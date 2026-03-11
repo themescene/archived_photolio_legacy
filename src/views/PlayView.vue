@@ -52,13 +52,24 @@ const isVideoMuted = ref(true) // 默认静音确保 autoplay 在 Edge/Chrome �
 
 /** Teleport 全屏状态：视频覆盖层直接挂在 body，绕过模板卡片的 CSS transform 限制 */
 const isVideoExpanded = ref(false)
+/** 标记是否已推入 history state（用于区分手动关闭 vs popstate 触发） */
+let _videoFsHistoryPushed = false
 
 /**
  * 退出全屏覆盖层
  * @param resumeOriginal 是否恢复原视频播放（用户手动关闭时=true；视频播放结束时=false）
+ * @param fromPopState 是否由 popstate 触发（安卓返回键），此时不需要再 history.back()
  */
-const exitVideoExpanded = (resumeOriginal = true) => {
+const exitVideoExpanded = (resumeOriginal = true, fromPopState = false) => {
+  if (!isVideoExpanded.value) return
   isVideoExpanded.value = false
+  // 手动关闭时弹出全屏推入的 history entry；popstate 触发时浏览器已自动弹出
+  if (_videoFsHistoryPushed && !fromPopState) {
+    _videoFsHistoryPushed = false
+    history.back()
+  } else {
+    _videoFsHistoryPushed = false
+  }
   if (resumeOriginal) {
     // 原视频在展开期间已 pause，退出后恢复播放
     const video = document.querySelector<HTMLVideoElement>('.video-in-slot')
@@ -84,12 +95,28 @@ const enterVideoFullscreen = () => {
   // 桌面端 / 安卓：暂停原视频，展开 Teleport 覆盖层（position:fixed 挂在 body，不受父级 transform 影响）
   video.pause()
   isVideoExpanded.value = true
+  // 推入 history state：安卓侧滑/系统返回键触发 popstate → 关闭全屏，而非跳转页面
+  history.pushState({ videoFs: true }, '')
+  _videoFsHistoryPushed = true
 }
 
 // Escape 键退出全屏
 const _onEscKey = (e: KeyboardEvent) => { if (e.key === 'Escape') exitVideoExpanded() }
-onMounted(() => window.addEventListener('keydown', _onEscKey))
-onUnmounted(() => window.removeEventListener('keydown', _onEscKey))
+// 安卓返回键 / 侧滑手势 → popstate → 关闭全屏覆盖层（fromPopState=true 避免再次 history.back）
+const _onPopState = () => { if (isVideoExpanded.value) exitVideoExpanded(true, true) }
+onMounted(() => {
+  window.addEventListener('keydown', _onEscKey)
+  window.addEventListener('popstate', _onPopState)
+})
+onUnmounted(() => {
+  window.removeEventListener('keydown', _onEscKey)
+  window.removeEventListener('popstate', _onPopState)
+  // 组件卸载时如果全屏还开着，清理 history state
+  if (isVideoExpanded.value) {
+    isVideoExpanded.value = false
+    if (_videoFsHistoryPushed) { _videoFsHistoryPushed = false; history.back() }
+  }
+})
 
 // 覆盖层视频播放结束时的处理
 const onTeleportVideoEnded = () => {

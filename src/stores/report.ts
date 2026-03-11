@@ -475,6 +475,7 @@ export const useReportStore = defineStore('report', () => {
       const cacheData = {
         sessionId: sessionId.value,
         currentRoundIndex: currentRoundIndex.value,
+        savedShareId: savedShareId.value,  // 持久化，防止页面刷新后重复保存产生幽灵回忆
         rounds: rounds.value.map((r) => ({
           round_index: r.round_index,
           asr_text: r.asr_text,
@@ -511,6 +512,7 @@ export const useReportStore = defineStore('report', () => {
       sessionId.value = cacheData.sessionId
       currentRoundIndex.value = cacheData.currentRoundIndex
       reportData.value = cacheData.reportData
+      savedShareId.value = cacheData.savedShareId || null  // 恢复已保存的 share_id，防止重复保存
 
       // 注意：rounds中的File对象需要用户重新上传
       // 这里只恢复元数据

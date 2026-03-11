@@ -100,14 +100,64 @@ const {
 // ── 视频播放 ──
 const isVideoMuted = ref(true) // 默认静音确保 autoplay 在 Edge/Chrome 生效
 
+/** Teleport 全屏状态：视频覆盖层直接挂在 body，绕过模板卡片的 CSS transform 限制 */
+const isVideoExpanded = ref(false)
+/** 标记是否已推入 history state（用于区分手动关闭 vs popstate 触发） */
+let _videoFsHistoryPushed = false
+
+/**
+ * 退出全屏覆盖层
+ * @param resumeOriginal 是否恢复原视频播放（用户手动关闭时=true；视频播放结束时=false）
+ * @param fromPopState 是否由 popstate 触发（安卓返回键），此时不需要再 history.back()
+ */
+const exitVideoExpanded = (resumeOriginal = true, fromPopState = false) => {
+  if (!isVideoExpanded.value) return
+  isVideoExpanded.value = false
+  // 手动关闭时弹出全屏推入的 history entry；popstate 触发时浏览器已自动弹出
+  if (_videoFsHistoryPushed && !fromPopState) {
+    _videoFsHistoryPushed = false
+    history.back()
+  } else {
+    _videoFsHistoryPushed = false
+  }
+  if (resumeOriginal) {
+    const video = document.querySelector<HTMLVideoElement>('.video-in-slot')
+    if (video) video.play().catch(() => {})
+  }
+}
+
 const enterVideoFullscreen = () => {
   const video = document.querySelector<HTMLVideoElement>('.video-in-slot')
   if (!video) return
-  try {
-    if (video.requestFullscreen) video.requestFullscreen()
-    else if ((video as any).webkitRequestFullscreen) (video as any).webkitRequestFullscreen()
-    else if ((video as any).webkitEnterFullscreen) (video as any).webkitEnterFullscreen()
-  } catch { /* ignore */ }
+
+  if (isVideoExpanded.value) {
+    exitVideoExpanded()
+    return
+  }
+
+  // iOS Safari：使用原生视频全屏（webkitEnterFullscreen），无需 Teleport
+  if ((video as any).webkitEnterFullscreen) {
+    try { ;(video as any).webkitEnterFullscreen() } catch { /* ignore */ }
+    return
+  }
+
+  // 桌面端 / 安卓：暂停原视频，展开 Teleport 覆盖层（position:fixed 挂在 body，不受父级 transform 影响）
+  video.pause()
+  isVideoExpanded.value = true
+  // 推入 history state：安卓侧滑/系统返回键触发 popstate → 关闭全屏，而非跳转页面
+  history.pushState({ videoFs: true }, '')
+  _videoFsHistoryPushed = true
+}
+
+// Escape 键退出全屏
+const _onEscKey = (e: KeyboardEvent) => { if (e.key === 'Escape') exitVideoExpanded() }
+// 安卓返回键 / 侧滑手势 → popstate → 关闭全屏覆盖层（fromPopState=true 避免再次 history.back）
+const _onPopState = () => { if (isVideoExpanded.value) exitVideoExpanded(true, true) }
+
+// 覆盖层视频播放结束时的处理
+const onTeleportVideoEnded = () => {
+  exitVideoExpanded(false)  // 不恢复原视频（结束了就往下走）
+  handleVideoEnded()
 }
 
 const handleVideoEnded = () => {
@@ -165,8 +215,21 @@ const onGroupChapterSelect = (shareId: string) => {
 // 横竖屏检测
 const isLandscape = ref(window.innerWidth > window.innerHeight)
 const onResize = () => { isLandscape.value = window.innerWidth > window.innerHeight }
-onMounted(() => window.addEventListener('resize', onResize))
-onUnmounted(() => window.removeEventListener('resize', onResize))
+onMounted(() => {
+  window.addEventListener('resize', onResize)
+  window.addEventListener('keydown', _onEscKey)
+  window.addEventListener('popstate', _onPopState)
+})
+onUnmounted(() => {
+  window.removeEventListener('resize', onResize)
+  window.removeEventListener('keydown', _onEscKey)
+  window.removeEventListener('popstate', _onPopState)
+  // 组件卸载时如果全屏还开着，清理 history state
+  if (isVideoExpanded.value) {
+    isVideoExpanded.value = false
+    if (_videoFsHistoryPushed) { _videoFsHistoryPushed = false; history.back() }
+  }
+})
 
 // 是否有音频
 const hasAudio = computed(() => Boolean(currentEpisode.value?.audio_url))
@@ -636,6 +699,33 @@ onMounted(async () => {
         </div>
       </Transition>
     </template>
+
+    <!-- 全屏视频覆盖层：Teleport 到 body，绕过模板卡片 CSS transform 导致 position:fixed 失效的问题 -->
+    <Teleport to="body">
+      <div v-if="isVideoExpanded" class="video-fs-overlay" @click.self="exitVideoExpanded()">
+        <video
+          :src="currentImageUrl"
+          :poster="currentVideoPoster"
+          :muted="isVideoMuted"
+          autoplay
+          playsinline
+          webkit-playsinline
+          x5-playsinline
+          x5-video-player-type="h5-page"
+          class="video-fs-el"
+          @ended="onTeleportVideoEnded"
+        />
+        <button class="video-fs-close" @click.stop="exitVideoExpanded()" aria-label="退出全屏">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="4 14 10 14 10 20"></polyline><polyline points="20 10 14 10 14 4"></polyline>
+            <line x1="10" y1="14" x2="3" y2="21"></line><line x1="21" y1="3" x2="14" y2="10"></line>
+          </svg>
+        </button>
+        <button class="video-fs-mute" @click.stop="isVideoMuted = !isVideoMuted" aria-label="切换静音">
+          <img :src="isVideoMuted ? iconMute : iconUnmute" class="mute-icon" alt="" />
+        </button>
+      </div>
+    </Teleport>
 
     <!-- 分享设置面板 -->
     <ShareModal
@@ -1261,4 +1351,44 @@ onMounted(async () => {
     font-size: 0.9rem;
   }
 }
+</style>
+
+<!-- Teleport 全屏覆盖层样式（挂在 body，不受 scoped 限制） -->
+<style>
+.video-fs-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.video-fs-el {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.video-fs-close,
+.video-fs-mute {
+  position: fixed;
+  top: 1rem;
+  z-index: 10000;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(0,0,0,0.55);
+  border: 1px solid rgba(255,255,255,0.25);
+  color: white;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(4px);
+  padding: 0;
+}
+.video-fs-close { right: 1rem; }
+.video-fs-mute  { left: 1rem; }
+.video-fs-close:hover,
+.video-fs-mute:hover  { background: rgba(0,0,0,0.75); }
 </style>
