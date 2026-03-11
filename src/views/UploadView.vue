@@ -355,36 +355,56 @@ const _uploadAdditionalMedia = async (firstImageIdx: number) => {
             errorMessage.value = '抱歉，iPhone微信暂不支持视频上传（会卡死）。请点击右上角"..."→"在浏览器中打开"，用Safari上传视频。'
             continue
           }
-          // 服务器端处理：转码 + 提帧 + AI 分析，约 10–20 秒（进度由黄色提示条展示）
-          const videoAbort = new AbortController()
-          const videoTimeout = setTimeout(() => videoAbort.abort(), 300_000) // 300s
+          // 分两步：① 上传文件（立即返回 job_id）→ ② 轮询转码结果
+          const uploadAbort = new AbortController()
+          // 只计文件传输时间，单个文件最多等 5 分钟（慢网络 + 大文件）
+          const uploadTimeout = setTimeout(() => uploadAbort.abort(), 300_000)
           try {
             const form = new FormData()
             form.append('session_id', reportStore.sessionId)
             form.append('video', item.file)
-            const res = await fetch(`${API_BASE}/upload-video`, { method: 'POST', body: form, signal: videoAbort.signal })
-            clearTimeout(videoTimeout)
+            const res = await fetch(`${API_BASE}/upload-video`, { method: 'POST', body: form, signal: uploadAbort.signal })
+            clearTimeout(uploadTimeout)
             const j = await res.json()
-            if (j.status === 'success') {
-              additionalMediaItems.value.push({
-                url: j.data.video_url,
-                media_type: 'video',
-                display_order: orderIdx++,
-                thumbnailUrl: j.data.thumbnail_url || undefined,
-                description: j.data.description || '',
-                tags: j.data.tags || [],
-                duration: j.data.duration || undefined,
-              })
-              errorMessage.value = ''
-            } else {
+            if (j.status !== 'success' || !j.data?.job_id) {
               errorMessage.value = j.message || '视频上传失败'
+              continue
             }
-          } catch (videoErr: unknown) {
-            clearTimeout(videoTimeout)
-            if (videoErr instanceof Error && videoErr.name === 'AbortError') {
-              errorMessage.value = '视频处理超时，请压缩视频后重试（建议 30 秒以内）'
+            // ② 轮询转码进度（最多 6 分钟，每 3 秒一次）
+            const jobId: string = j.data.job_id
+            let done = false
+            for (let attempt = 0; attempt < 120; attempt++) {
+              await new Promise(r => setTimeout(r, 3000))
+              try {
+                const sr = await fetch(`${API_BASE}/video-status/${jobId}`)
+                const sj = await sr.json()
+                if (sj.data?.status === 'done') {
+                  additionalMediaItems.value.push({
+                    url: sj.data.video_url,
+                    media_type: 'video',
+                    display_order: orderIdx++,
+                    thumbnailUrl: sj.data.thumbnail_url || undefined,
+                    duration: sj.data.duration || undefined,
+                  })
+                  errorMessage.value = ''
+                  done = true
+                  break
+                } else if (sj.data?.status === 'error') {
+                  errorMessage.value = sj.data.message || '视频转码失败'
+                  done = true
+                  break
+                }
+              } catch { /* 轮询单次网络错误，继续重试 */ }
+            }
+            if (!done) {
+              errorMessage.value = '视频转码超时，请重试'
+            }
+          } catch (uploadErr: unknown) {
+            clearTimeout(uploadTimeout)
+            if (uploadErr instanceof Error && uploadErr.name === 'AbortError') {
+              errorMessage.value = '视频上传超时，请检查网络或压缩视频后重试'
             } else {
-              throw videoErr
+              throw uploadErr
             }
           }
         }
@@ -1276,7 +1296,7 @@ watch(activeTab, (tab) => {
 
         <footer class="compose-footer-actions">
           <div v-if="isVideoUploading" class="video-uploading-hint">
-            ⏳ 已选视频，服务器处理约 10–20 秒（转码+识图），请耐心等待
+            ⏳ 视频上传+转码中，网速慢或文件较大时需要数分钟，请耐心等待
           </div>
           <div v-if="isGenerating && showMediaHint" class="media-hint-text">
             媒体较多，处理需要一点时间～
