@@ -713,46 +713,105 @@ const removeImage = (idx: number, targetImages: Ref<Array<{ image_url: string; d
 const addEditImage = (file: File) => uploadEpisodeImage(file, editImages, editImageQuestions)
 const removeEditImage = (idx: number) => removeImage(idx, editImages)
 
-// ── 视频上传（编辑时追加视频）──
+// ── 视频上传（编辑时追加视频，与 UploadView 保持一致：异步转码 + 轮询）──
+const VIDEO_MAX_BYTES_SM = 200 * 1024 * 1024  // 200MB 上限
+const VIDEO_WARN_BYTES_SM = 50 * 1024 * 1024  // >50MB 给提示但不拦截
+
+/** 视频上传进度（0-100；null = 不在上传/转码阶段显示百分比） */
+const videoUploadProgress = ref<number | null>(null)
+
+/** XHR 上传（有进度事件） */
+const _xhrUploadVideoSM = (url: string, form: FormData, signal: AbortSignal): Promise<{status: number, text: string}> =>
+  new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.upload.addEventListener('progress', (e) => {
+      if (e.lengthComputable) videoUploadProgress.value = Math.round(e.loaded / e.total * 100)
+    })
+    xhr.addEventListener('load', () => resolve({ status: xhr.status, text: xhr.responseText }))
+    xhr.addEventListener('error', () => reject(new Error('网络错误')))
+    xhr.addEventListener('abort', () => { const e = new Error('AbortError'); e.name = 'AbortError'; reject(e) })
+    signal.addEventListener('abort', () => xhr.abort())
+    xhr.open('POST', url)
+    xhr.send(form)
+  })
+
 const uploadEpisodeVideo = async (file: File) => {
-  if (file.size > 50 * 1024 * 1024) {
-    editError.value = '视频文件不能超过 50MB，请压缩后重试'
-    return
-  }
-  // iOS 微信同样拦截
+  // iOS 微信 WKWebView 会冻结 JS 线程，必须拦截
   const isIosWechat = /MicroMessenger/i.test(navigator.userAgent) && /iPhone/i.test(navigator.userAgent)
   if (isIosWechat) {
-    editError.value = 'iPhone微信暂不支持视频上传，请在浏览器中打开后上传。'
+    editError.value = 'iPhone微信暂不支持视频上传，请点右上角"..."→"在浏览器中打开"后上传。'
     return
   }
+  const sizeMB = (file.size / 1024 / 1024).toFixed(1)
+  if (file.size > VIDEO_MAX_BYTES_SM) {
+    editError.value = `视频（${sizeMB}MB）超过 200MB 限制，请压缩后重试`
+    return
+  }
+  if (file.size > VIDEO_WARN_BYTES_SM) {
+    editError.value = `视频较大（${sizeMB}MB），上传可能需要数分钟，请勿关闭页面`
+  }
+
   uploadingVideo.value = true
-  editError.value = ''
+  videoUploadProgress.value = 0
+  editError.value = editError.value.includes('较大') ? editError.value : ''  // 保留大文件提示
   const sessionId = (window as any).__pianyu_session_id || localStorage.getItem('pianyu_session_id') || `edit_${props.shareId}`
-  const abort = new AbortController()
-  const timer = setTimeout(() => abort.abort(), 300_000)
+
+  const uploadAbort = new AbortController()
+  const uploadTimeout = setTimeout(() => uploadAbort.abort(), 600_000)  // 10分钟上传超时
+
   try {
+    // ① 上传文件（XHR，有进度条）
     const form = new FormData()
     form.append('video', file)
     form.append('session_id', sessionId)
-    const res = await fetch(`${API_BASE}/upload-video`, { method: 'POST', body: form, signal: abort.signal })
-    clearTimeout(timer)
-    const j = await res.json()
-    if (j.status !== 'success') { editError.value = j.message || '视频上传失败'; return }
-    const newOrder = editImages.value.length
-    editImages.value = [...editImages.value, {
-      image_url: j.data.video_url,
-      display_order: newOrder,
-      media_type: 'video' as const,
-      thumbnail_url: j.data.thumbnail_url || null,
-    }]
+    const { text } = await _xhrUploadVideoSM(`${API_BASE}/upload-video`, form, uploadAbort.signal)
+    videoUploadProgress.value = null  // 进入转码阶段
+    clearTimeout(uploadTimeout)
+
+    const j = JSON.parse(text)
+    if (j.status !== 'success' || !j.data?.job_id) {
+      editError.value = j.message || '视频上传失败'
+      return
+    }
+
+    // ② 轮询转码进度（最多 6 分钟，每 3 秒一次）
+    const jobId: string = j.data.job_id
+    let done = false
+    for (let attempt = 0; attempt < 120; attempt++) {
+      await new Promise(r => setTimeout(r, 3000))
+      try {
+        const sr = await fetch(`${API_BASE}/video-status/${jobId}`)
+        const sj = await sr.json()
+        if (sj.data?.status === 'done') {
+          const newOrder = editImages.value.length
+          editImages.value = [...editImages.value, {
+            image_url: sj.data.video_url,
+            display_order: newOrder,
+            media_type: 'video' as const,
+            thumbnail_url: sj.data.thumbnail_url || null,
+          }]
+          if (!file.size || editError.value.includes('较大')) editError.value = ''
+          done = true
+          break
+        } else if (sj.data?.status === 'error') {
+          editError.value = sj.data.message || '视频转码失败'
+          done = true
+          break
+        }
+      } catch { /* 单次网络抖动，继续重试 */ }
+    }
+    if (!done) editError.value = '视频转码超时，请重试'
   } catch (err: any) {
-    clearTimeout(timer)
+    clearTimeout(uploadTimeout)
     if (err?.name === 'AbortError') {
-      editError.value = '视频上传超时，请压缩视频后重试'
+      editError.value = '视频上传超时，请检查网络或压缩视频后重试'
     } else {
       editError.value = '视频上传失败，请检查网络后重试'
     }
-  } finally { uploadingVideo.value = false }
+  } finally {
+    uploadingVideo.value = false
+    videoUploadProgress.value = null
+  }
 }
 
 // ── 版本历史 ──
@@ -1097,10 +1156,14 @@ onUnmounted(async () => {
                       @change="e => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) addEditImage(f); (e.target as HTMLInputElement).value = '' }" />
                   </label>
                   <label class="sm-rec-btn" :class="{ disabled: uploadingImage || uploadingVideo }" style="margin-left:6px">
-                    {{ uploadingVideo ? '视频上传中...' : '+ 添加视频' }}
+                    {{ uploadingVideo ? (videoUploadProgress !== null ? `上传中 ${videoUploadProgress}%` : '转码中...') : '+ 添加视频' }}
                     <input type="file" accept="video/*" style="display:none" :disabled="uploadingImage || uploadingVideo"
                       @change="e => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) uploadEpisodeVideo(f); (e.target as HTMLInputElement).value = '' }" />
                   </label>
+                  <!-- 视频上传进度条 -->
+                  <div v-if="uploadingVideo && videoUploadProgress !== null" class="sm-video-progress-track" style="width:100%;margin-top:6px">
+                    <div class="sm-video-progress-fill" :style="{ width: videoUploadProgress + '%' }"></div>
+                  </div>
                 </div>
                 <div v-if="editImages.length" class="sm-img-list">
                   <div v-for="(img, idx) in editImages" :key="idx" class="sm-img-item">

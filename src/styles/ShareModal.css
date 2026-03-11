@@ -518,3 +518,17 @@
 }
 .sm-author-input { flex: 1; min-width: 0; }
 .sm-author-row .sm-save-btn { flex-shrink: 0; white-space: nowrap; margin-top: 0 !important; width: auto; }
+
+/* 视频上传进度条 */
+.sm-video-progress-track {
+  height: 4px;
+  background: rgba(0,0,0,0.12);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.sm-video-progress-fill {
+  height: 100%;
+  background: #4caf50;
+  border-radius: 2px;
+  transition: width 0.3s ease;
+}

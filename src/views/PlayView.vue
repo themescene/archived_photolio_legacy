@@ -50,15 +50,30 @@ const {
 // ── 视频播放 ──
 const isVideoMuted = ref(true) // 默认静音确保 autoplay 在 Edge/Chrome 生效
 
+/** CSS viewport 全屏状态（仅填满浏览器窗口，不触发 OS 级显示器全屏） */
+const isVideoExpanded = ref(false)
+
+const exitVideoExpanded = () => { isVideoExpanded.value = false }
+
 const enterVideoFullscreen = () => {
   const video = document.querySelector<HTMLVideoElement>('.video-in-slot')
   if (!video) return
-  try {
-    if (video.requestFullscreen) video.requestFullscreen()
-    else if ((video as any).webkitRequestFullscreen) (video as any).webkitRequestFullscreen()
-    else if ((video as any).webkitEnterFullscreen) (video as any).webkitEnterFullscreen()
-  } catch { /* ignore */ }
+
+  // iOS Safari：使用原生视频全屏（webkitEnterFullscreen），会按视频自身方向播放
+  if ((video as any).webkitEnterFullscreen) {
+    try { ;(video as any).webkitEnterFullscreen() } catch { /* ignore */ }
+    return
+  }
+
+  // 桌面端 / 安卓：CSS viewport 全屏（仅填满浏览器窗口，无 OS 级全屏闪烁）
+  // 不调用 requestFullscreen()，避免 Edge 竖屏闪退、横屏强制占满整个显示器
+  isVideoExpanded.value = !isVideoExpanded.value
 }
+
+// Escape 键退出 CSS 全屏
+const _onEscKey = (e: KeyboardEvent) => { if (e.key === 'Escape') exitVideoExpanded() }
+onMounted(() => window.addEventListener('keydown', _onEscKey))
+onUnmounted(() => window.removeEventListener('keydown', _onEscKey))
 
 const handleVideoEnded = () => {
   const imageCount = playableImages.value.length
@@ -76,9 +91,20 @@ const handleVideoEnded = () => {
 const isAndroidWeChat = computed(() =>
   /MicroMessenger/i.test(navigator.userAgent) && /Android/i.test(navigator.userAgent)
 )
-const currentVideoPoster = computed(() =>
-  currentEpisode.value?.images.find(img => img.is_cover_only)?.image_url || ''
-)
+const currentVideoPoster = computed(() => {
+  const ep = currentEpisode.value
+  if (!ep) return ''
+  // 优先级1：后端提取的专用封面帧（is_cover_only）
+  const coverOnly = ep.images.find(img => img.is_cover_only)
+  if (coverOnly?.image_url) return coverOnly.image_url
+  // 优先级2：当前视频条目上存储的 thumbnail_url（ShareModal/UploadView 上传时写入）
+  const curImg = ep.images.find(img => img.image_url === currentImageUrl.value)
+  if ((curImg as any)?.thumbnail_url) return (curImg as any).thumbnail_url
+  // 优先级3：任意视频条目的 thumbnail_url
+  const anyThumb = ep.images.find(img => img.media_type === 'video' && (img as any).thumbnail_url)
+  if (anyThumb) return (anyThumb as any).thumbnail_url
+  return ''
+})
 const openVideoInBrowser = () => window.open(currentImageUrl.value, '_blank')
 const videoErroredUrls = ref(new Set<string>())
 const handleVideoError = () => {
@@ -416,15 +442,16 @@ onMounted(() => {
                 :currentImageIndex="currentImageIndex"
               >
                 <template v-if="isCurrentItemVideo" #image-overlay>
+                  <!-- 安卓微信：统一显示封面图+点击在浏览器播放（视频已转为 H.264，但 TBS 自动播放受限） -->
                   <template v-if="isAndroidWeChat">
-                    <div v-if="currentVideoPoster" class="video-in-slot android-wechat-video-wrapper" @click.stop="openVideoInBrowser">
-                      <img :src="currentVideoPoster" class="android-wechat-poster-img" />
-                      <div class="android-wechat-play-overlay"><span class="android-wechat-play-btn">▶ 点击播放</span></div>
+                    <div class="video-in-slot android-wechat-video-wrapper" @click.stop="openVideoInBrowser">
+                      <img v-if="currentVideoPoster" :src="currentVideoPoster" class="android-wechat-poster-img" />
+                      <div v-else class="android-wechat-poster-placeholder"></div>
+                      <div class="android-wechat-play-overlay"><span class="android-wechat-play-btn">▶ 点击在浏览器播放</span></div>
                     </div>
-                    <div v-else class="video-in-slot android-wechat-incompat"><p>视频格式不兼容</p><a :href="currentImageUrl" target="_blank">点击在浏览器中打开</a></div>
                   </template>
                   <template v-else>
-                    <video v-show="!isCurrentVideoErrored" :key="currentImageUrl" class="video-in-slot" :src="currentImageUrl" :poster="currentVideoPoster" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline webkit-playsinline x5-playsinline x5-video-player-type="h5-page" x5-video-orientation="portrait" @click.stop @ended="handleVideoEnded" @loadeddata="(e: Event) => (e.target as HTMLVideoElement).play().catch(() => {})" @error="handleVideoError" />
+                    <video v-show="!isCurrentVideoErrored" :key="currentImageUrl" class="video-in-slot" :class="{ 'video-expanded': isVideoExpanded }" :src="currentImageUrl" :poster="currentVideoPoster" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline webkit-playsinline x5-playsinline x5-video-player-type="h5-page" x5-video-orientation="portrait" @click.stop="isVideoExpanded && exitVideoExpanded()" @ended="handleVideoEnded" @loadeddata="(e: Event) => (e.target as HTMLVideoElement).play().catch(() => {})" @error="handleVideoError" />
                     <div v-if="isCurrentVideoErrored" class="video-in-slot video-load-error">
                       <img v-if="currentVideoPoster" :src="currentVideoPoster" class="android-wechat-poster-img" />
                       <button @click.stop="enterVideoFullscreen" class="video-error-play-btn">格式不支持，点击全屏播放</button>
@@ -437,13 +464,17 @@ onMounted(() => {
               </div>
             </div>
           </Transition>
-          <button v-if="isCurrentItemVideo" class="mute-btn" @click="isVideoMuted = !isVideoMuted" aria-label="切换静音">
+          <button v-if="isCurrentItemVideo" class="mute-btn" :class="{ 'video-ctrl-over-expanded': isVideoExpanded }" @click="isVideoMuted = !isVideoMuted" aria-label="切换静音">
             <img :src="isVideoMuted ? iconMute : iconUnmute" class="mute-icon" alt="" />
           </button>
-          <button v-if="isCurrentItemVideo" class="fullscreen-btn" @click="enterVideoFullscreen" aria-label="全屏播放">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <button v-if="isCurrentItemVideo" class="fullscreen-btn" :class="{ 'fullscreen-btn-active': isVideoExpanded }" @click="enterVideoFullscreen" :aria-label="isVideoExpanded ? '退出全屏' : '全屏播放'">
+            <svg v-if="!isVideoExpanded" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline>
               <line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line>
+            </svg>
+            <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="4 14 10 14 10 20"></polyline><polyline points="20 10 14 10 14 4"></polyline>
+              <line x1="10" y1="14" x2="3" y2="21"></line><line x1="21" y1="3" x2="14" y2="10"></line>
             </svg>
           </button>
           <div v-if="playableImages.length > 1" class="image-nav-buttons">
@@ -478,15 +509,16 @@ onMounted(() => {
               :currentImageIndex="currentImageIndex"
             >
               <template v-if="isCurrentItemVideo" #image-overlay>
+                <!-- 安卓微信：统一显示封面图+点击在浏览器播放 -->
                 <template v-if="isAndroidWeChat">
-                  <div v-if="currentVideoPoster" class="video-in-slot android-wechat-video-wrapper" @click.stop="openVideoInBrowser">
-                    <img :src="currentVideoPoster" class="android-wechat-poster-img" />
-                    <div class="android-wechat-play-overlay"><span class="android-wechat-play-btn">▶ 点击播放</span></div>
+                  <div class="video-in-slot android-wechat-video-wrapper" @click.stop="openVideoInBrowser">
+                    <img v-if="currentVideoPoster" :src="currentVideoPoster" class="android-wechat-poster-img" />
+                    <div v-else class="android-wechat-poster-placeholder"></div>
+                    <div class="android-wechat-play-overlay"><span class="android-wechat-play-btn">▶ 点击在浏览器播放</span></div>
                   </div>
-                  <div v-else class="video-in-slot android-wechat-incompat"><p>视频格式不兼容</p><a :href="currentImageUrl" target="_blank">点击在浏览器中打开</a></div>
                 </template>
                 <template v-else>
-                  <video v-show="!isCurrentVideoErrored" :key="currentImageUrl" class="video-in-slot" :src="currentImageUrl" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline webkit-playsinline x5-playsinline x5-video-player-type="h5-page" x5-video-orientation="portrait" @click.stop @ended="handleVideoEnded" @loadeddata="(e: Event) => (e.target as HTMLVideoElement).play().catch(() => {})" @error="handleVideoError" />
+                  <video v-show="!isCurrentVideoErrored" :key="currentImageUrl" class="video-in-slot" :src="currentImageUrl" :poster="currentVideoPoster" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline webkit-playsinline x5-playsinline x5-video-player-type="h5-page" x5-video-orientation="portrait" @click.stop @ended="handleVideoEnded" @loadeddata="(e: Event) => (e.target as HTMLVideoElement).play().catch(() => {})" @error="handleVideoError" />
                   <div v-if="isCurrentVideoErrored" class="video-in-slot video-load-error">
                     <img v-if="currentVideoPoster" :src="currentVideoPoster" class="android-wechat-poster-img" />
                     <button @click.stop="enterVideoFullscreen" class="video-error-play-btn">格式不支持，点击全屏播放</button>
@@ -941,8 +973,7 @@ onMounted(() => {
 .android-wechat-poster-img { width: 100%; height: 100%; object-fit: cover; }
 .android-wechat-play-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.3); }
 .android-wechat-play-btn { color: #fff; font-size: 0.95rem; padding: 0.45rem 1.1rem; border: 1.5px solid rgba(255,255,255,0.85); border-radius: 2rem; }
-.android-wechat-incompat { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.4rem; font-size: 0.8rem; color: rgba(255,255,255,0.65); text-align: center; padding: 1rem; }
-.android-wechat-incompat a { color: #90caf9; text-decoration: underline; }
+.android-wechat-poster-placeholder { width: 100%; height: 100%; background: rgba(0,0,0,0.6); }
 /* video onerror 降级：必须有背景色，否则透明遮罩透出原生 broken icon */
 .video-load-error { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; background: rgba(10,10,10,0.92); }
 .video-error-play-btn { color: #fff; font-size: 0.85rem; padding: 0.4rem 1rem; border: 1.5px solid rgba(255,255,255,0.7); border-radius: 2rem; background: rgba(0,0,0,0.5); cursor: pointer; }
@@ -987,6 +1018,29 @@ onMounted(() => {
   padding: 0;
   transition: background 0.2s;
   color: white;
+}
+.fullscreen-btn-active {
+  background: rgba(255,255,255,0.25);
+  border-color: rgba(255,255,255,0.6);
+  z-index: 9995; /* 展开时按钮浮在视频上方 */
+}
+
+/* 展开时让静音/全屏按钮浮在视频上方 */
+.video-ctrl-over-expanded {
+  position: fixed !important;
+  z-index: 9995 !important;
+}
+
+/* CSS viewport 全屏：填满浏览器窗口，不触发 OS 级显示器全屏 */
+.video-expanded {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  z-index: 9990 !important;
+  object-fit: contain !important;
+  background: #000 !important;
+  cursor: pointer;
 }
 .fullscreen-btn:hover { background: rgba(0,0,0,0.75); }
 

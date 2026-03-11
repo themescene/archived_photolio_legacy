@@ -452,7 +452,7 @@ const _uploadAdditionalMedia = async (firstImageIdx: number) => {
 const _isVideoUrl = (url: string) =>
   /\.(mp4|mov|webm|avi|mkv|3gp|m4v)(\?|$)/i.test(url)
 
-/** 将额外媒体合并到第一个 episode 的 images 数组 */
+/** 将额外媒体合并到第一个 episode 的 images 数组（仅执行一次，执行后清空列表防止重复写入） */
 const _patchEpisodeWithAdditionalMedia = () => {
   if (additionalMediaItems.value.length === 0) return
   const ep = reportStore.reportData?.episodes[0]
@@ -473,12 +473,17 @@ const _patchEpisodeWithAdditionalMedia = () => {
     ...additionalMediaItems.value.map(m => ({
       image_url: m.url,
       display_order: m.display_order,
-      media_type: m.media_type as 'image' | 'video'
+      media_type: m.media_type as 'image' | 'video',
+      // 保存视频缩略图，供 PlayView.currentVideoPoster 使用
+      ...(m.thumbnailUrl ? { thumbnail_url: m.thumbnailUrl } : {}),
     }))
   ].sort((a, b) => a.display_order - b.display_order)
   if (ep.images.length > 1 && ep.image_transition.type === 'static') {
     ep.image_transition = { type: 'dissolve', interval: 5 }
   }
+
+  // 清空，防止二次调用重复写入（_generateReport 和 handleFinish 均可能调用此函数）
+  additionalMediaItems.value = []
 }
 
 // ==================== 编辑区 ====================
