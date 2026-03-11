@@ -308,62 +308,83 @@ export const useReportStore = defineStore('report', () => {
 
   // ==================== Actions: 保存分享 ====================
 
+  // 防止 PlayView 快速 unmount/remount（如安卓侧滑返回）时并发保存产生幽灵分身
+  // 所有并发调用共享同一个 in-flight Promise，只发起一次网络请求
+  let _saveShareInFlight: Promise<ShareInfo> | null = null
+
   // 保存报告并获取分享链接
   const saveShare = async (): Promise<ShareInfo> => {
     if (!reportData.value) {
       throw new Error('没有可保存的报告数据')
     }
 
-    try {
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-
-      // 尝试附带认证token
-      const token = useAuthStore().token
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`
-      }
-
-      // 获取封面缩略图（从第一个round）
-      const coverThumbnail = rounds.value[0]?.thumbnail_url
-
-      // 将文风写入 report；无选择时（原文/逻辑文本模式）保存 null，保证打开编辑时不回显任何文风
-      const styleToSave = selectedStyle.value ?? null
-      const reportToSave = { ...reportData.value, report_style: styleToSave }
-
-      const response = await fetch(`${apiBaseUrl.value}/save-share`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          session_id: sessionId.value,
-          report: reportToSave,
-          cover_thumbnail: coverThumbnail,  // 传递缩略图URL
-          ...(pendingGroupId.value ? { group_id: pendingGroupId.value } : {}),
-          ...(authorDisplayName.value.trim() ? { author_display_name: authorDisplayName.value.trim() } : {}),
-          ...(personalPinned.value ? { personal_pinned: true } : {})
-        })
-      })
-
-      if (!response.ok) {
-        throw new Error(`API error: ${response.status}`)
-      }
-
-      const result = await response.json()
-
-      if (result.status === 'success' && result.data) {
-        // 保存成功后清除待加入群组状态、自定义署名、文件夹选择
-        pendingGroupId.value = null
-        pendingGroupName.value = null
-        authorDisplayName.value = ''
-        personalPinned.value = false
-        savedShareId.value = (result.data as ShareInfo).share_id
-        return result.data as ShareInfo
-      } else {
-        throw new Error(result.message || '保存分享失败')
-      }
-    } catch (error) {
-      console.error('保存分享失败:', error)
-      throw error
+    // Guard 1: 本次会话已成功保存，直接返回
+    if (savedShareId.value) {
+      return { share_id: savedShareId.value, share_url: `/share/${savedShareId.value}` } as any as ShareInfo
     }
+
+    // Guard 2: 当前有保存请求正在进行，复用同一个 Promise，不重复创建后端记录
+    if (_saveShareInFlight) {
+      return _saveShareInFlight
+    }
+
+    const _doSave = async (): Promise<ShareInfo> => {
+      try {
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+
+        // 尝试附带认证token
+        const token = useAuthStore().token
+        if (token) {
+          headers['Authorization'] = `Bearer ${token}`
+        }
+
+        // 获取封面缩略图（从第一个round）
+        const coverThumbnail = rounds.value[0]?.thumbnail_url
+
+        // 将文风写入 report；无选择时（原文/逻辑文本模式）保存 null，保证打开编辑时不回显任何文风
+        const styleToSave = selectedStyle.value ?? null
+        const reportToSave = { ...reportData.value, report_style: styleToSave }
+
+        const response = await fetch(`${apiBaseUrl.value}/save-share`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            session_id: sessionId.value,
+            report: reportToSave,
+            cover_thumbnail: coverThumbnail,  // 传递缩略图URL
+            ...(pendingGroupId.value ? { group_id: pendingGroupId.value } : {}),
+            ...(authorDisplayName.value.trim() ? { author_display_name: authorDisplayName.value.trim() } : {}),
+            ...(personalPinned.value ? { personal_pinned: true } : {})
+          })
+        })
+
+        if (!response.ok) {
+          throw new Error(`API error: ${response.status}`)
+        }
+
+        const result = await response.json()
+
+        if (result.status === 'success' && result.data) {
+          // 保存成功后清除待加入群组状态、自定义署名、文件夹选择
+          pendingGroupId.value = null
+          pendingGroupName.value = null
+          authorDisplayName.value = ''
+          personalPinned.value = false
+          savedShareId.value = (result.data as ShareInfo).share_id
+          return result.data as ShareInfo
+        } else {
+          throw new Error(result.message || '保存分享失败')
+        }
+      } catch (error) {
+        console.error('保存分享失败:', error)
+        throw error
+      } finally {
+        _saveShareInFlight = null
+      }
+    }
+
+    _saveShareInFlight = _doSave()
+    return _saveShareInFlight
   }
 
   // ==================== Mock Functions（开发测试用） ====================

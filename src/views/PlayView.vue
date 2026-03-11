@@ -50,30 +50,52 @@ const {
 // ── 视频播放 ──
 const isVideoMuted = ref(true) // 默认静音确保 autoplay 在 Edge/Chrome 生效
 
-/** CSS viewport 全屏状态（仅填满浏览器窗口，不触发 OS 级显示器全屏） */
+/** Teleport 全屏状态：视频覆盖层直接挂在 body，绕过模板卡片的 CSS transform 限制 */
 const isVideoExpanded = ref(false)
 
-const exitVideoExpanded = () => { isVideoExpanded.value = false }
+/**
+ * 退出全屏覆盖层
+ * @param resumeOriginal 是否恢复原视频播放（用户手动关闭时=true；视频播放结束时=false）
+ */
+const exitVideoExpanded = (resumeOriginal = true) => {
+  isVideoExpanded.value = false
+  if (resumeOriginal) {
+    // 原视频在展开期间已 pause，退出后恢复播放
+    const video = document.querySelector<HTMLVideoElement>('.video-in-slot')
+    if (video) video.play().catch(() => {})
+  }
+}
 
 const enterVideoFullscreen = () => {
   const video = document.querySelector<HTMLVideoElement>('.video-in-slot')
   if (!video) return
 
-  // iOS Safari：使用原生视频全屏（webkitEnterFullscreen），会按视频自身方向播放
+  if (isVideoExpanded.value) {
+    exitVideoExpanded()
+    return
+  }
+
+  // iOS Safari：使用原生视频全屏（webkitEnterFullscreen），无需 Teleport
   if ((video as any).webkitEnterFullscreen) {
     try { ;(video as any).webkitEnterFullscreen() } catch { /* ignore */ }
     return
   }
 
-  // 桌面端 / 安卓：CSS viewport 全屏（仅填满浏览器窗口，无 OS 级全屏闪烁）
-  // 不调用 requestFullscreen()，避免 Edge 竖屏闪退、横屏强制占满整个显示器
-  isVideoExpanded.value = !isVideoExpanded.value
+  // 桌面端 / 安卓：暂停原视频，展开 Teleport 覆盖层（position:fixed 挂在 body，不受父级 transform 影响）
+  video.pause()
+  isVideoExpanded.value = true
 }
 
-// Escape 键退出 CSS 全屏
+// Escape 键退出全屏
 const _onEscKey = (e: KeyboardEvent) => { if (e.key === 'Escape') exitVideoExpanded() }
 onMounted(() => window.addEventListener('keydown', _onEscKey))
 onUnmounted(() => window.removeEventListener('keydown', _onEscKey))
+
+// 覆盖层视频播放结束时的处理
+const onTeleportVideoEnded = () => {
+  exitVideoExpanded(false)  // 不恢复原视频（结束了就往下走）
+  handleVideoEnded()
+}
 
 const handleVideoEnded = () => {
   const imageCount = playableImages.value.length
@@ -451,7 +473,7 @@ onMounted(() => {
                     </div>
                   </template>
                   <template v-else>
-                    <video v-show="!isCurrentVideoErrored" :key="currentImageUrl" class="video-in-slot" :class="{ 'video-expanded': isVideoExpanded }" :src="currentImageUrl" :poster="currentVideoPoster" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline webkit-playsinline x5-playsinline x5-video-player-type="h5-page" x5-video-orientation="portrait" @click.stop="isVideoExpanded && exitVideoExpanded()" @ended="handleVideoEnded" @loadeddata="(e: Event) => (e.target as HTMLVideoElement).play().catch(() => {})" @error="handleVideoError" />
+                    <video v-show="!isCurrentVideoErrored" :key="currentImageUrl" class="video-in-slot" :src="currentImageUrl" :poster="currentVideoPoster" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline webkit-playsinline x5-playsinline x5-video-player-type="h5-page" x5-video-orientation="portrait" @ended="handleVideoEnded" @loadeddata="(e: Event) => (e.target as HTMLVideoElement).play().catch(() => {})" @error="handleVideoError" />
                     <div v-if="isCurrentVideoErrored" class="video-in-slot video-load-error">
                       <img v-if="currentVideoPoster" :src="currentVideoPoster" class="android-wechat-poster-img" />
                       <button @click.stop="enterVideoFullscreen" class="video-error-play-btn">格式不支持，点击全屏播放</button>
@@ -464,17 +486,13 @@ onMounted(() => {
               </div>
             </div>
           </Transition>
-          <button v-if="isCurrentItemVideo" class="mute-btn" :class="{ 'video-ctrl-over-expanded': isVideoExpanded }" @click="isVideoMuted = !isVideoMuted" aria-label="切换静音">
+          <button v-if="isCurrentItemVideo" class="mute-btn" @click="isVideoMuted = !isVideoMuted" aria-label="切换静音">
             <img :src="isVideoMuted ? iconMute : iconUnmute" class="mute-icon" alt="" />
           </button>
-          <button v-if="isCurrentItemVideo" class="fullscreen-btn" :class="{ 'fullscreen-btn-active': isVideoExpanded }" @click="enterVideoFullscreen" :aria-label="isVideoExpanded ? '退出全屏' : '全屏播放'">
-            <svg v-if="!isVideoExpanded" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <button v-if="isCurrentItemVideo" class="fullscreen-btn" @click="enterVideoFullscreen" aria-label="全屏播放">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline>
               <line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line>
-            </svg>
-            <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="4 14 10 14 10 20"></polyline><polyline points="20 10 14 10 14 4"></polyline>
-              <line x1="10" y1="14" x2="3" y2="21"></line><line x1="21" y1="3" x2="14" y2="10"></line>
             </svg>
           </button>
           <div v-if="playableImages.length > 1" class="image-nav-buttons">
@@ -671,6 +689,33 @@ onMounted(() => {
         </div>
       </div>
     </Transition>
+
+    <!-- 全屏视频覆盖层：Teleport 到 body，绕过模板卡片 CSS transform 导致 position:fixed 失效的问题 -->
+    <Teleport to="body">
+      <div v-if="isVideoExpanded" class="video-fs-overlay" @click.self="exitVideoExpanded()">
+        <video
+          :src="currentImageUrl"
+          :poster="currentVideoPoster"
+          :muted="isVideoMuted"
+          autoplay
+          playsinline
+          webkit-playsinline
+          x5-playsinline
+          x5-video-player-type="h5-page"
+          class="video-fs-el"
+          @ended="onTeleportVideoEnded"
+        />
+        <button class="video-fs-close" @click.stop="exitVideoExpanded()" aria-label="退出全屏">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="4 14 10 14 10 20"></polyline><polyline points="20 10 14 10 14 4"></polyline>
+            <line x1="10" y1="14" x2="3" y2="21"></line><line x1="21" y1="3" x2="14" y2="10"></line>
+          </svg>
+        </button>
+        <button class="video-fs-mute" @click.stop="isVideoMuted = !isVideoMuted" aria-label="切换静音">
+          <img :src="isVideoMuted ? iconMute : iconUnmute" class="mute-icon" alt="" />
+        </button>
+      </div>
+    </Teleport>
 
     <!-- 目录面板 -->
     <Transition name="slide-up">
@@ -1019,30 +1064,46 @@ onMounted(() => {
   transition: background 0.2s;
   color: white;
 }
-.fullscreen-btn-active {
-  background: rgba(255,255,255,0.25);
-  border-color: rgba(255,255,255,0.6);
-  z-index: 9995; /* 展开时按钮浮在视频上方 */
-}
-
-/* 展开时让静音/全屏按钮浮在视频上方 */
-.video-ctrl-over-expanded {
-  position: fixed !important;
-  z-index: 9995 !important;
-}
-
-/* CSS viewport 全屏：填满浏览器窗口，不触发 OS 级显示器全屏 */
-.video-expanded {
-  position: fixed !important;
-  inset: 0 !important;
-  width: 100vw !important;
-  height: 100dvh !important;
-  z-index: 9990 !important;
-  object-fit: contain !important;
-  background: #000 !important;
-  cursor: pointer;
-}
 .fullscreen-btn:hover { background: rgba(0,0,0,0.75); }
+
+/* ====== Teleport 全屏视频覆盖层 ====== */
+/* 直接挂在 body，不受任何父级 transform/stacking context 影响 */
+.video-fs-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.video-fs-el {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.video-fs-close,
+.video-fs-mute {
+  position: fixed;
+  top: 1rem;
+  z-index: 10000;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(0,0,0,0.55);
+  border: 1px solid rgba(255,255,255,0.25);
+  color: white;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(4px);
+  padding: 0;
+}
+.video-fs-close { right: 1rem; }
+.video-fs-mute  { left: 1rem; }
+.video-fs-close:hover,
+.video-fs-mute:hover  { background: rgba(0,0,0,0.75); }
 
 /* 多图切换按钮 */
 .image-nav-buttons {
