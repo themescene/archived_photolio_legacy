@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { usePlayer } from '@/composables/usePlayer'
 import { useAuthStore } from '@/stores/auth'
@@ -142,11 +142,20 @@ const enterVideoFullscreen = () => {
   }
 
   // 桌面端 / 安卓：暂停原视频，展开 Teleport 覆盖层（position:fixed 挂在 body，不受父级 transform 影响）
+  const resumeTime = video.currentTime
   video.pause()
   isVideoExpanded.value = true
   // 推入 history state：安卓侧滑/系统返回键触发 popstate → 关闭全屏，而非跳转页面
   history.pushState({ videoFs: true }, '')
   _videoFsHistoryPushed = true
+  // 安卓 Edge 不一定响应 autoplay 属性，显式触发 play 并同步播放位置
+  nextTick(() => {
+    const fsVideo = document.querySelector<HTMLVideoElement>('.video-fs-el')
+    if (fsVideo) {
+      fsVideo.currentTime = resumeTime
+      fsVideo.play().catch(() => {})
+    }
+  })
 }
 
 // Escape 键退出全屏
