@@ -118,11 +118,19 @@ export function useShareExport(opts: {
       console.log('📄 Report data:', report)
       console.log('📄 Report episodes:', report?.episodes)
 
+      const _isVideoUrl = (url: string) => /\.(mp4|mov|webm|avi|mkv|3gp|m4v)(\?|$)/i.test(url)
       const episodeSlicesRaw = (report?.episodes ?? []).map((ep) => ({
         templateType: ep.template_id,
         images: [...ep.images]
           .sort((a, b) => a.display_order - b.display_order)
-          .map((img) => img.image_url),
+          .map((img) => {
+            // 视频无法渲染为 <img>，改用缩略图
+            if (img.media_type === 'video' || _isVideoUrl(img.image_url)) {
+              return (img as any).thumbnail_url || ''
+            }
+            return img.image_url
+          })
+          .filter(Boolean),
         h1: ep.copywriting.h1,
         h2: ep.copywriting.h2,
         body: ep.copywriting.body,

@@ -185,9 +185,20 @@ const handleVideoEnded = () => {
 const isAndroidWeChat = computed(() =>
   /MicroMessenger/i.test(navigator.userAgent) && /Android/i.test(navigator.userAgent)
 )
-const currentVideoPoster = computed(() =>
-  currentEpisode.value?.images.find(img => img.is_cover_only)?.image_url || ''
-)
+const currentVideoPoster = computed(() => {
+  const ep = currentEpisode.value
+  if (!ep) return ''
+  // 优先级1：后端提取的专用封面帧（is_cover_only）
+  const coverOnly = ep.images.find(img => img.is_cover_only)
+  if (coverOnly?.image_url) return coverOnly.image_url
+  // 优先级2：当前视频条目上存储的 thumbnail_url
+  const curImg = ep.images.find(img => img.image_url === currentImageUrl.value)
+  if ((curImg as any)?.thumbnail_url) return (curImg as any).thumbnail_url
+  // 优先级3：任意视频条目的 thumbnail_url
+  const anyThumb = ep.images.find(img => img.media_type === 'video' && (img as any).thumbnail_url)
+  if (anyThumb) return (anyThumb as any).thumbnail_url
+  return ''
+})
 const openVideoInBrowser = () => window.open(currentImageUrl.value, '_blank')
 const videoErroredUrls = ref(new Set<string>())
 const handleVideoError = () => {
@@ -532,11 +543,11 @@ onMounted(async () => {
                 >
                   <template v-if="isCurrentItemVideo" #image-overlay>
                     <template v-if="isAndroidWeChat">
-                      <div v-if="currentVideoPoster" class="video-in-slot android-wechat-video-wrapper" @click.stop="openVideoInBrowser">
-                        <img :src="currentVideoPoster" class="android-wechat-poster-img" />
-                        <div class="android-wechat-play-overlay"><span class="android-wechat-play-btn">▶ 点击播放</span></div>
+                      <div class="video-in-slot android-wechat-video-wrapper" @click.stop="openVideoInBrowser">
+                        <img v-if="currentVideoPoster" :src="currentVideoPoster" class="android-wechat-poster-img" />
+                        <div v-else class="android-wechat-poster-placeholder"></div>
+                        <div class="android-wechat-play-overlay"><span class="android-wechat-play-btn">▶ 点击在浏览器播放</span></div>
                       </div>
-                      <div v-else class="video-in-slot android-wechat-incompat"><p>视频格式不兼容</p><a :href="currentImageUrl" target="_blank">点击在浏览器中打开</a></div>
                     </template>
                     <template v-else>
                       <video v-show="!isCurrentVideoErrored" :key="currentImageUrl" class="video-in-slot" :src="currentImageUrl" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline webkit-playsinline x5-playsinline x5-video-player-type="h5-page" x5-video-orientation="portrait" @click.stop @ended="handleVideoEnded" @loadeddata="(e: Event) => (e.target as HTMLVideoElement).play().catch(() => {})" @error="handleVideoError" />
@@ -590,11 +601,11 @@ onMounted(async () => {
               >
                 <template v-if="isCurrentItemVideo" #image-overlay>
                   <template v-if="isAndroidWeChat">
-                    <div v-if="currentVideoPoster" class="video-in-slot android-wechat-video-wrapper" @click.stop="openVideoInBrowser">
-                      <img :src="currentVideoPoster" class="android-wechat-poster-img" />
-                      <div class="android-wechat-play-overlay"><span class="android-wechat-play-btn">▶ 点击播放</span></div>
+                    <div class="video-in-slot android-wechat-video-wrapper" @click.stop="openVideoInBrowser">
+                      <img v-if="currentVideoPoster" :src="currentVideoPoster" class="android-wechat-poster-img" />
+                      <div v-else class="android-wechat-poster-placeholder"></div>
+                      <div class="android-wechat-play-overlay"><span class="android-wechat-play-btn">▶ 点击在浏览器播放</span></div>
                     </div>
-                    <div v-else class="video-in-slot android-wechat-incompat"><p>视频格式不兼容</p><a :href="currentImageUrl" target="_blank">点击在浏览器中打开</a></div>
                   </template>
                   <template v-else>
                     <video :key="currentImageUrl" class="video-in-slot" :src="currentImageUrl" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline webkit-playsinline x5-playsinline x5-video-player-type="h5-page" x5-video-orientation="portrait" @click.stop @ended="handleVideoEnded" @loadeddata="(e: Event) => (e.target as HTMLVideoElement).play().catch(() => {})" @error="handleVideoError" />
@@ -958,8 +969,7 @@ onMounted(async () => {
 .android-wechat-poster-img { width: 100%; height: 100%; object-fit: cover; }
 .android-wechat-play-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.3); }
 .android-wechat-play-btn { color: #fff; font-size: 0.95rem; padding: 0.45rem 1.1rem; border: 1.5px solid rgba(255,255,255,0.85); border-radius: 2rem; }
-.android-wechat-incompat { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.4rem; font-size: 0.8rem; color: rgba(255,255,255,0.65); text-align: center; padding: 1rem; }
-.android-wechat-incompat a { color: #90caf9; text-decoration: underline; }
+.android-wechat-poster-placeholder { width: 100%; height: 100%; background: rgba(0,0,0,0.6); }
 /* video onerror 降级：必须有背景色，否则透明遮罩透出原生 broken icon */
 .video-load-error { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; background: rgba(10,10,10,0.92); }
 .video-error-play-btn { color: #fff; font-size: 0.85rem; padding: 0.4rem 1rem; border: 1.5px solid rgba(255,255,255,0.7); border-radius: 2rem; background: rgba(0,0,0,0.5); cursor: pointer; }
