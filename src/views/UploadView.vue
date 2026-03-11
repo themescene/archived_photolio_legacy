@@ -313,7 +313,31 @@ const handleMediaSelect = async (event: Event) => {
   _additionalMediaUploadPromise.value = _uploadAdditionalMedia(firstImageIdx)
 }
 
-const VIDEO_MAX_BYTES = 50 * 1024 * 1024 // 50MB
+const VIDEO_MAX_BYTES = 200 * 1024 * 1024 // 200MB
+const VIDEO_WARN_BYTES = 50 * 1024 * 1024  // >50MB 提示可能较慢
+
+/** 视频上传进度 0-100（null = 不在上传阶段） */
+const videoUploadProgress = ref<number | null>(null)
+
+/** XHR 上传，支持 progress 事件，返回 {status, text} */
+const _xhrUploadVideo = (url: string, form: FormData, signal: AbortSignal): Promise<{status: number, text: string}> => {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.upload.addEventListener('progress', (e) => {
+      if (e.lengthComputable) videoUploadProgress.value = Math.round(e.loaded / e.total * 100)
+    })
+    xhr.addEventListener('load', () => resolve({ status: xhr.status, text: xhr.responseText }))
+    xhr.addEventListener('error', () => reject(new Error('网络错误')))
+    xhr.addEventListener('abort', () => {
+      const err = new Error('The user aborted a request.')
+      ;(err as any).name = 'AbortError'
+      reject(err)
+    })
+    signal.addEventListener('abort', () => xhr.abort())
+    xhr.open('POST', url)
+    xhr.send(form)
+  })
+}
 
 /** 后台上传额外媒体文件（不阻塞 UI，遇错提示用户） */
 const _uploadAdditionalMedia = async (firstImageIdx: number) => {
@@ -341,11 +365,15 @@ const _uploadAdditionalMedia = async (firstImageIdx: number) => {
             additionalMediaItems.value.push({ url: j.data.image_url, media_type: 'image', display_order: orderIdx++ })
           }
         } else {
-          // 视频大小检查：超过 50MB 直接提示，不上传
+          const sizeMB = (item.file.size / 1024 / 1024).toFixed(1)
+          // 超过 200MB 直接拦截
           if (item.file.size > VIDEO_MAX_BYTES) {
-            const sizeMB = (item.file.size / 1024 / 1024).toFixed(1)
-            errorMessage.value = `视频 "${item.file.name}"（${sizeMB}MB）超过 50MB 限制，请压缩后重新选择`
+            errorMessage.value = `视频 "${item.file.name}"（${sizeMB}MB）超过 200MB 限制，请压缩后重新选择`
             continue
+          }
+          // 超过 50MB 给出提示（但继续上传）
+          if (item.file.size > VIDEO_WARN_BYTES) {
+            errorMessage.value = `视频较大（${sizeMB}MB），上传可能需要数分钟，请保持页面不要关闭`
           }
           const isIosWechat = /MicroMessenger/i.test(navigator.userAgent) && /iPhone/i.test(navigator.userAgent)
           // iOS 微信 WKWebView 必须先将整个 HEVC 文件读入内存才能上传，
@@ -355,17 +383,19 @@ const _uploadAdditionalMedia = async (firstImageIdx: number) => {
             errorMessage.value = '抱歉，iPhone微信暂不支持视频上传（会卡死）。请点击右上角"..."→"在浏览器中打开"，用Safari上传视频。'
             continue
           }
-          // 分两步：① 上传文件（立即返回 job_id）→ ② 轮询转码结果
+          // 分两步：① 上传文件（XHR，有进度条）→ ② 轮询转码结果
           const uploadAbort = new AbortController()
-          // 只计文件传输时间，单个文件最多等 5 分钟（慢网络 + 大文件）
-          const uploadTimeout = setTimeout(() => uploadAbort.abort(), 300_000)
+          // 单个文件最多等 10 分钟（200MB 慢网络场景）
+          const uploadTimeout = setTimeout(() => uploadAbort.abort(), 600_000)
           try {
             const form = new FormData()
             form.append('session_id', reportStore.sessionId)
             form.append('video', item.file)
-            const res = await fetch(`${API_BASE}/upload-video`, { method: 'POST', body: form, signal: uploadAbort.signal })
+            videoUploadProgress.value = 0
+            const { text } = await _xhrUploadVideo(`${API_BASE}/upload-video`, form, uploadAbort.signal)
+            videoUploadProgress.value = null // 进入转码阶段，进度改由"转码中"文案表示
             clearTimeout(uploadTimeout)
-            const j = await res.json()
+            const j = JSON.parse(text)
             if (j.status !== 'success' || !j.data?.job_id) {
               errorMessage.value = j.message || '视频上传失败'
               continue
@@ -415,6 +445,7 @@ const _uploadAdditionalMedia = async (firstImageIdx: number) => {
     }
   } finally {
     isVideoUploading.value = false
+    videoUploadProgress.value = null
   }
 }
 
@@ -752,12 +783,9 @@ const _generateReport = async () => {
   const shouldNavigate = _navigateWhenReady
   _navigateWhenReady = false
   try {
-    // 等待视频上传完成：避免"上传中点完成"导致视频丢失
-    // 即使上传失败也继续（用户已通过 errorMessage 看到了失败提示）
-    if (_additionalMediaUploadPromise.value) {
-      await _additionalMediaUploadPromise.value.catch(() => {})
-    }
-    await reportStore.generateReport()
+    // 并行等待：报告生成 + 视频上传/转码
+    const videoPromise = _additionalMediaUploadPromise.value?.catch(() => {}) ?? Promise.resolve()
+    await Promise.all([reportStore.generateReport(), videoPromise])
     _patchEpisodeWithAdditionalMedia()
     // 将原始正文写入对应 episode 的 copywriting.original_body
     if (snapshotOriginalText) {
@@ -801,11 +829,10 @@ const _runGenerateAndNavigate = async (setup?: () => void) => {
   try {
     setup?.()
     _setupRoundForGeneration()
-    // 等待视频上传完成，避免"上传中点完成"导致视频丢失
-    if (_additionalMediaUploadPromise.value) {
-      await _additionalMediaUploadPromise.value.catch(() => {})
-    }
-    await reportStore.generateReport()
+    // 并行等待：报告生成 + 视频上传/转码（两者无数据依赖）
+    // 视频结果通过 _patchEpisodeWithAdditionalMedia 在两者均完成后合并
+    const videoPromise = _additionalMediaUploadPromise.value?.catch(() => {}) ?? Promise.resolve()
+    await Promise.all([reportStore.generateReport(), videoPromise])
     _patchEpisodeWithAdditionalMedia()
     router.push('/play')
   } catch (e: any) {
@@ -837,12 +864,14 @@ const handleFinish = async () => {
     const diff = Math.abs(textContent.value.length - _generatedTextSnapshot.length)
 
     if (diff < 10) {
-      // 字数变化极小：直接把当前文字写入已有报告的 body，零 AI 调用，直接跳转
+      // 字数变化极小：直接把当前文字写入已有报告的 body，零 AI 调用
       const ep = findCurrentEp()
       if (ep) ep.copywriting.body = textContent.value
-      // 等待视频上传完成，避免"上传中点完成"导致视频丢失
+      // 并行等待视频（若还在处理），然后跳转
       if (_additionalMediaUploadPromise.value) {
+        isGenerating.value = true
         await _additionalMediaUploadPromise.value.catch(() => {})
+        isGenerating.value = false
       }
       _patchEpisodeWithAdditionalMedia()
       router.push('/play')
@@ -1296,14 +1325,19 @@ watch(activeTab, (tab) => {
 
         <footer class="compose-footer-actions">
           <div v-if="isVideoUploading" class="video-uploading-hint">
-            ⏳ 视频上传+转码中，网速慢或文件较大时需要数分钟，请耐心等待
+            <div class="video-upload-status-row">
+              <span>{{ videoUploadProgress !== null ? `⬆️ 视频上传中 ${videoUploadProgress}%` : '⚙️ 视频转码中...' }}</span>
+              <span class="upload-no-close">请勿关闭页面</span>
+            </div>
+            <div v-if="videoUploadProgress !== null" class="video-upload-progress-track">
+              <div class="video-upload-progress-fill" :style="{ width: videoUploadProgress + '%' }"></div>
+            </div>
           </div>
           <div v-if="isGenerating && showMediaHint" class="media-hint-text">
             媒体较多，处理需要一点时间～
           </div>
-          <button @click="handleFinish" :disabled="isGenerating || styleLoading || isRecording || asrLoading || isVideoUploading" class="submit-finish-btn">
-            <span v-if="isVideoUploading" class="btn-spinner"></span>
-            {{ isRecording ? '录音中...' : asrLoading ? '转写中...' : styleLoading ? '文风处理中...' : isGenerating ? '回忆中...' : isVideoUploading ? '视频处理中...' : '完成' }}
+          <button @click="handleFinish" :disabled="isGenerating || styleLoading || isRecording || asrLoading" class="submit-finish-btn">
+            {{ isRecording ? '录音中...' : asrLoading ? '转写中...' : styleLoading ? '文风处理中...' : isGenerating ? '回忆中...' : '完成' }}
           </button>
         </footer>
       </main>
