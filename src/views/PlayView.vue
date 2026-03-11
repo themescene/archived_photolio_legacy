@@ -253,6 +253,12 @@ const buildShareUrl = (shareUrl: string) => `${window.location.origin}${shareUrl
 
 const autoSaveShare = async () => {
   if (isSaving.value || shareInfo.value) return
+  // 本次会话已保存过（PlayView 多次 mount 防重复）
+  if (reportStore.savedShareId) {
+    shareInfo.value = { share_id: reportStore.savedShareId, share_url: `/share/${reportStore.savedShareId}` } as any
+    fullShareUrl.value = buildShareUrl(`/share/${reportStore.savedShareId}`)
+    return
+  }
   isSaving.value = true
   shareError.value = ''
   try {

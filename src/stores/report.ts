@@ -50,6 +50,9 @@ export const useReportStore = defineStore('report', () => {
   // 是否同时固定显示在"我的片语" Tab（group 成员选择"两边都放"时为 true）
   const personalPinned = ref<boolean>(false)
 
+  // 当前会话已保存的 share_id（防止 PlayView 多次 mount 重复保存）
+  const savedShareId = ref<string | null>(null)
+
   // API基础URL（可配置）
   const apiBaseUrl = ref(API_BASE)
 
@@ -352,6 +355,7 @@ export const useReportStore = defineStore('report', () => {
         pendingGroupName.value = null
         authorDisplayName.value = ''
         personalPinned.value = false
+        savedShareId.value = (result.data as ShareInfo).share_id
         return result.data as ShareInfo
       } else {
         throw new Error(result.message || '保存分享失败')
@@ -520,6 +524,7 @@ export const useReportStore = defineStore('report', () => {
     reportData.value = null
     isProcessing.value = false
     preferredTemplate.value = null
+    savedShareId.value = null
     clearCache()
   }
 
@@ -567,6 +572,7 @@ export const useReportStore = defineStore('report', () => {
     pendingGroupName,    // 待加入群组名称
     authorDisplayName,   // 自定义署名（留空=用户名，群组模式下显示）
     personalPinned,      // 是否同时显示在"我的片语" Tab
+    savedShareId,        // 当前会话已保存的 share_id（防重复保存）
 
     // Computed
     totalRounds,

@@ -355,8 +355,7 @@ const _uploadAdditionalMedia = async (firstImageIdx: number) => {
             errorMessage.value = '抱歉，iPhone微信暂不支持视频上传（会卡死）。请点击右上角"..."→"在浏览器中打开"，用Safari上传视频。'
             continue
           }
-          // 服务器端处理：转码 + 提帧 + AI 分析，约 10–20 秒
-          errorMessage.value = '视频服务器处理中（转码+识图），约 10–20 秒…'
+          // 服务器端处理：转码 + 提帧 + AI 分析，约 10–20 秒（进度由黄色提示条展示）
           const videoAbort = new AbortController()
           const videoTimeout = setTimeout(() => videoAbort.abort(), 300_000) // 300s
           try {

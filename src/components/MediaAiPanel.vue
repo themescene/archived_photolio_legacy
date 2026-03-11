@@ -154,6 +154,24 @@ onMounted(initAnalysis)
 
 // Re-initialize when media list changes (user re-selects files)
 watch(() => props.selectedMediaFiles, initAnalysis, { deep: false })
+
+// When server video upload finishes, inject description as AI comment for the active video
+watch(videoResultByIndex, (newVal) => {
+  const activeMediaItem = props.selectedMediaFiles[activeIndex.value]
+  if (!activeMediaItem || activeMediaItem.type !== 'video') return
+  const result = newVal[activeIndex.value]
+  if (!result?.description) return
+  const analysis: ImageAnalysis = {
+    description: result.description,
+    comment: result.description,
+    memory_questions: [],
+    visual_tags: result.tags ?? [],
+    ocr_text: '',
+    image_url: result.thumbnailUrl ?? '',
+  }
+  analysisCache.value.set(activeIndex.value, analysis)
+  emit('analysisChange', analysis)
+}, { deep: true })
 </script>
 
 <template>
@@ -170,12 +188,20 @@ watch(() => props.selectedMediaFiles, initAnalysis, { deep: false })
           </div>
           <!-- Video done: show server thumbnail or placeholder -->
           <template v-else>
-            <img
-              v-if="videoResultByIndex[activeIndex]?.thumbnailUrl"
-              :src="videoResultByIndex[activeIndex]!.thumbnailUrl"
-              alt="视频预览"
-              class="map-media"
-            />
+            <div v-if="videoResultByIndex[activeIndex]?.thumbnailUrl" class="map-video-thumb-wrapper">
+              <img
+                :src="videoResultByIndex[activeIndex]!.thumbnailUrl"
+                alt="视频预览"
+                class="map-media"
+              />
+              <div class="map-video-play-badge">
+                <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+                  <circle cx="14" cy="14" r="14" fill="rgba(0,0,0,0.45)"/>
+                  <polygon points="11,9 21,14 11,19" fill="white"/>
+                </svg>
+                <span class="map-video-badge-text">视频</span>
+              </div>
+            </div>
             <div v-else class="map-video-placeholder">
               <span class="map-video-icon">🎬</span>
               <span class="map-video-ready-text">视频已就绪</span>
@@ -324,6 +350,28 @@ watch(() => props.selectedMediaFiles, initAnalysis, { deep: false })
 }
 .map-video-icon { font-size: 2.5rem; }
 .map-video-ready-text { font-size: 0.85rem; opacity: 0.7; }
+.map-video-thumb-wrapper {
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+.map-video-play-badge {
+  position: absolute;
+  bottom: 0.6rem;
+  left: 0.6rem;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  pointer-events: none;
+}
+.map-video-badge-text {
+  font-size: 0.75rem;
+  color: rgba(255,255,255,0.9);
+  background: rgba(0,0,0,0.45);
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  backdrop-filter: blur(4px);
+}
 
 @keyframes map-spin {
   to { transform: rotate(360deg); }
