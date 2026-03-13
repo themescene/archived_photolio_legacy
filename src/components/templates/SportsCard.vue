@@ -27,16 +27,22 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
       <div class="zoom-hint">🔍</div>
     </div>
     <div class="text-section">
-      <div class="neon-blocks">
-        <div class="neon-block block-1"></div>
-        <div class="neon-block block-2"></div>
-      </div>
-      <div class="bg-text">ENERGY</div>
+      <div class="bg-number">01</div>
       <div class="content">
+        <div class="sport-header">
+          <span class="sport-label">运动</span>
+          <span class="sport-slash">/</span>
+          <span class="sport-sub">记录</span>
+        </div>
         <h1 class="main-title">{{ h1 }}</h1>
-        <div class="accent-bar"></div>
+        <div class="heavy-rule"></div>
         <p v-if="subtitle" class="subtitle-text">{{ subtitle }}</p>
         <p v-if="body" class="body-text">{{ body }}</p>
+        <div class="stat-bars">
+          <span></span>
+          <span></span>
+          <span></span>
+        </div>
       </div>
       <slot name="controls" />
     </div>
@@ -52,7 +58,7 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
 </template>
 
 <style scoped>
-.card { width: 100%; background: #0a0a0a; }
+.card { width: 100%; }
 .portrait { display: flex; flex-direction: column; min-height: 100vh; }
 .portrait .image-section { width: 100%; aspect-ratio: 4 / 3; flex-shrink: 0; }
 .portrait .text-section { width: 100%; flex: 1; }
@@ -64,51 +70,116 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
 .card-img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .zoom-hint {
   position: absolute; bottom: 0.5rem; right: 0.5rem;
-  background: rgba(0,255,135,0.3); color: #fff; border-radius: 50%;
+  background: rgba(0,0,0,0.35); color: #fff; border-radius: 50%;
   width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
-  font-size: 0.75rem; opacity: 0.7; transition: opacity 0.2s;
+  font-size: 0.75rem; opacity: 0.6; transition: opacity 0.2s;
 }
 .image-section:hover .zoom-hint { opacity: 1; }
 
 .text-section {
   position: relative;
-  background: #0a0a0a;
+  background: #f7f7f7;
+  border-left: 4px solid #bf3931;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
+  font-family: 'Inter', 'PingFang SC', system-ui, sans-serif;
+}
+
+/* Large faded jersey number as background watermark */
+.bg-number {
+  position: absolute;
+  right: -0.5rem;
+  bottom: -1rem;
+  font-size: 9rem;
+  font-weight: 900;
+  color: rgba(0,0,0,0.04);
+  line-height: 1;
+  user-select: none;
+  pointer-events: none;
+  letter-spacing: -0.05em;
+}
+
+.content {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  padding: 1.75rem 1.5rem 1rem 1.75rem;
   display: flex;
   flex-direction: column;
 }
 
-.neon-blocks { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
-.neon-block { position: absolute; mix-blend-mode: screen; filter: blur(50px); animation: colorShift 6s infinite alternate; }
-.block-1 { width: 200px; height: 200px; background: radial-gradient(circle, #00ff87, transparent); top: -50px; left: -30px; }
-.block-2 { width: 250px; height: 250px; background: radial-gradient(circle, #ff00ff, transparent); bottom: -80px; right: -50px; animation-delay: 3s; }
-
-.bg-text {
-  position: absolute; font-family: 'Bebas Neue', sans-serif; font-size: 8rem; font-weight: 700;
-  color: transparent; -webkit-text-stroke: 2px rgba(255,255,255,0.05);
-  z-index: 0; user-select: none; bottom: 0; right: -1rem; line-height: 1;
+.sport-header {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-bottom: 1.1rem;
 }
-
-.content { position: relative; z-index: 2; text-align: center; padding: 1.5rem 1.2rem 1rem; flex: 1; }
+.sport-label {
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.25em;
+  color: #bf3931;
+}
+.sport-slash {
+  color: #ccc;
+  font-size: 0.72rem;
+  font-weight: 300;
+}
+.sport-sub {
+  font-size: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0.15em;
+  color: #aaa;
+}
 
 .main-title {
-  font-family: 'Oswald', 'Bebas Neue', sans-serif; font-size: 2.5rem; font-weight: 700; color: #fff;
-  line-height: 1; letter-spacing: 0.05em; margin-bottom: 1rem; transform: skewX(-5deg); font-style: italic;
-  text-shadow: 0 0 20px rgba(0,255,135,0.8), 3px 3px 0 rgba(0,0,0,0.5); animation: titleGlow 3s infinite alternate;
+  font-size: 2rem;
+  font-weight: 800;
+  color: #1a1a1a;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  font-style: italic;
+  margin-bottom: 1rem;
 }
-.accent-bar {
-  width: 100px; height: 5px; background: linear-gradient(90deg, #00ff87, #00d4ff, #ff00ff);
-  margin: 0 auto 1rem; box-shadow: 0 0 15px rgba(0,255,135,0.8); animation: barPulse 2s infinite;
-}
-.subtitle-text { font-family: 'Oswald', sans-serif; font-size: 1rem; color: #e0e0e0; line-height: 1.6; text-shadow: 0 2px 8px rgba(0,0,0,0.8); }
-.body-text { font-family: 'Oswald', sans-serif; font-size: 0.9rem; color: #c0c0c0; line-height: 1.6; text-shadow: 0 2px 8px rgba(0,0,0,0.8); margin-top: 0.8rem; }
 
-@keyframes colorShift { 0% { opacity: 0.6; transform: scale(1); } 100% { opacity: 0.9; transform: scale(1.2); } }
-@keyframes titleGlow {
-  0% { text-shadow: 0 0 20px rgba(0,255,135,0.8), 3px 3px 0 rgba(0,0,0,0.5); }
-  100% { text-shadow: 0 0 25px rgba(255,0,255,0.8), 3px 3px 0 rgba(0,0,0,0.5); }
+.heavy-rule {
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(to right, #bf3931, #e8c8c6, transparent);
+  margin-bottom: 1rem;
 }
-@keyframes barPulse { 0%,100% { box-shadow: 0 0 15px rgba(0,255,135,0.8); } 50% { box-shadow: 0 0 25px rgba(255,0,255,0.8); } }
+
+.subtitle-text {
+  font-size: 0.97rem;
+  color: #374151;
+  line-height: 1.75;
+  margin-bottom: 0.4rem;
+}
+.body-text {
+  font-size: 0.88rem;
+  color: #6b7280;
+  line-height: 1.8;
+  flex: 1;
+}
+
+/* Decorative data bars */
+.stat-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 1.2rem;
+}
+.stat-bars span {
+  display: block;
+  height: 3px;
+  background: linear-gradient(to right, #bf3931, #e8c0be);
+  border-radius: 2px;
+}
+.stat-bars span:nth-child(1) { width: 78%; }
+.stat-bars span:nth-child(2) { width: 52%; opacity: 0.55; }
+.stat-bars span:nth-child(3) { width: 64%; opacity: 0.3; }
 
 .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,0.92); z-index: 9999; display: flex; align-items: center; justify-content: center; touch-action: none; }
 .lb-img { object-fit: contain; max-width: 95vw; max-height: 95vh; display: block; }

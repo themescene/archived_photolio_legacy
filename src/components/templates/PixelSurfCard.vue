@@ -43,8 +43,8 @@ const year = new Date().getFullYear()
       </div>
       <div class="card-footer">
         <span class="brand">片语 · 年度回忆</span>
-        <slot name="controls" />
       </div>
+      <slot name="controls" />
     </div>
   </div>
 

@@ -17,6 +17,7 @@ const handleResize = () => { isLandscape.value = window.innerWidth > window.inne
 onMounted(() => window.addEventListener('resize', handleResize))
 onUnmounted(() => window.removeEventListener('resize', handleResize))
 const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: closeLb, onWheel: lbWheel, onTouchStart: lbTouchStart, onTouchMove: lbTouchMove, onTouchEnd: lbTouchEnd, onDblClick: lbDblClick } = useLightbox()
+const year = new Date().getFullYear()
 </script>
 
 <template>
@@ -27,18 +28,22 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
       <div class="zoom-hint">🔍</div>
     </div>
     <div class="text-section">
-      <div class="magazine-elements">
-        <div class="barcode"></div>
-        <div class="date-stamp">{{ new Date().getFullYear() }}</div>
+      <div class="work-header">
+        <div class="work-badge">
+          <span class="badge-icon">工</span>
+          <span class="badge-label">打工人</span>
+        </div>
+        <span class="work-year">{{ year }}</span>
       </div>
       <div class="content">
-        <div class="label-tag">WORK REPORT</div>
         <h1 class="main-title">{{ h1 }}</h1>
-        <div class="red-line"></div>
+        <div class="work-rule"></div>
         <p v-if="subtitle" class="subtitle-text">{{ subtitle }}</p>
         <p v-if="body" class="body-text">{{ body }}</p>
       </div>
-      <div class="issue-number">#ISSUE 001</div>
+      <div class="grid-deco">
+        <span v-for="i in 6" :key="i" class="grid-cell"></span>
+      </div>
       <slot name="controls" />
     </div>
   </div>
@@ -53,7 +58,7 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
 </template>
 
 <style scoped>
-.card { width: 100%; background: #000; }
+.card { width: 100%; }
 .portrait { display: flex; flex-direction: column; min-height: 100vh; }
 .portrait .image-section { width: 100%; aspect-ratio: 4 / 3; flex-shrink: 0; }
 .portrait .text-section { width: 100%; flex: 1; }
@@ -65,75 +70,116 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
 .card-img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .zoom-hint {
   position: absolute; bottom: 0.5rem; right: 0.5rem;
-  background: rgba(0,0,0,0.55); color: #fff; border-radius: 50%;
+  background: rgba(0,0,0,0.35); color: #fff; border-radius: 50%;
   width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
-  font-size: 0.75rem; opacity: 0.7; transition: opacity 0.2s;
+  font-size: 0.75rem; opacity: 0.6; transition: opacity 0.2s;
 }
 .image-section:hover .zoom-hint { opacity: 1; }
 
 .text-section {
-  position: relative;
-  background: linear-gradient(135deg, #0a0a0a 0%, #1a1a1a 100%);
+  background: #fafafa;
+  border-top: 4px solid #1e3a5f;
   display: flex;
   flex-direction: column;
-  padding: 0 0 0.5rem;
+  font-family: 'Inter', 'PingFang SC', system-ui, sans-serif;
 }
 
-.magazine-elements { position: relative; z-index: 1; }
-.barcode {
-  position: absolute; top: 1rem; right: 1rem;
-  width: 80px; height: 40px;
-  background: linear-gradient(90deg,
-    #fff 0%,#fff 8%,transparent 8%,transparent 12%,
-    #fff 12%,#fff 15%,transparent 15%,transparent 18%,
-    #fff 18%,#fff 22%,transparent 22%,transparent 28%,
-    #fff 28%,#fff 30%,transparent 30%,transparent 35%,
-    #fff 35%,#fff 40%,transparent 40%,transparent 45%,
-    #fff 45%,#fff 48%,transparent 48%,transparent 52%,
-    #fff 52%,#fff 58%,transparent 58%,transparent 62%,
-    #fff 62%,#fff 65%,transparent 65%,transparent 70%,
-    #fff 70%,#fff 75%,transparent 75%,transparent 80%,
-    #fff 80%,#fff 100%);
-  opacity: 0.6;
+.work-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.1rem 1.5rem 0.85rem;
+  border-bottom: 1px solid #eaeaea;
 }
-.date-stamp {
-  font-family: 'Roboto Condensed', sans-serif; font-size: 2.5rem; font-weight: 900;
-  color: #ff0033; opacity: 0.85; padding: 1rem 1rem 0;
-  text-shadow: 2px 2px 0 #000;
+.work-badge {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.badge-icon {
+  width: 22px; height: 22px;
+  background: #1e3a5f;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  letter-spacing: 0;
+}
+.badge-label {
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: #1e3a5f;
+}
+.work-year {
+  font-size: 1.8rem;
+  font-weight: 800;
+  color: rgba(0,0,0,0.06);
+  letter-spacing: -0.04em;
+  line-height: 1;
 }
 
-.content { position: relative; z-index: 2; padding: 0.5rem 1.2rem 1rem; flex: 1; border-top: 3px solid #ff0033; }
-.label-tag {
-  font-family: 'Roboto Condensed', sans-serif; font-size: 0.7rem; font-weight: 700;
-  color: #ff0033; letter-spacing: 0.2em; margin-bottom: 0.6rem; text-transform: uppercase;
+.content {
+  flex: 1;
+  padding: 1.25rem 1.5rem 1rem;
+  display: flex;
+  flex-direction: column;
 }
+
 .main-title {
-  font-family: 'Anton', 'Bebas Neue', impact, sans-serif;
-  font-size: 2.5rem; font-weight: 400; color: #fff;
-  line-height: 0.95; letter-spacing: 0.05em; text-transform: uppercase;
-  margin-bottom: 0.8rem; text-shadow: 3px 3px 0 rgba(255,0,51,0.3);
-}
-.red-line { width: 70px; height: 5px; background: #ff0033; margin: 0.8rem 0; box-shadow: 0 0 10px rgba(255,0,51,0.5); }
-.subtitle-text { font-family: 'Roboto Condensed', sans-serif; font-size: 1rem; color: #e0e0e0; line-height: 1.6; margin-bottom: 0.8rem; }
-.body-text { font-family: 'Roboto Condensed', sans-serif; font-size: 0.9rem; color: #aaa; line-height: 1.6; }
-.icon { font-size: 2rem; opacity: 0.8; filter: grayscale(1) brightness(2); margin-top: 0.8rem; }
-
-.issue-number {
-  font-family: 'Roboto Condensed', sans-serif; font-size: 0.8rem; font-weight: 700;
-  color: #fff; background: #ff0033; padding: 0.3rem 0.8rem;
-  align-self: flex-end; margin: 0 0 0.5rem;
+  font-size: 1.85rem;
+  font-weight: 700;
+  color: #1a1a1a;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  margin-bottom: 0.9rem;
 }
 
-.lightbox {
-  position: fixed; inset: 0; background: rgba(0,0,0,0.92); z-index: 9999;
-  display: flex; align-items: center; justify-content: center; touch-action: none;
+.work-rule {
+  width: 36px;
+  height: 3px;
+  background: #1e3a5f;
+  margin-bottom: 1rem;
 }
+
+.subtitle-text {
+  font-size: 0.97rem;
+  color: #374151;
+  line-height: 1.75;
+  margin-bottom: 0.4rem;
+}
+.body-text {
+  font-size: 0.88rem;
+  color: #6b7280;
+  line-height: 1.8;
+}
+
+/* Decorative grid dots at bottom */
+.grid-deco {
+  display: flex;
+  gap: 5px;
+  padding: 0.75rem 1.5rem;
+  border-top: 1px solid #eaeaea;
+}
+.grid-cell {
+  width: 10px; height: 10px;
+  border: 1px solid #d8d8d8;
+  border-radius: 2px;
+}
+.grid-cell:nth-child(1),
+.grid-cell:nth-child(4) {
+  background: #1e3a5f;
+  border-color: #1e3a5f;
+}
+.grid-cell:nth-child(2) {
+  background: #4a6fa5;
+  border-color: #4a6fa5;
+}
+
+.lightbox { position: fixed; inset: 0; background: rgba(0,0,0,0.92); z-index: 9999; display: flex; align-items: center; justify-content: center; touch-action: none; }
 .lb-img { object-fit: contain; max-width: 95vw; max-height: 95vh; display: block; }
-.lb-close {
-  position: fixed; top: 1rem; right: 1rem; width: 36px; height: 36px;
-  background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3);
-  color: #fff; border-radius: 50%; font-size: 1rem; cursor: pointer;
-  display: flex; align-items: center; justify-content: center; z-index: 10000;
-}
+.lb-close { position: fixed; top: 1rem; right: 1rem; width: 36px; height: 36px; background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); color: #fff; border-radius: 50%; font-size: 1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 10000; }
 .lb-close:hover { background: rgba(255,255,255,0.25); }
 </style>

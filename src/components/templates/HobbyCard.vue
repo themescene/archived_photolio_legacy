@@ -17,6 +17,7 @@ const handleResize = () => { isLandscape.value = window.innerWidth > window.inne
 onMounted(() => window.addEventListener('resize', handleResize))
 onUnmounted(() => window.removeEventListener('resize', handleResize))
 const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: closeLb, onWheel: lbWheel, onTouchStart: lbTouchStart, onTouchMove: lbTouchMove, onTouchEnd: lbTouchEnd, onDblClick: lbDblClick } = useLightbox()
+const year = new Date().getFullYear()
 </script>
 
 <template>
@@ -27,15 +28,24 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
       <div class="zoom-hint">🔍</div>
     </div>
     <div class="text-section">
-      <div class="kaleidoscope-bg"></div>
-      <div class="particles">
-        <div class="particle" v-for="i in 6" :key="i"></div>
-      </div>
+      <div class="corner-mark"></div>
       <div class="content">
+        <div class="hobby-header">
+          <span class="hobby-icon">◎</span>
+          <span class="hobby-label">爱好</span>
+          <span class="hobby-sep"> · </span>
+          <span class="hobby-year">{{ year }}</span>
+        </div>
         <h1 class="main-title">{{ h1 }}</h1>
+        <div class="dot-divider">
+          <span class="dot sm"></span>
+          <span class="dot lg"></span>
+          <span class="dot sm"></span>
+        </div>
         <p v-if="subtitle" class="subtitle-text">{{ subtitle }}</p>
         <p v-if="body" class="body-text">{{ body }}</p>
       </div>
+      <div class="hobby-footer"></div>
       <slot name="controls" />
     </div>
   </div>
@@ -62,46 +72,99 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
 .card-img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .zoom-hint {
   position: absolute; bottom: 0.5rem; right: 0.5rem;
-  background: rgba(139,92,246,0.4); color: #fff; border-radius: 50%;
+  background: rgba(0,0,0,0.35); color: #fff; border-radius: 50%;
   width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
-  font-size: 0.75rem; opacity: 0.7; transition: opacity 0.2s;
+  font-size: 0.75rem; opacity: 0.6; transition: opacity 0.2s;
 }
 .image-section:hover .zoom-hint { opacity: 1; }
 
 .text-section {
   position: relative;
-  background: #0d0a1a;
-  overflow: hidden;
+  background: #fdfcf9;
+  border-top: 3px solid #c48f85;
+  display: flex;
+  flex-direction: column;
+  font-family: 'Inter', 'PingFang SC', system-ui, sans-serif;
+}
+
+/* Top-right L-bracket ornament */
+.corner-mark {
+  position: absolute;
+  top: 10px; right: 10px;
+  width: 18px; height: 18px;
+  border-top: 2px solid #e2c0bc;
+  border-right: 2px solid #e2c0bc;
+  pointer-events: none;
+}
+
+.content {
+  flex: 1;
+  padding: 1.6rem 1.5rem 1rem;
   display: flex;
   flex-direction: column;
 }
 
-.kaleidoscope-bg {
-  position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(circle at center, rgba(139,92,246,0.2) 0%, rgba(59,130,246,0.15) 35%, rgba(16,185,129,0.15) 60%, rgba(245,158,11,0.15) 80%);
+.hobby-header {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-bottom: 1.1rem;
+}
+.hobby-icon {
+  font-size: 0.85rem;
+  color: #c48f85;
+  line-height: 1;
+}
+.hobby-label {
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  color: #c48f85;
+}
+.hobby-sep { color: #d4b8b4; font-size: 0.7rem; }
+.hobby-year { font-size: 0.72rem; color: #c0aeaa; }
+
+.main-title {
+  font-size: 1.85rem;
+  font-weight: 700;
+  color: #2a2a2a;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  margin-bottom: 1rem;
 }
 
-.particles { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.particle { position: absolute; width: 0; height: 0; animation: floatP 8s infinite ease-in-out; }
-.particle::before {
-  content: ''; position: absolute; width: 20px; height: 20px;
-  background: linear-gradient(135deg, rgba(139,92,246,0.6), rgba(59,130,246,0.6));
-  clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
-  box-shadow: 0 0 15px rgba(139,92,246,0.4);
+.dot-divider {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  margin-bottom: 1rem;
 }
-.particle:nth-child(1) { left: 15%; top: 15%; animation-delay: 0s; }
-.particle:nth-child(2) { left: 80%; top: 20%; animation-delay: 1.3s; }
-.particle:nth-child(3) { left: 85%; top: 65%; animation-delay: 2.6s; }
-.particle:nth-child(4) { left: 10%; top: 70%; animation-delay: 3.9s; }
-.particle:nth-child(5) { left: 45%; top: 85%; animation-delay: 5.2s; }
-.particle:nth-child(6) { left: 50%; top: 10%; animation-delay: 6.5s; }
-@keyframes floatP { 0%,100% { transform: translateY(0) scale(1) rotate(0deg); opacity: 0.6; } 50% { transform: translateY(-25px) scale(1.3) rotate(120deg); opacity: 1; } }
+.dot {
+  border-radius: 50%;
+  background: #e2c0bc;
+}
+.dot.sm { width: 5px; height: 5px; }
+.dot.lg { width: 7px; height: 7px; background: #c48f85; }
 
-.content { position: relative; z-index: 2; text-align: center; padding: 1.5rem 1.2rem 1rem; flex: 1; }
+.subtitle-text {
+  font-size: 0.97rem;
+  color: #374151;
+  line-height: 1.75;
+  margin-bottom: 0.4rem;
+}
+.body-text {
+  font-size: 0.88rem;
+  color: #6b7280;
+  line-height: 1.8;
+}
 
-.main-title { font-size: 2.2rem; font-weight: 800; color: #fff; margin-bottom: 0.8rem; text-shadow: 0 3px 10px rgba(0,0,0,0.4); letter-spacing: 0.05em; }
-.subtitle-text { font-size: 1rem; color: rgba(255,255,255,0.92); line-height: 1.6; text-shadow: 0 2px 8px rgba(0,0,0,0.3); font-weight: 500; }
-.body-text { font-size: 0.9rem; color: rgba(255,255,255,0.8); line-height: 1.6; text-shadow: 0 2px 8px rgba(0,0,0,0.3); margin-top: 0.8rem; }
+.hobby-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0.65rem 1.5rem;
+  border-top: 1px solid #f0e8e6;
+}
 
 .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,0.92); z-index: 9999; display: flex; align-items: center; justify-content: center; touch-action: none; }
 .lb-img { object-fit: contain; max-width: 95vw; max-height: 95vh; display: block; }

@@ -17,6 +17,7 @@ const handleResize = () => { isLandscape.value = window.innerWidth > window.inne
 onMounted(() => window.addEventListener('resize', handleResize))
 onUnmounted(() => window.removeEventListener('resize', handleResize))
 const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: closeLb, onWheel: lbWheel, onTouchStart: lbTouchStart, onTouchMove: lbTouchMove, onTouchEnd: lbTouchEnd, onDblClick: lbDblClick } = useLightbox()
+const year = new Date().getFullYear()
 </script>
 
 <template>
@@ -27,15 +28,27 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
       <div class="zoom-hint">🔍</div>
     </div>
     <div class="text-section">
-      <div class="color-overlay"></div>
-      <div class="ribbons">
-        <div class="ribbon r1"></div>
-        <div class="ribbon r2"></div>
-      </div>
       <div class="content">
+        <div class="ent-header">
+          <span class="ent-label">娱乐</span>
+          <span class="ent-year">{{ year }}</span>
+        </div>
+        <div class="gem-row">
+          <span class="gem outline"></span>
+          <span class="gem filled"></span>
+          <span class="gem outline"></span>
+        </div>
         <h1 class="main-title">{{ h1 }}</h1>
+        <div class="divider-row">
+          <span class="div-line"></span>
+          <span class="div-gem">◆</span>
+          <span class="div-line right"></span>
+        </div>
         <p v-if="subtitle" class="subtitle-text">{{ subtitle }}</p>
         <p v-if="body" class="body-text">{{ body }}</p>
+      </div>
+      <div class="film-strip">
+        <span v-for="i in 12" :key="i" class="film-cell"></span>
       </div>
       <slot name="controls" />
     </div>
@@ -63,45 +76,116 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
 .card-img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .zoom-hint {
   position: absolute; bottom: 0.5rem; right: 0.5rem;
-  background: rgba(236,72,153,0.4); color: #fff; border-radius: 50%;
+  background: rgba(0,0,0,0.35); color: #fff; border-radius: 50%;
   width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
-  font-size: 0.75rem; opacity: 0.7; transition: opacity 0.2s;
+  font-size: 0.75rem; opacity: 0.6; transition: opacity 0.2s;
 }
 .image-section:hover .zoom-hint { opacity: 1; }
 
 .text-section {
-  position: relative;
-  background: #1a0030;
-  overflow: hidden;
+  background: #ffffff;
+  border-left: 3px solid #c4973d;
+  display: flex;
+  flex-direction: column;
+  font-family: 'Inter', 'PingFang SC', system-ui, sans-serif;
+}
+
+.content {
+  flex: 1;
+  padding: 1.75rem 1.5rem 1rem 1.75rem;
   display: flex;
   flex-direction: column;
 }
 
-.color-overlay {
-  position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(135deg, rgba(236,72,153,0.35) 0%, rgba(251,191,36,0.3) 50%, rgba(168,85,247,0.35) 100%);
-  animation: colorShift 8s ease-in-out infinite alternate;
+.ent-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.2rem;
 }
-@keyframes colorShift { 0% { opacity: 0.8; } 100% { opacity: 1; } }
-
-.ribbons { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.ribbon {
-  position: absolute;
-  background: linear-gradient(45deg, rgba(255,215,0,0.5), rgba(236,72,153,0.5), rgba(168,85,247,0.5));
-  backdrop-filter: blur(4px); border-radius: 20px;
+.ent-label {
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.25em;
+  color: #c4973d;
+  text-transform: uppercase;
 }
-.r1 { width: 120px; height: 28px; top: 12%; left: -20px; transform: rotate(-20deg); animation: rf 7s infinite ease-in-out; }
-.r2 { width: 100px; height: 24px; bottom: 15%; right: -10px; transform: rotate(25deg); animation: rf 9s infinite ease-in-out 2s; }
-@keyframes rf {
-  0%,100% { transform: translateY(0) rotate(-20deg); }
-  50% { transform: translateY(-20px) rotate(-15deg); }
+.ent-year {
+  font-size: 0.72rem;
+  color: #c0b49a;
+  letter-spacing: 0.06em;
 }
 
-.content { position: relative; z-index: 2; text-align: center; padding: 1.5rem 1.2rem 1rem; flex: 1; }
+.gem-row {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  margin-bottom: 1.1rem;
+}
+.gem {
+  width: 9px;
+  height: 9px;
+  transform: rotate(45deg);
+}
+.gem.outline { border: 1.5px solid #d4c5a9; }
+.gem.filled { background: #c4973d; border: 1.5px solid #c4973d; }
 
-.main-title { font-size: 2.2rem; font-weight: 800; color: #fff; margin-bottom: 0.8rem; text-shadow: 0 3px 10px rgba(0,0,0,0.3); letter-spacing: 0.05em; font-style: italic; }
-.subtitle-text { font-size: 1rem; color: rgba(255,255,255,0.95); line-height: 1.6; text-shadow: 0 2px 6px rgba(0,0,0,0.2); font-weight: 500; }
-.body-text { font-size: 0.9rem; color: rgba(255,255,255,0.85); line-height: 1.6; text-shadow: 0 2px 6px rgba(0,0,0,0.2); margin-top: 0.8rem; }
+.main-title {
+  font-size: 1.85rem;
+  font-weight: 700;
+  color: #1a1a1a;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  margin-bottom: 1.1rem;
+  font-style: italic;
+}
+
+.divider-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+.div-line {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to right, #e0cda8, transparent);
+}
+.div-line.right {
+  background: linear-gradient(to left, #e0cda8, transparent);
+}
+.div-gem {
+  font-size: 0.45rem;
+  color: #c4973d;
+  line-height: 1;
+}
+
+.subtitle-text {
+  font-size: 0.97rem;
+  color: #374151;
+  line-height: 1.75;
+  margin-bottom: 0.4rem;
+}
+.body-text {
+  font-size: 0.88rem;
+  color: #6b7280;
+  line-height: 1.8;
+}
+
+.film-strip {
+  display: flex;
+  gap: 3px;
+  padding: 0.7rem 1.5rem 0.7rem 1.75rem;
+  border-top: 1px solid #f5f0e8;
+}
+.film-cell {
+  flex: 1;
+  height: 7px;
+  border-radius: 1px;
+  background: #f0e8d8;
+}
+.film-cell:nth-child(2n) { background: #e8d5b0; }
+.film-cell:nth-child(3n) { background: #f5f0e8; }
 
 .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,0.92); z-index: 9999; display: flex; align-items: center; justify-content: center; touch-action: none; }
 .lb-img { object-fit: contain; max-width: 95vw; max-height: 95vh; display: block; }
