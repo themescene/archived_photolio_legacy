@@ -368,7 +368,7 @@
   - 验证：退出 → 重新打开 → 草稿卡片可见 → 点击恢复 → 文本和状态恢复
   - 风险：**中**（需要精确恢复 COMPOSE 状态，包括已上传的服务器 URL）
 
-- [ ] **L4** · "我赞过的" Tab 移除功能
+- [x] **L4** · "我赞过的" Tab 移除功能 ✓ done
   - 文件：`src/views/UploadView.vue`、后端 `share_controller.py`
   - 改动：
     1. CollectionCard 组件在"我赞过的" Tab 下加"移除"操作（小 × 或长按菜单）
@@ -523,8 +523,9 @@ F/G/H/I 四个阶段互相独立，可并行开发。
 - L2 — Vue Router 路由守卫（UploadView COMPOSE/UPLOAD 阶段有未保存内容时，路由跳转弹出 confirm 确认框）
 
 - L3 — 草稿 localStorage 缓存 + 主页草稿卡片（report.ts 新增 saveDraft/loadDraft/clearDraft，beforeunload 时自动保存草稿，主页显示草稿卡片可恢复/删除，TTL 7 天）
+- L4 — "我赞过的" Tab 移除功能（后端新增 DELETE /api/share/:id/unlike 接口，前端 liked tab 加"移除"按钮，响应式从列表删除）
 
-**下一次执行**：L4 — "我赞过的" Tab 移除功能
+**下一次执行**：M1 — 视频 thumbnail 作为 CollectionCard 封面
 
 ---
 

@@ -209,6 +209,25 @@ const executeDeleteShare = async () => {
   }
 }
 
+// ==================== 取消点赞（移除"我赞过的"） ====================
+const unlikeShare = async (shareId: string, e: Event) => {
+  e.stopPropagation()
+  if (!confirm('确认从"我赞过的"中移除？')) return
+  try {
+    const res = await fetch(`${API_BASE}/share/${shareId}/unlike`, {
+      method: 'DELETE',
+      headers: authStore.token ? { 'Authorization': `Bearer ${authStore.token}` } : {}
+    })
+    if (!res.ok) {
+      const data = await res.json()
+      throw new Error(data.message || '移除失败')
+    }
+    likedShares.value = likedShares.value.filter(s => s.share_id !== shareId)
+  } catch (err: any) {
+    alert(err.message || '移除失败')
+  }
+}
+
 // ==================== IndexedDB 缩略图缓存 ====================
 const { getThumb, cacheShareThumbnails } = useThumbnailCache()
 
@@ -1206,6 +1225,9 @@ watch(activeTab, (tab) => {
                 @click="router.push(`/share/${share.share_id}`)"
                 class="item-card"
               />
+              <div class="card-actions-bar">
+                <button class="card-action-btn card-delete-btn" @click.stop="unlikeShare(share.share_id, $event)">移除</button>
+              </div>
             </div>
           </template>
           <div v-else-if="loadingLiked" class="empty-placeholder-list">
