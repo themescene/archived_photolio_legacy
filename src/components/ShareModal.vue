@@ -477,6 +477,7 @@ const populateEditFields = () => {
     editH1.value = ep.copywriting.h1 || ''
     editH2.value = ep.copywriting.h2 || ''
     editBody.value = ep.copywriting.body || ''
+    _originalEditBody.value = editBody.value
     editTemplate.value = ep.template_id as TemplateId || 'food'
     editAudioUrl.value = ep.audio_url || ''
     editImages.value = [...(ep.images || [])].sort((a, b) => a.display_order - b.display_order)
@@ -587,6 +588,7 @@ const saveEdit = async () => {
     })
     const j = await res.json()
     if (j.status === 'success') {
+      _originalEditBody.value = editBody.value  // 保存成功后重置脏状态
       editSuccess.value = true
       emit('updated')
       setTimeout(() => { editSuccess.value = false }, 2500)
@@ -912,16 +914,40 @@ const formatDate = (iso: string) => {
   } catch { return iso }
 }
 
+// ==================== 未保存退出提示 ====================
+/** 编辑 Tab 加载时的原始 body，用于判断是否有未保存修改 */
+const _originalEditBody = ref('')
+
+/** 编辑模式下内容发生了变化 */
+const isEditDirty = computed(() =>
+  activeTab.value === 'edit' && editBody.value !== _originalEditBody.value
+)
+
+const _smBeforeUnloadHandler = (e: BeforeUnloadEvent) => {
+  e.preventDefault()
+  e.returnValue = ''
+}
+
+watch(isEditDirty, (dirty) => {
+  if (dirty) {
+    window.addEventListener('beforeunload', _smBeforeUnloadHandler)
+  } else {
+    window.removeEventListener('beforeunload', _smBeforeUnloadHandler)
+  }
+})
+
 // 关闭时清理
 const handleClose = async () => {
   if (_styleAbort) _styleAbort.abort()
   if (isRecording.value) stopRecording()
+  window.removeEventListener('beforeunload', _smBeforeUnloadHandler)
   await releaseEditLock()
   emit('close')
 }
 
 onUnmounted(async () => {
   if (_styleAbort) _styleAbort.abort()
+  window.removeEventListener('beforeunload', _smBeforeUnloadHandler)
   await releaseEditLock()
 })
 </script>

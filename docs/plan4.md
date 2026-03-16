@@ -340,7 +340,7 @@
 
 ### L 阶段：未保存退出提示 + 草稿缓存
 
-- [ ] **L1** · beforeunload 退出提示
+- [x] **L1** · beforeunload 退出提示 ✓ done
   - 文件：`src/views/UploadView.vue`、`src/components/ShareModal.vue`
   - 改动：
     1. `UploadView.vue`：新增 `isDirty` computed（COMPOSE 阶段 + 有文本/媒体变更）；`watch(isDirty)` 注册/移除 `window.onbeforeunload`
@@ -518,8 +518,9 @@ F/G/H/I 四个阶段互相独立，可并行开发。
 - J2 — 前端自邀请提示（is_self: true 时显示 toast "这是你自己的片语哦"，不设置 pendingGroupId，不显示加入横幅）
 - K1 — 播放器"续写一章"按钮（PlayView + SharePlayView ctrl-footer 新增按钮，群组模式+已登录时显示，点击设置 pendingGroupId 并跳转上传）
 - K2 — ShareModal 储存范围下拉编辑（复选框升级为三选下拉：仅群组/我的片语+群组/脱离群组设为私立；后端新增 PUT /api/share/:id/leave-group 接口，群组 repo 新增 delete_group 方法）
+- L1 — beforeunload 退出提示（UploadView COMPOSE/UPLOAD 阶段有内容时 + ShareModal 编辑模式有未保存修改时，关闭/刷新页面弹出浏览器确认框）
 
-**下一次执行**：L1 — beforeunload 退出提示
+**下一次执行**：L2 — Vue Router 路由守卫
 
 ---
 

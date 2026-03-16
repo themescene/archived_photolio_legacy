@@ -941,6 +941,33 @@ const startNewPianyu = () => {
   currentView.value = 'UPLOAD'
 }
 
+// ==================== 未保存退出提示 ====================
+/** COMPOSE/UPLOAD 阶段且有内容变更时视为"脏"状态 */
+const isDirty = computed(() => {
+  if (currentView.value === 'HOME') return false
+  // UPLOAD 阶段：已选择了媒体文件
+  if (currentView.value === 'UPLOAD' && selectedMediaFiles.value.length > 0) return true
+  // COMPOSE 阶段：有文本内容或已上传媒体
+  if (currentView.value === 'COMPOSE') {
+    return !!(textContent.value.trim() || selectedMediaFiles.value.length > 0)
+  }
+  return false
+})
+
+const _beforeUnloadHandler = (e: BeforeUnloadEvent) => {
+  e.preventDefault()
+  // 现代浏览器会忽略自定义 message，只显示默认提示
+  e.returnValue = ''
+}
+
+watch(isDirty, (dirty) => {
+  if (dirty) {
+    window.addEventListener('beforeunload', _beforeUnloadHandler)
+  } else {
+    window.removeEventListener('beforeunload', _beforeUnloadHandler)
+  }
+})
+
 // ==================== 生命周期 ====================
 onMounted(() => {
   bgTimer = window.setInterval(() => {
@@ -969,6 +996,7 @@ onUnmounted(() => {
   if (bgTimer) clearInterval(bgTimer)
   // 录音清理由 useRecorder composable 的 onUnmounted 负责
   selectedMediaFiles.value.forEach(m => URL.revokeObjectURL(m.previewUrl))
+  window.removeEventListener('beforeunload', _beforeUnloadHandler)
 })
 
 watch(() => authStore.isLoggedIn, (val) => {
