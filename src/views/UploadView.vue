@@ -336,6 +336,11 @@ const handleMediaSelect = async (event: Event) => {
     reportStore.personalPinned = true
   }
 
+  // 确保 rounds 不为空（即使只上传视频），让 generateReport 不会因 rounds.length===0 报错
+  if (!reportStore.currentRound) {
+    reportStore.initNewRound()
+  }
+
   const firstImageItem = selectedMediaFiles.value.find(m => m.type === 'image')
   const firstImageIdx = selectedMediaFiles.value.findIndex(m => m.type === 'image')
 
@@ -818,6 +823,13 @@ const _setupRoundForGeneration = () => {
       image_index: 0,
       ocr_text: imageAnalysis.value.ocr_text || '',
       visual_tags: imageAnalysis.value.visual_tags || [],
+    }]
+  } else if (reportStore.currentRound.image_urls?.length) {
+    // AI 分析未完成但图片已上传：设置空 tags，LLM 仍可根据文本内容生成报告
+    reportStore.currentRound.image_tags = [{
+      image_index: 0,
+      ocr_text: '',
+      visual_tags: [],
     }]
   }
 }
