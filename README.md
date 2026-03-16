@@ -388,6 +388,18 @@ ZHIPU_API_KEY=你的智谱APIKey
 
 ---
 
+## 后端超时与错误处理
+
+后端 AI 接口（`analyze-image`、`generate-report`、`apply-style`）均有超时保护，超时后返回 HTTP **504**。前端应注意处理此状态码：
+
+- `analyze-image` 超时时，响应仍包含 `data.image_url`（图片已上传成功），前端可提示用户重试分析
+- `generate-report` 超时时，前端应提示用户稍后重试
+- `apply-style` 为 SSE 流式接口，超时由 SDK 层处理，前端通过 `type: "error"` 事件感知
+
+> 背景：2026-03-12 生产环境发生 worker 死循环事故（DashScope API 调用未设超时，客户端断连后 worker 空转），后已在后端全链路加入超时保护，详见后端 README。
+
+---
+
 ## 推荐开发环境
 
 - **编辑器**：VS Code + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) 扩展（禁用 Vetur）
