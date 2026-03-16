@@ -910,10 +910,20 @@ const handleFinish = async () => {
 
 // ==================== 返回处理 ====================
 const goBack = () => {
-  if (currentView.value === 'COMPOSE') {
-    currentView.value = 'UPLOAD'
-  } else if (currentView.value === 'UPLOAD') {
-    currentView.value = 'HOME'
+  if (currentView.value === 'COMPOSE' || currentView.value === 'UPLOAD') {
+    // 有未保存内容时，确认并保存草稿
+    if (isDirty.value) {
+      if (!window.confirm('确认退出吗？你的修改尚未保存')) return
+      const serverUrls = additionalMediaItems.value.map(m => m.url)
+      const epUrls = reportStore.reportData?.episodes[0]?.images.map(img => img.image_url) || []
+      reportStore.saveDraft(
+        textContent.value,
+        [...new Set([...epUrls, ...serverUrls])],
+        selectedTemplate.value,
+        activeStyle.value
+      )
+    }
+    currentView.value = currentView.value === 'COMPOSE' ? 'UPLOAD' : 'HOME'
   }
 }
 
