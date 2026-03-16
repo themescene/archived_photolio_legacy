@@ -401,6 +401,13 @@ const goBack = () => {
   router.push('/')
 }
 
+const goAddChapter = () => {
+  if (groupId.value) {
+    reportStore.pendingGroupId = groupId.value
+  }
+  router.push('/?action=upload')
+}
+
 const refreshReportData = async () => {
   if (!shareInfo.value) return
   const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || '/api'
@@ -680,6 +687,7 @@ onMounted(() => {
             邀 TA 查看
           </button>
           <button v-if="shareInfo" @click="showInviteEditModal = true" class="ctrl-btn share-manage-btn">邀 TA 共创</button>
+          <button v-if="isGroupMode && authStore.isLoggedIn" @click="goAddChapter" class="ctrl-btn add-chapter-btn">续写一章</button>
         </div>
       </div>
     </div>
@@ -1204,6 +1212,8 @@ onMounted(() => {
 .edit-btn:hover:not(:disabled) { background: rgba(245,158,11,0.2); }
 .share-manage-btn { font-size: 0.78rem; padding: 0.35rem 0.75rem; background: rgba(16,185,129,0.1); border-color: rgba(16,185,129,0.3); color: #047857; }
 .share-manage-btn:hover:not(:disabled) { background: rgba(16,185,129,0.2); }
+.add-chapter-btn { font-size: 0.78rem; padding: 0.35rem 0.75rem; background: rgba(102,126,234,0.1); border-color: rgba(102,126,234,0.3); color: rgba(67,97,238,0.9); }
+.add-chapter-btn:hover:not(:disabled) { background: rgba(102,126,234,0.2); }
 .share-action-row { display: flex; gap: 0.5rem; justify-content: center; margin-top: 0.5rem; }
 .login-hint-btn { font-size: 0.78rem; padding: 0.35rem 0.75rem; background: rgba(245,158,11,0.1); border-color: rgba(245,158,11,0.3); color: #b45309; }
 .login-hint-btn:hover:not(:disabled) { background: rgba(245,158,11,0.2); }

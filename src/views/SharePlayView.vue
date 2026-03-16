@@ -384,6 +384,13 @@ const goCreateMemory = () => {
   router.push('/?action=upload')
 }
 
+const goAddChapter = () => {
+  if (groupId.value) {
+    reportStore.pendingGroupId = groupId.value
+  }
+  router.push('/?action=upload')
+}
+
 const loadReport = async () => {
   try {
     const response = await fetch(`${apiBaseUrl}/share/${props.shareId}`)
@@ -672,6 +679,7 @@ onMounted(async () => {
             <button v-if="editPerms?.can_edit" @click="openShareModal('share')" class="ctrl-btn share-manage-btn">分享</button>
             <button v-if="authStore.isLoggedIn && !editPerms?.is_owner && !savedToCollection" @click="saveToCollection" class="ctrl-btn collect-btn" :disabled="isSavingToCollection">{{ isSavingToCollection ? '点赞中...' : '点赞' }}</button>
             <span v-if="savedToCollection" class="ctrl-saved-hint">已点赞 · 可在主页「我赞过的」里找到</span>
+            <button v-if="isGroupMode && authStore.isLoggedIn" @click="goAddChapter" class="ctrl-btn add-chapter-btn">续写一章</button>
             <a href="/?action=upload" class="ctrl-btn create-btn">创建我的回忆</a>
           </div>
         </div>
@@ -1010,6 +1018,8 @@ onMounted(async () => {
 .share-manage-btn:hover:not(:disabled) { background: rgba(16,185,129,0.2); }
 .collect-btn { font-size: 0.78rem; padding: 0.35rem 0.75rem; background: rgba(139,92,246,0.1); border-color: rgba(139,92,246,0.3); color: #6d28d9; }
 .collect-btn:hover:not(:disabled) { background: rgba(139,92,246,0.2); }
+.add-chapter-btn { font-size: 0.78rem; padding: 0.35rem 0.75rem; background: rgba(102,126,234,0.1); border-color: rgba(102,126,234,0.3); color: rgba(67,97,238,0.9); }
+.add-chapter-btn:hover:not(:disabled) { background: rgba(102,126,234,0.2); }
 .ctrl-saved-hint { font-size: 0.72rem; color: #047857; padding: 0 0.25rem; }
 
 /* ── 邀请码登录弹窗 ── */

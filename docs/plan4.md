@@ -318,7 +318,7 @@
 
 ### K 阶段：追加章节入口 + 储存范围编辑
 
-- [ ] **K1** · 播放器"续写一章"按钮
+- [x] **K1** · 播放器"续写一章"按钮 ✓ done
   - 文件：`src/views/PlayView.vue`、`src/views/SharePlayView.vue`
   - 改动：
     1. 在按钮区新增"续写一章"按钮（条件：`isGroupMode && authStore.isLoggedIn`）
@@ -516,8 +516,9 @@ F/G/H/I 四个阶段互相独立，可并行开发。
 - I1 — 评论区和按钮区统一浅色（CommentSection 默认浅色主题，删除 PlayView/SharePlayView 所有模板特定评论区覆盖CSS，控制栏统一浅灰背景+深色文字按钮）
 - J1 — 后端 join-group 自邀请检测（requesting_user_id == creator_user_id 时返回 is_self: true，不创建新数据）
 - J2 — 前端自邀请提示（is_self: true 时显示 toast "这是你自己的片语哦"，不设置 pendingGroupId，不显示加入横幅）
+- K1 — 播放器"续写一章"按钮（PlayView + SharePlayView ctrl-footer 新增按钮，群组模式+已登录时显示，点击设置 pendingGroupId 并跳转上传）
 
-**下一次执行**：K1 — 播放器"续写一章"按钮
+**下一次执行**：K2 — ShareModal 储存范围下拉编辑
 
 ---
 
