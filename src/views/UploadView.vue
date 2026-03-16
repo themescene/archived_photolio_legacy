@@ -1253,6 +1253,21 @@ watch(activeTab, (tab) => {
 
       <UploadDropzone v-if="currentView === 'UPLOAD'" @file-change="handleMediaSelect" />
 
+      <!-- 上传页底部：原图模式快捷开关 -->
+      <div v-if="currentView === 'UPLOAD'" class="upload-settings-bar">
+        <button
+          class="upload-settings-toggle"
+          :class="{ on: reportStore.originalQuality }"
+          @click="reportStore.originalQuality = !reportStore.originalQuality; if (reportStore.originalQuality) fetchOriginalQualityUsage()"
+        >
+          <span class="upload-settings-icon">⚙</span>
+          <span>原图模式{{ reportStore.originalQuality ? ' · 已开启' : '' }}</span>
+        </button>
+        <span v-if="reportStore.originalQuality && originalQualityUsage" class="upload-settings-usage">
+          今日剩余 {{ originalQualityUsage.limit - originalQualityUsage.used_today }}/{{ originalQualityUsage.limit }} 次
+        </span>
+      </div>
+
       <main v-if="currentView === 'COMPOSE'" class="view-container compose-view">
         <!-- 媒体预览 + AI引导（提取至 MediaAiPanel 组件） -->
         <MediaAiPanel
