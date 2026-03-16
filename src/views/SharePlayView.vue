@@ -24,6 +24,7 @@ const reportStore = useReportStore()
 const reportData = ref<AnnualReportData | null>(null)
 const isLoading = ref(true)
 const loadError = ref('')
+const showOriginalQualityTip = ref(false)
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || '/api'
 
@@ -385,9 +386,7 @@ const goCreateMemory = () => {
 }
 
 const goAddChapter = () => {
-  if (groupId.value) {
-    reportStore.pendingGroupId = groupId.value
-  }
+  reportStore.pendingGroupId = groupId.value || props.shareId || ''
   router.push('/?action=upload')
 }
 
@@ -401,6 +400,11 @@ const loadReport = async () => {
     const result = await response.json()
     if (result.status === 'success' && result.data?.report) {
       reportData.value = result.data.report
+      // 原图模式提示
+      if (result.data.original_quality) {
+        showOriginalQualityTip.value = true
+        setTimeout(() => { showOriginalQualityTip.value = false }, 3000)
+      }
       // 加载群组上下文（同群组章节切换时复用已有 groupMemories，避免重复请求）
       const gid = result.data.group_id || null
       if (gid) {
@@ -457,6 +461,13 @@ onMounted(async () => {
 
 <template>
   <div class="play-container">
+
+    <!-- 原图模式提示 -->
+    <Transition name="fade">
+      <div v-if="showOriginalQualityTip" class="original-quality-tip" @click="showOriginalQualityTip = false">
+        已开启原图模式，加载可能较慢，请保持网络通畅
+      </div>
+    </Transition>
 
     <!-- 邀请码错误 Toast -->
     <Transition name="fade">
@@ -679,7 +690,7 @@ onMounted(async () => {
             <button v-if="editPerms?.can_edit" @click="openShareModal('share')" class="ctrl-btn share-manage-btn">分享</button>
             <button v-if="authStore.isLoggedIn && !editPerms?.is_owner && !savedToCollection" @click="saveToCollection" class="ctrl-btn collect-btn" :disabled="isSavingToCollection">{{ isSavingToCollection ? '点赞中...' : '点赞' }}</button>
             <span v-if="savedToCollection" class="ctrl-saved-hint">已点赞 · 可在主页「我赞过的」里找到</span>
-            <button v-if="isGroupMode && authStore.isLoggedIn" @click="goAddChapter" class="ctrl-btn add-chapter-btn">续写一章</button>
+            <button v-if="(isGroupMode || editPerms?.is_owner) && authStore.isLoggedIn" @click="goAddChapter" class="ctrl-btn add-chapter-btn">续写一章</button>
             <a href="/?action=upload" class="ctrl-btn create-btn">创建我的回忆</a>
           </div>
         </div>
@@ -1080,6 +1091,23 @@ onMounted(async () => {
   white-space: nowrap;
   cursor: pointer;
   box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+  backdrop-filter: blur(8px);
+}
+
+.original-quality-tip {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9999;
+  background: rgba(59, 130, 246, 0.92);
+  color: #fff;
+  padding: 10px 20px;
+  border-radius: 24px;
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.2);
   backdrop-filter: blur(8px);
 }
 

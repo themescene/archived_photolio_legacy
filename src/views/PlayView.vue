@@ -402,9 +402,7 @@ const goBack = () => {
 }
 
 const goAddChapter = () => {
-  if (groupId.value) {
-    reportStore.pendingGroupId = groupId.value
-  }
+  reportStore.pendingGroupId = groupId.value || shareInfo.value?.share_id || ''
   router.push('/?action=upload')
 }
 
@@ -687,7 +685,7 @@ onMounted(() => {
             邀 TA 查看
           </button>
           <button v-if="shareInfo" @click="showInviteEditModal = true" class="ctrl-btn share-manage-btn">邀 TA 共创</button>
-          <button v-if="isGroupMode && authStore.isLoggedIn" @click="goAddChapter" class="ctrl-btn add-chapter-btn">续写一章</button>
+          <button v-if="shareInfo && authStore.isLoggedIn" @click="goAddChapter" class="ctrl-btn add-chapter-btn">续写一章</button>
         </div>
       </div>
     </div>
