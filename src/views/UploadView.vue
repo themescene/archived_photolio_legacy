@@ -911,17 +911,9 @@ const handleFinish = async () => {
 // ==================== 返回处理 ====================
 const goBack = () => {
   if (currentView.value === 'COMPOSE' || currentView.value === 'UPLOAD') {
-    // 有未保存内容时，确认并保存草稿
+    // 有未保存内容时，确认退出
     if (isDirty.value) {
       if (!window.confirm('确认退出吗？你的修改尚未保存')) return
-      const serverUrls = additionalMediaItems.value.map(m => m.url)
-      const epUrls = reportStore.reportData?.episodes[0]?.images.map(img => img.image_url) || []
-      reportStore.saveDraft(
-        textContent.value,
-        [...new Set([...epUrls, ...serverUrls])],
-        selectedTemplate.value,
-        activeStyle.value
-      )
     }
     currentView.value = currentView.value === 'COMPOSE' ? 'UPLOAD' : 'HOME'
   }
@@ -990,71 +982,20 @@ const _beforeUnloadHandler = (e: BeforeUnloadEvent) => {
   if (isFinishing.value) return
   e.preventDefault()
   e.returnValue = ''
-  // 退出前保存草稿到 localStorage
-  if (isDirty.value) {
-    const serverUrls = additionalMediaItems.value.map(m => m.url)
-    // 如果 report 已有 episode images，也收集服务器 URL
-    const epUrls = reportStore.reportData?.episodes[0]?.images.map(img => img.image_url) || []
-    reportStore.saveDraft(
-      textContent.value,
-      [...new Set([...epUrls, ...serverUrls])],
-      selectedTemplate.value,
-      activeStyle.value
-    )
-  }
 }
 
-// ── 草稿恢复 ──
-const savedDraft = ref(reportStore.loadDraft())
+// ── 草稿恢复（暂时禁用，媒体恢复尚不完善）──
+// const savedDraft = ref(reportStore.loadDraft())
+// const formatDraftTime = (ts: number) => {
+//   const d = new Date(ts)
+//   return d.toLocaleString('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+// }
+// const restoreDraft = () => { ... }  // TODO: 完善媒体恢复后重新启用
 
-const formatDraftTime = (ts: number) => {
-  const d = new Date(ts)
-  return d.toLocaleString('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
-}
-
-const restoreDraft = () => {
-  if (!savedDraft.value) return
-  const draft = savedDraft.value
-  // 重置 store 并进入 COMPOSE
-  reportStore.reset()
-  reportStore.initNewRound()
-  if (draft.groupId) {
-    reportStore.pendingGroupId = draft.groupId
-  }
-  if (draft.templateType) {
-    reportStore.preferredTemplate = draft.templateType as any
-  }
-  if (draft.activeStyle) {
-    activeStyle.value = draft.activeStyle as any
-    reportStore.selectedStyle = draft.activeStyle as any
-  }
-  // 清理旧预览 URL
-  selectedMediaFiles.value.forEach(m => URL.revokeObjectURL(m.previewUrl))
-  selectedMediaFiles.value = []
-  additionalMediaItems.value = []
-  // 恢复服务器 URL 作为额外媒体（这些图片已上传到服务器）
-  if (draft.serverImageUrls.length > 0) {
-    additionalMediaItems.value = draft.serverImageUrls.map((url, i) => ({
-      url,
-      media_type: 'image' as const,
-      display_order: i
-    }))
-  }
-  currentView.value = 'COMPOSE'
-  // 恢复文本（需等 DOM 更新）
-  nextTick(() => {
-    initSegmentsFromText(draft.text)
-    renderEditor()
-  })
-  // 清除草稿
-  reportStore.clearDraft()
-  savedDraft.value = null
-}
-
-const deleteDraft = () => {
-  reportStore.clearDraft()
-  savedDraft.value = null
-}
+// const deleteDraft = () => {
+//   reportStore.clearDraft()
+//   savedDraft.value = null
+// }
 
 watch(isDirty, (dirty) => {
   if (dirty) {
@@ -1066,19 +1007,7 @@ watch(isDirty, (dirty) => {
 
 onBeforeRouteLeave(() => {
   if (isDirty.value && !isFinishing.value) {
-    const leave = window.confirm('确认退出吗？你的修改尚未保存')
-    if (leave) {
-      // 用户确认离开，保存草稿到 localStorage
-      const serverUrls = additionalMediaItems.value.map(m => m.url)
-      const epUrls = reportStore.reportData?.episodes[0]?.images.map(img => img.image_url) || []
-      reportStore.saveDraft(
-        textContent.value,
-        [...new Set([...epUrls, ...serverUrls])],
-        selectedTemplate.value,
-        activeStyle.value
-      )
-    }
-    return leave
+    return window.confirm('确认退出吗？你的修改尚未保存')
   }
 })
 
@@ -1153,15 +1082,15 @@ watch(activeTab, (tab) => {
 
         <NewPianyuCard @new-pianyu="startNewPianyu" />
 
-        <!-- ── 草稿恢复卡片 ── -->
-        <div v-if="savedDraft" class="pending-preview-card draft-card" @click="restoreDraft">
+        <!-- ── 草稿恢复卡片（暂时禁用，媒体恢复尚不完善）── -->
+        <!-- <div v-if="savedDraft" class="pending-preview-card draft-card" @click="restoreDraft">
           <button class="draft-close-btn" @click.stop="deleteDraft" aria-label="删除草稿">✕</button>
           <div class="pending-preview-inner">
             <div class="pending-badge draft-badge">草稿</div>
             <div class="pending-title">{{ savedDraft.text.slice(0, 40) || '未命名草稿' }}{{ savedDraft.text.length > 40 ? '...' : '' }}</div>
             <div class="pending-hint">{{ formatDraftTime(savedDraft.timestamp) }} · 本地缓存，更换设备或清空浏览器数据后将消失</div>
           </div>
-        </div>
+        </div> -->
 
         <button @click="startCoupletGame" class="action-card-btn couplet-card">
           <div class="card-text">
