@@ -386,7 +386,11 @@ const goCreateMemory = () => {
 }
 
 const goAddChapter = () => {
-  reportStore.pendingGroupId = groupId.value || props.shareId || ''
+  const gid = groupId.value || props.shareId || ''
+  const gname = groupMemories.value[0]?.title || reportData.value?.report_title || null
+  reportStore.reset()
+  reportStore.pendingGroupId = gid
+  reportStore.pendingGroupName = gname
   router.push('/?action=upload')
 }
 

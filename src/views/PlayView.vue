@@ -403,7 +403,11 @@ const goBack = () => {
 }
 
 const goAddChapter = () => {
-  reportStore.pendingGroupId = groupId.value || shareInfo.value?.share_id || ''
+  const gid = groupId.value || shareInfo.value?.share_id || ''
+  const gname = groupMemories.value[0]?.title || reportData.value?.report_title || null
+  reportStore.reset()
+  reportStore.pendingGroupId = gid
+  reportStore.pendingGroupName = gname
   router.push('/?action=upload')
 }
 

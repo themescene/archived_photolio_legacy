@@ -613,6 +613,10 @@ export const useReportStore = defineStore('report', () => {
     originalQuality.value = false
     autoPlayAudio.value = true
     savedShareId.value = null
+    pendingGroupId.value = null
+    pendingGroupName.value = null
+    personalPinned.value = false
+    authorDisplayName.value = ''
     clearCache()
   }
 

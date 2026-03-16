@@ -160,6 +160,10 @@ const isCoupletShare = (s: ShareListItem) =>
 const myActivities = computed(() => myShares.value.filter(isCoupletShare))
 const myPersonalShares = computed(() => myShares.value.filter(s => !isCoupletShare(s)))
 
+// 私人片语集（solo group）vs 多人群组
+const soloGroups = computed(() => myGroups.value.filter(g => g.is_solo))
+const sharedGroups = computed(() => myGroups.value.filter(g => !g.is_solo))
+
 // 点赞过的（他人片语）
 const likedShares = ref<ShareListItem[]>([])
 const loadingLiked = ref(false)
@@ -1151,6 +1155,15 @@ watch(activeTab, (tab) => {
             </div>
           </div>
 
+          <!-- 私人片语集文件夹 -->
+          <GroupFolderCard
+            v-for="collection in soloGroups"
+            :key="'col-' + collection.group_id"
+            :group="collection"
+            @share="onGroupShare"
+            @delete="onGroupDelete"
+          />
+
           <template v-if="authStore.isLoggedIn && myPersonalShares.length > 0">
             <div v-for="share in myPersonalShares" :key="share.share_id" class="card-wrapper">
               <CollectionCard
@@ -1166,7 +1179,7 @@ watch(activeTab, (tab) => {
               </div>
             </div>
           </template>
-          <div v-else-if="!reportStore.reportData" class="empty-placeholder-list">
+          <div v-else-if="!reportStore.reportData && soloGroups.length === 0" class="empty-placeholder-list">
              <div class="dummy-card"></div>
              <div class="dummy-card"></div>
           </div>
@@ -1220,9 +1233,9 @@ watch(activeTab, (tab) => {
 
         <!-- ── 群组·片语集 Tab ── -->
         <div v-show="activeTab === 'groups'" class="shares-list-flow">
-          <template v-if="authStore.isLoggedIn && myGroups.length > 0">
+          <template v-if="authStore.isLoggedIn && sharedGroups.length > 0">
             <GroupFolderCard
-              v-for="group in myGroups"
+              v-for="group in sharedGroups"
               :key="group.group_id"
               :group="group"
               @share="onGroupShare"

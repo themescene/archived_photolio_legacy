@@ -287,6 +287,7 @@ export interface GroupInfo {
   cover_url: string
   latest_created_at: string
   my_role: 'creator' | 'member'
+  is_solo?: boolean           // true = 仅自己的内容（私人片语集）
 }
 
 export interface GroupMemory {
