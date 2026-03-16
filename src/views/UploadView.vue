@@ -160,8 +160,21 @@ const isCoupletShare = (s: ShareListItem) =>
 const myActivities = computed(() => myShares.value.filter(isCoupletShare))
 const myPersonalShares = computed(() => myShares.value.filter(s => !isCoupletShare(s)))
 
-// 私人片语集（仅自己内容的 group）— 显示在"我的片语" Tab
-const soloGroups = computed(() => myGroups.value.filter(g => g.is_solo))
+// "我的片语" Tab 合并列表：个人片语 + 私人片语集 + 选了"两边都放"的群组，按时间混排
+type PersonalItem = { type: 'share'; data: ShareListItem; time: string } | { type: 'folder'; data: GroupInfo; time: string }
+const personalItems = computed<PersonalItem[]>(() => {
+  const items: PersonalItem[] = []
+  for (const s of myPersonalShares.value) {
+    items.push({ type: 'share', data: s, time: s.created_at || '' })
+  }
+  for (const g of myGroups.value) {
+    if (g.is_solo || g.has_personal_pinned) {
+      items.push({ type: 'folder', data: g, time: g.latest_created_at || '' })
+    }
+  }
+  items.sort((a, b) => b.time.localeCompare(a.time))
+  return items
+})
 
 // 点赞过的（他人片语）
 const likedShares = ref<ShareListItem[]>([])
@@ -1154,31 +1167,31 @@ watch(activeTab, (tab) => {
             </div>
           </div>
 
-          <!-- 私人片语集文件夹 -->
-          <GroupFolderCard
-            v-for="collection in soloGroups"
-            :key="'col-' + collection.group_id"
-            :group="collection"
-            @share="onGroupShare"
-            @delete="onGroupDelete"
-          />
-
-          <template v-if="authStore.isLoggedIn && myPersonalShares.length > 0">
-            <div v-for="share in myPersonalShares" :key="share.share_id" class="card-wrapper">
-              <CollectionCard
-                :title="share.report_title"
-                :subtitle="share.subtitle || share.created_at?.slice(0, 10)"
-                :cover-image="share.cover_image"
-                @click="router.push(`/share/${share.share_id}`)"
-                class="item-card"
+          <!-- 片语 + 私人片语集 按时间混排 -->
+          <template v-if="authStore.isLoggedIn && personalItems.length > 0">
+            <template v-for="item in personalItems" :key="item.type === 'share' ? item.data.share_id : 'col-' + item.data.group_id">
+              <GroupFolderCard
+                v-if="item.type === 'folder'"
+                :group="item.data"
+                @share="onGroupShare"
+                @delete="onGroupDelete"
               />
-              <div class="card-actions-bar">
-                <button class="card-action-btn card-share-btn" @click.stop="openSharePanel(share, $event)">分享</button>
-                <button class="card-action-btn card-delete-btn" @click.stop="confirmDeleteShare(share.share_id, $event)">删除</button>
+              <div v-else class="card-wrapper">
+                <CollectionCard
+                  :title="item.data.report_title"
+                  :subtitle="item.data.subtitle || item.data.created_at?.slice(0, 10)"
+                  :cover-image="item.data.cover_image"
+                  @click="router.push(`/share/${item.data.share_id}`)"
+                  class="item-card"
+                />
+                <div class="card-actions-bar">
+                  <button class="card-action-btn card-share-btn" @click.stop="openSharePanel(item.data, $event)">分享</button>
+                  <button class="card-action-btn card-delete-btn" @click.stop="confirmDeleteShare(item.data.share_id, $event)">删除</button>
+                </div>
               </div>
-            </div>
+            </template>
           </template>
-          <div v-else-if="!reportStore.reportData && soloGroups.length === 0" class="empty-placeholder-list">
+          <div v-else-if="!reportStore.reportData" class="empty-placeholder-list">
              <div class="dummy-card"></div>
              <div class="dummy-card"></div>
           </div>

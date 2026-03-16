@@ -288,6 +288,7 @@ export interface GroupInfo {
   latest_created_at: string
   my_role: 'creator' | 'member'
   is_solo?: boolean           // true = 仅自己的内容（私人片语集）
+  has_personal_pinned?: boolean // true = 用户选过"两边都放"
 }
 
 export interface GroupMemory {
