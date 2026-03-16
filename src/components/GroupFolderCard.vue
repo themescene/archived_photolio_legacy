@@ -16,11 +16,11 @@ const emit = defineEmits<{
 const themeStore = useThemeStore()
 const router = useRouter()
 
-/** 人数标签：有上限显示 (N/M)，无上限显示 (N) */
+/** 人数标签：有上限显示 N/M人，无上限显示 N人 */
 const memberLabel = computed(() => {
   const n = props.group.member_count
   const m = props.group.max_members
-  return m != null ? `(${n}/${m})` : `(${n})`
+  return m != null ? `${n}/${m}人` : `${n}人`
 })
 
 function goToGroup() {
@@ -159,19 +159,19 @@ function onDelete(e: MouseEvent) {
   background: linear-gradient(to right, rgba(0, 0, 0, 0.75) 0%, rgba(0, 0, 0, 0.45) 50%, transparent 100%);
 }
 
-/* 人数标签 */
+/* 人数角标 pill badge */
 .member-label {
   position: absolute;
   top: 0.6rem;
   right: 0.75rem;
   z-index: 4;
-  font-size: 0.78rem;
+  font-size: 14px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.9);
-  background: rgba(0, 0, 0, 0.35);
-  padding: 0.15rem 0.45rem;
-  border-radius: 999px;
-  backdrop-filter: blur(4px);
+  color: #374151;
+  background: rgba(255, 255, 255, 0.85);
+  padding: 2px 10px;
+  border-radius: 12px;
+  backdrop-filter: blur(8px);
 }
 
 /* 内容区 */

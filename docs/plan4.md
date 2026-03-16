@@ -272,7 +272,7 @@
 
 ### H 阶段：群组角标样式重设计
 
-- [ ] **H1** · 重构 GroupFolderCard 人数角标
+- [x] **H1** · 重构 GroupFolderCard 人数角标 ✓ done
   - 文件：`src/components/GroupFolderCard.vue`
   - 改动：
     1. `memberLabel` computed 改为 `N人` 或 `N/M人` 格式（去掉括号）
@@ -507,9 +507,11 @@ F/G/H/I 四个阶段互相独立，可并行开发。
 
 ## 当前状态
 
-**已完成**：F1 — ShareCard THEMES 同步为浅色配色（food/work/sports/entertainment/hobby 全部更新为对应模板实际浅色，副标题色统一 #6b7280）
+**已完成**：
+- F1 — ShareCard THEMES 同步为浅色配色
+- H1 — GroupFolderCard 人数角标重构为 pill badge（去括号改 `N人` 格式，半透明白底深色文字）
 
-**下一次执行**：G1 — 修改 handleFinish() 彻底解耦文风滤镜（由其他对话执行）
+**下一次执行**：J1 — 后端 join-group 自邀请检测
 
 ---
 
