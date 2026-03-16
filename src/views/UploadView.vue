@@ -496,8 +496,6 @@ const errorMessage = ref('')
 
 // 当前激活的文风（null = 原文模式）
 const activeStyle = ref<StyleKey | null>(null)
-// 上次生成报告时使用的 textContent 快照（用于完成键检测用户后续编辑幅度）
-let _generatedTextSnapshot = ''
 // 是否在后台报告生成完成后自动导航（供完成键触发的重新生成使用）
 let _navigateWhenReady = false
 // 是否正在应用文风（流式中）
@@ -755,8 +753,6 @@ const _setupRoundForGeneration = () => {
     ? segments.value.map(s => s.originalContent).join('\n')
     : (originalText.value || textContent.value)
   reportStore.currentRound.asr_text = rawForGeneration
-  // 快照依然用当前展示内容（含文风），供"完成键"检测后续编辑幅度
-  _generatedTextSnapshot = textContent.value
   // 从 analyzeImage 的结果构造 image_tags（visual_tags + ocr_text）
   if (imageAnalysis.value) {
     reportStore.currentRound.image_tags = [{
@@ -859,43 +855,24 @@ const handleFinish = async () => {
     setTimeout(() => { showMediaHint.value = false }, 4000)
   }
 
-  // 报告已预生成（样式 tab 点击后自动生成）→ 检查用户是否有后续编辑
+  // 报告已预生成（样式 tab 点击后自动生成）→ 直接用当前文字更新 episode body
   if (reportStore.reportData) {
     syncTextContent()  // 先同步 contenteditable 的最新内容
     if (!textContent.value.trim()) {
       errorMessage.value = '请先录入内容，或选择一个文风'
       return
     }
-    const diff = Math.abs(textContent.value.length - _generatedTextSnapshot.length)
-
-    if (diff < 10) {
-      // 字数变化极小：直接把当前文字写入已有报告的 body，零 AI 调用
-      const ep = findCurrentEp()
-      if (ep) ep.copywriting.body = textContent.value
-      // 并行等待视频（若还在处理），然后跳转
-      if (_additionalMediaUploadPromise.value) {
-        isGenerating.value = true
-        await _additionalMediaUploadPromise.value.catch(() => {})
-        isGenerating.value = false
-      }
-      _patchEpisodeWithAdditionalMedia()
-      router.push('/play')
-    } else {
-      // 字数变化较大（≥10字）：需要重新套当前文风再保存
-      reportStore.reportData = null
-      if (activeStyle.value) {
-        // applyStyleFilter 内部有增量逻辑：只处理无缓存的段落（新录音/新编辑），
-        // 已缓存段落直接复用。不需要在这里清空缓存，否则会导致全量重转——
-        // 已缓存段落会被重新请求一次，制造"连续两次触发同一文风"的现象。
-        const style = activeStyle.value
-        _navigateWhenReady = true  // 告知 _generateReport 转换完成后自动导航
-        await applyStyleFilter(style)
-        // 导航由 _generateReport 内部的 shouldNavigate 完成，此处直接返回
-      } else {
-        // 原文模式：直接用当前文字重新生成
-        await _runGenerateAndNavigate()
-      }
+    // 直接把当前文字写入已有报告的 body，不重新触发文风滤镜
+    const ep = findCurrentEp()
+    if (ep) ep.copywriting.body = textContent.value
+    // 并行等待视频（若还在处理），然后跳转
+    if (_additionalMediaUploadPromise.value) {
+      isGenerating.value = true
+      await _additionalMediaUploadPromise.value.catch(() => {})
+      isGenerating.value = false
     }
+    _patchEpisodeWithAdditionalMedia()
+    router.push('/play')
     return
   }
 

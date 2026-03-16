@@ -259,7 +259,7 @@
 
 ### G 阶段：文风滤镜"完成"按钮解耦
 
-- [ ] **G1** · 修改 handleFinish() 彻底解耦文风滤镜
+- [x] **G1** · 修改 handleFinish() 彻底解耦文风滤镜 ✓ done
   - 文件：`src/views/UploadView.vue`（`handleFinish` 函数，约 850-910 行区域）
   - 改动：
     1. 删除 `diff >= 10 → applyStyleFilter(activeStyle)` 分支
@@ -509,6 +509,7 @@ F/G/H/I 四个阶段互相独立，可并行开发。
 
 **已完成**：
 - F1 — ShareCard THEMES 同步为浅色配色
+- G1 — handleFinish() 解耦文风滤镜（删除 diff>=10 自动重套文风分支，完成按钮永不触发 applyStyleFilter）
 - H1 — GroupFolderCard 人数角标重构为 pill badge（去括号改 `N人` 格式，半透明白底深色文字）
 
 **下一次执行**：J1 — 后端 join-group 自邀请检测
