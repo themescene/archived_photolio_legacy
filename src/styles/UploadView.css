@@ -541,6 +541,145 @@
 .is-light .style-dropdown-item:hover { background: rgba(0,0,0,0.05); }
 .is-light .style-dropdown-item.active { color: rgba(102,126,234,0.9); background: rgba(102,126,234,0.08); font-weight: 600; }
 
+/* ── 文风 + 设置同行布局 ── */
+.style-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+/* ── 设置齿轮按钮 ── */
+.settings-btn-wrapper {
+  position: relative;
+}
+
+.settings-gear-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  font-size: 15px;
+  cursor: pointer;
+  transition: all 0.18s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  line-height: 1;
+}
+.is-dark .settings-gear-btn {
+  color: rgba(255,255,255,0.5);
+  border-color: rgba(255,255,255,0.12);
+}
+.is-dark .settings-gear-btn:hover { background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.8); }
+.is-light .settings-gear-btn {
+  color: rgba(0,0,0,0.4);
+  border-color: rgba(0,0,0,0.1);
+}
+.is-light .settings-gear-btn:hover { background: rgba(0,0,0,0.06); color: rgba(0,0,0,0.7); }
+
+.settings-gear-btn.has-changes {
+  border-color: rgba(102,126,234,0.45);
+  color: rgba(102,126,234,0.85);
+}
+
+/* 设置面板点击外部关闭用透明遮罩 */
+.settings-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 119;
+}
+
+/* ── 设置面板 popover ── */
+.settings-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 260px;
+  border-radius: 14px;
+  padding: 14px 16px;
+  z-index: 120;
+  box-shadow: 0 10px 36px rgba(0,0,0,0.25);
+}
+.is-dark .settings-panel {
+  background: #252530;
+  border: 1px solid rgba(255,255,255,0.12);
+}
+.is-light .settings-panel {
+  background: #fff;
+  border: 1px solid rgba(0,0,0,0.1);
+  box-shadow: 0 10px 36px rgba(0,0,0,0.12);
+}
+
+.settings-panel-title {
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+.is-dark .settings-panel-title { color: rgba(255,255,255,0.9); }
+.is-light .settings-panel-title { color: #1a1a1a; }
+
+/* Toggle 行 */
+.settings-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 0;
+  cursor: pointer;
+}
+.settings-label {
+  font-size: 13px;
+  font-weight: 500;
+}
+.is-dark .settings-label { color: rgba(255,255,255,0.8); }
+.is-light .settings-label { color: #333; }
+
+.settings-checkbox {
+  display: none;
+}
+
+.settings-toggle-track {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  border-radius: 10px;
+  transition: background 0.2s;
+  flex-shrink: 0;
+}
+.is-dark .settings-toggle-track { background: rgba(255,255,255,0.15); }
+.is-light .settings-toggle-track { background: rgba(0,0,0,0.12); }
+.settings-toggle-track.on {
+  background: rgba(102,126,234,0.7) !important;
+}
+
+.settings-toggle-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.2s;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+}
+.settings-toggle-track.on .settings-toggle-thumb {
+  transform: translateX(16px);
+}
+
+.settings-hint {
+  font-size: 11px;
+  line-height: 1.5;
+  margin: 2px 0 10px;
+}
+.is-dark .settings-hint { color: rgba(255,255,255,0.35); }
+.is-light .settings-hint { color: rgba(0,0,0,0.4); }
+
+.settings-template-section {
+  padding-top: 8px;
+  border-top: 1px solid rgba(128,128,128,0.12);
+}
+
 /* 修复浅色模式下 CollectionCard 的背景和文字 */
 .is-light .item-card {
   color: #333 !important;

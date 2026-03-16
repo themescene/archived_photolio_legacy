@@ -415,7 +415,7 @@
   - 验证：API 测试
   - 风险：**中**
 
-- [ ] **N2** · 前端：片语设置面板 UI
+- [x] **N2** · 前端：片语设置面板 UI ✓ done
   - 文件：`src/views/UploadView.vue`、`src/views/UploadView.css`
   - 改动：
     1. 文风下拉选择框右侧新增"设置"按钮（齿轮 icon）
@@ -531,7 +531,9 @@ F/G/H/I 四个阶段互相独立，可并行开发。
 
 - N1 — 后端原图模式字段 + 使用量接口（ShareEntity 新增 original_quality/auto_play_audio 字段；ShareService 新增 get_original_quality_usage 方法 + save_share 每日限额检查；share_controller 新增 GET /api/user/original-quality-usage 路由 + save_share/get_share 传递新字段；media_controller upload-image/upload-video 支持 ?original=true 跳过压缩/转码）
 
-**下一次执行**：N2 — 前端片语设置面板 UI
+- N2 — 前端片语设置面板 UI（report.ts 新增 originalQuality/autoPlayAudio refs + save-share 传递；UploadView 文风下拉右侧齿轮按钮 + popover 面板含原图模式 Toggle + 用量显示 + 语音自动播放 Toggle + 模板选择；UploadView.css 新增设置面板样式）
+
+**下一次执行**：N3 — 前端原图模式上传逻辑
 
 ---
 

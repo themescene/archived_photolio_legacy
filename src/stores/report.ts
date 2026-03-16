@@ -50,6 +50,12 @@ export const useReportStore = defineStore('report', () => {
   // 是否同时固定显示在"我的片语" Tab（group 成员选择"两边都放"时为 true）
   const personalPinned = ref<boolean>(false)
 
+  // 原图模式（图片不压缩、视频高码率）
+  const originalQuality = ref<boolean>(false)
+
+  // 语音自动播放（默认开启）
+  const autoPlayAudio = ref<boolean>(true)
+
   // 当前会话已保存的 share_id（防止 PlayView 多次 mount 重复保存）
   const savedShareId = ref<string | null>(null)
 
@@ -357,7 +363,9 @@ export const useReportStore = defineStore('report', () => {
             cover_thumbnail: coverThumbnail,  // 传递缩略图URL
             ...(pendingGroupId.value ? { group_id: pendingGroupId.value } : {}),
             ...(authorDisplayName.value.trim() ? { author_display_name: authorDisplayName.value.trim() } : {}),
-            ...(personalPinned.value ? { personal_pinned: true } : {})
+            ...(personalPinned.value ? { personal_pinned: true } : {}),
+            ...(originalQuality.value ? { original_quality: true } : {}),
+            ...(autoPlayAudio.value === false ? { auto_play_audio: false } : {})
           })
         })
 
@@ -373,6 +381,8 @@ export const useReportStore = defineStore('report', () => {
           pendingGroupName.value = null
           authorDisplayName.value = ''
           personalPinned.value = false
+          originalQuality.value = false
+          autoPlayAudio.value = true
           savedShareId.value = (result.data as ShareInfo).share_id
           return result.data as ShareInfo
         } else {
@@ -599,6 +609,8 @@ export const useReportStore = defineStore('report', () => {
     reportData.value = null
     isProcessing.value = false
     preferredTemplate.value = null
+    originalQuality.value = false
+    autoPlayAudio.value = true
     savedShareId.value = null
     clearCache()
   }
@@ -647,6 +659,8 @@ export const useReportStore = defineStore('report', () => {
     pendingGroupName,    // 待加入群组名称
     authorDisplayName,   // 自定义署名（留空=用户名，群组模式下显示）
     personalPinned,      // 是否同时显示在"我的片语" Tab
+    originalQuality,     // 原图模式（图片不压缩、视频高码率）
+    autoPlayAudio,       // 语音自动播放（默认 true）
     savedShareId,        // 当前会话已保存的 share_id（防重复保存）
 
     // Computed

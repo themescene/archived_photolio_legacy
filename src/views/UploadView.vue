@@ -617,6 +617,25 @@ const startImmediateASR = async (audioFile: File) => {
 // ── 文风下拉菜单开关 ──
 const styleDropdownOpen = ref(false)
 
+// ── 片语设置面板 ──
+const settingsPanelOpen = ref(false)
+const originalQualityUsage = ref<{ used_today: number; limit: number } | null>(null)
+
+/** 查询原图模式今日用量 */
+const fetchOriginalQualityUsage = async () => {
+  const token = authStore.token
+  if (!token) return
+  try {
+    const res = await fetch(`${API_BASE}/user/original-quality-usage`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    if (res.ok) {
+      const json = await res.json()
+      if (json.status === 'success') originalQualityUsage.value = json.data
+    }
+  } catch { /* 静默 */ }
+}
+
 // ── 模板偏好 ──
 // null 表示"自动"（由 AI 决定），设置后传给后端 preferred_template
 const selectedTemplate = computed({
@@ -1303,34 +1322,88 @@ watch(activeTab, (tab) => {
             ></div>
           </div>
 
-          <!-- ── 文风区：折叠下拉菜单 ── -->
+          <!-- ── 文风区：折叠下拉菜单 + 设置按钮 ── -->
           <div class="style-section">
-            <div class="style-dropdown-wrapper">
-              <button
-                class="style-dropdown-trigger"
-                :class="{ 'is-active': !!activeStyle }"
-                :disabled="styleLoading || isGenerating || asrLoading"
-                @click="styleDropdownOpen = !styleDropdownOpen"
-              >
-                <span class="style-dropdown-label">
-                  文风：{{ activeStyle ? STYLE_LABELS[activeStyle] : '原文' }}
-                </span>
-                <span v-if="styleLoading" class="btn-spinner"></span>
-                <span v-else class="style-dropdown-chevron">{{ styleDropdownOpen ? '▲' : '▼' }}</span>
-              </button>
-              <div v-if="styleDropdownOpen" class="style-dropdown-menu">
+            <div class="style-row">
+              <div class="style-dropdown-wrapper">
                 <button
-                  class="style-dropdown-item"
-                  :class="{ active: !activeStyle }"
-                  @click="switchToOriginal(); styleDropdownOpen = false"
-                >原文</button>
+                  class="style-dropdown-trigger"
+                  :class="{ 'is-active': !!activeStyle }"
+                  :disabled="styleLoading || isGenerating || asrLoading"
+                  @click="styleDropdownOpen = !styleDropdownOpen"
+                >
+                  <span class="style-dropdown-label">
+                    文风：{{ activeStyle ? STYLE_LABELS[activeStyle] : '原文' }}
+                  </span>
+                  <span v-if="styleLoading" class="btn-spinner"></span>
+                  <span v-else class="style-dropdown-chevron">{{ styleDropdownOpen ? '▲' : '▼' }}</span>
+                </button>
+                <div v-if="styleDropdownOpen" class="style-dropdown-menu">
+                  <button
+                    class="style-dropdown-item"
+                    :class="{ active: !activeStyle }"
+                    @click="switchToOriginal(); styleDropdownOpen = false"
+                  >原文</button>
+                  <button
+                    v-for="style in (['家书','独白','给兄弟','给闺蜜'] as StyleKey[])"
+                    :key="style"
+                    class="style-dropdown-item"
+                    :class="{ active: activeStyle === style }"
+                    @click="applyStyleFilter(style); styleDropdownOpen = false"
+                  >{{ STYLE_LABELS[style] }}</button>
+                </div>
+              </div>
+
+              <!-- 设置按钮 -->
+              <div class="settings-btn-wrapper">
                 <button
-                  v-for="style in (['家书','独白','给兄弟','给闺蜜'] as StyleKey[])"
-                  :key="style"
-                  class="style-dropdown-item"
-                  :class="{ active: activeStyle === style }"
-                  @click="applyStyleFilter(style); styleDropdownOpen = false"
-                >{{ STYLE_LABELS[style] }}</button>
+                  class="settings-gear-btn"
+                  :class="{ 'has-changes': reportStore.originalQuality || !reportStore.autoPlayAudio }"
+                  @click="settingsPanelOpen = !settingsPanelOpen; if (settingsPanelOpen) fetchOriginalQualityUsage()"
+                  title="片语设置"
+                >⚙</button>
+
+                <!-- 设置面板 popover -->
+                <div v-if="settingsPanelOpen" class="settings-backdrop" @click="settingsPanelOpen = false"></div>
+                <div v-if="settingsPanelOpen" class="settings-panel">
+                  <div class="settings-panel-title">片语设置</div>
+
+                  <!-- 原图模式 -->
+                  <label class="settings-toggle-row">
+                    <span class="settings-label">原图模式</span>
+                    <input type="checkbox" v-model="reportStore.originalQuality" class="settings-checkbox">
+                    <span class="settings-toggle-track" :class="{ on: reportStore.originalQuality }">
+                      <span class="settings-toggle-thumb"></span>
+                    </span>
+                  </label>
+                  <div class="settings-hint">
+                    图片不压缩（≤20MB），视频保持原码率（≤100MB）
+                    <template v-if="originalQualityUsage">
+                      <br>今日剩余 <strong>{{ originalQualityUsage.limit - originalQualityUsage.used_today }}</strong>/{{ originalQualityUsage.limit }} 次
+                    </template>
+                  </div>
+
+                  <!-- 语音自动播放 -->
+                  <label class="settings-toggle-row">
+                    <span class="settings-label">语音自动播放</span>
+                    <input type="checkbox" v-model="reportStore.autoPlayAudio" class="settings-checkbox">
+                    <span class="settings-toggle-track" :class="{ on: reportStore.autoPlayAudio }">
+                      <span class="settings-toggle-thumb"></span>
+                    </span>
+                  </label>
+                  <div class="settings-hint">关闭后播放页不自动播放语音</div>
+
+                  <!-- 模板选择 -->
+                  <div class="settings-template-section">
+                    <span class="settings-label">模板偏好</span>
+                    <div class="template-pill-row" style="margin-top: 6px;">
+                      <button class="template-pill" :class="{ active: !selectedTemplate }" @click="selectedTemplate = null">自动</button>
+                      <button v-for="t in (['food','work','sports','entertainment','hobby','reflection','pixel_surf'] as const)" :key="t"
+                        class="template-pill" :class="{ active: selectedTemplate === t }" @click="selectedTemplate = t as any"
+                      >{{ { food:'美食',work:'工作',sports:'运动',entertainment:'娱乐',hobby:'爱好',reflection:'随想',pixel_surf:'像素冲浪' }[t] }}</button>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
