@@ -401,7 +401,7 @@
 
 ### N 阶段：原图模式 + 片语设置面板
 
-- [ ] **N1** · 后端：原图模式字段 + 使用量接口
+- [x] **N1** · 后端：原图模式字段 + 使用量接口 ✓ done
   - 文件：
     - `arbackend/src/data/entities/share_entity.py`
     - `arbackend/src/business/services/share_service.py`
@@ -529,7 +529,9 @@ F/G/H/I 四个阶段互相独立，可并行开发。
 
 - M2 — ShareModal Edit 界面视频显示修复（视频项显示 thumbnail + 半透明播放三角叠加层，is_cover_only 项在 Edit 界面隐藏）
 
-**下一次执行**：N1 — 后端原图模式字段 + 使用量接口
+- N1 — 后端原图模式字段 + 使用量接口（ShareEntity 新增 original_quality/auto_play_audio 字段；ShareService 新增 get_original_quality_usage 方法 + save_share 每日限额检查；share_controller 新增 GET /api/user/original-quality-usage 路由 + save_share/get_share 传递新字段；media_controller upload-image/upload-video 支持 ?original=true 跳过压缩/转码）
+
+**下一次执行**：N2 — 前端片语设置面板 UI
 
 ---
 
