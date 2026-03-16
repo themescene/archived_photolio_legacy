@@ -382,7 +382,7 @@
 
 ### M 阶段：视频封面与 Edit 界面修复
 
-- [ ] **M1** · 视频 thumbnail 作为 CollectionCard 封面
+- [x] **M1** · 视频 thumbnail 作为 CollectionCard 封面 ✓ done
   - 文件：后端 `share_service.py`（`save_share` 函数）
   - 改动：保存片语时，如果 episode 中无 `cover_image` 但有视频项带 `thumbnail_url`，自动将第一个 `thumbnail_url` 写入 `cover_image`
   - 验证：仅上传视频的片语，CollectionCard 有封面显示
@@ -525,7 +525,9 @@ F/G/H/I 四个阶段互相独立，可并行开发。
 - L3 — 草稿 localStorage 缓存 + 主页草稿卡片（report.ts 新增 saveDraft/loadDraft/clearDraft，beforeunload 时自动保存草稿，主页显示草稿卡片可恢复/删除，TTL 7 天）
 - L4 — "我赞过的" Tab 移除功能（后端新增 DELETE /api/share/:id/unlike 接口，前端 liked tab 加"移除"按钮，响应式从列表删除）
 
-**下一次执行**：M1 — 视频 thumbnail 作为 CollectionCard 封面
+- M1 — 视频 thumbnail 作为 CollectionCard 封面（save_share 自动检测视频 thumbnail 写入 cover_thumbnail；get_user_shares 回退逻辑支持视频 thumbnail）
+
+**下一次执行**：M2 — ShareModal Edit 界面视频显示修复
 
 ---
 
