@@ -769,7 +769,7 @@ const addEditImage = (file: File) => uploadEpisodeImage(file, editImages, editIm
 const removeEditImage = (idx: number) => removeImage(idx, editImages)
 
 // ── 视频上传（编辑时追加视频，与 UploadView 保持一致：异步转码 + 轮询）──
-const VIDEO_MAX_BYTES_SM = 200 * 1024 * 1024  // 200MB 上限
+const VIDEO_MAX_BYTES_SM = 100 * 1024 * 1024  // 100MB 上限
 const VIDEO_WARN_BYTES_SM = 50 * 1024 * 1024  // >50MB 给提示但不拦截
 
 /** 视频上传进度（0-100；null = 不在上传/转码阶段显示百分比） */
@@ -799,7 +799,7 @@ const uploadEpisodeVideo = async (file: File) => {
   }
   const sizeMB = (file.size / 1024 / 1024).toFixed(1)
   if (file.size > VIDEO_MAX_BYTES_SM) {
-    editError.value = `视频（${sizeMB}MB）超过 200MB 限制，请压缩后重试`
+    editError.value = `视频（${sizeMB}MB）超过 100MB 限制，请压缩后重试`
     return
   }
   if (file.size > VIDEO_WARN_BYTES_SM) {

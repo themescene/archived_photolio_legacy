@@ -332,7 +332,7 @@ const handleMediaSelect = async (event: Event) => {
   _additionalMediaUploadPromise.value = _uploadAdditionalMedia(firstImageIdx)
 }
 
-const VIDEO_MAX_BYTES = 200 * 1024 * 1024 // 200MB
+const VIDEO_MAX_BYTES = 100 * 1024 * 1024 // 100MB
 const VIDEO_WARN_BYTES = 50 * 1024 * 1024  // >50MB 提示可能较慢
 
 /** 视频上传进度 0-100（null = 不在上传阶段） */
@@ -385,9 +385,9 @@ const _uploadAdditionalMedia = async (firstImageIdx: number) => {
           }
         } else {
           const sizeMB = (item.file.size / 1024 / 1024).toFixed(1)
-          // 超过 200MB 直接拦截
+          // 超过 100MB 直接拦截
           if (item.file.size > VIDEO_MAX_BYTES) {
-            errorMessage.value = `视频 "${item.file.name}"（${sizeMB}MB）超过 200MB 限制，请压缩后重新选择`
+            errorMessage.value = `视频 "${item.file.name}"（${sizeMB}MB）超过 100MB 限制，请压缩后重新选择`
             continue
           }
           // 超过 50MB 给出提示（但继续上传）
@@ -404,7 +404,7 @@ const _uploadAdditionalMedia = async (firstImageIdx: number) => {
           }
           // 分两步：① 上传文件（XHR，有进度条）→ ② 轮询转码结果
           const uploadAbort = new AbortController()
-          // 单个文件最多等 10 分钟（200MB 慢网络场景）
+          // 单个文件最多等 10 分钟（100MB 慢网络场景）
           const uploadTimeout = setTimeout(() => uploadAbort.abort(), 600_000)
           try {
             const form = new FormData()
