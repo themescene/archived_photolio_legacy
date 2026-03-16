@@ -862,188 +862,6 @@ onMounted(async () => {
   margin-top: 2rem;
   padding-bottom: 80px;
 }
-/* ── 美食模板：评论区浅色主题 ── */
-.landscape .card-container :deep(.food-card .comment-section) {
-  background: #f5f1e8;
-  border-top-color: rgba(139,69,19,0.15);
-}
-.landscape .card-container :deep(.food-card .comment-title),
-.landscape .card-container :deep(.food-card .comment-empty),
-.landscape .card-container :deep(.food-card .comment-loading) { color: rgba(100,50,15,0.7); }
-.landscape .card-container :deep(.food-card .comment-add-btn) {
-  background: rgba(139,69,19,0.1); border-color: rgba(139,69,19,0.25); color: rgba(100,50,15,0.85);
-}
-.landscape .card-container :deep(.food-card .comment-item) {
-  background: rgba(139,69,19,0.05); border-color: rgba(139,69,19,0.1);
-}
-.landscape .card-container :deep(.food-card .comment-author) { color: rgba(100,50,15,0.85); }
-.landscape .card-container :deep(.food-card .comment-time) { color: rgba(139,69,19,0.5); }
-.landscape .card-container :deep(.food-card .comment-content) { color: rgba(60,30,5,0.82); }
-.landscape .card-container :deep(.food-card .form-input) {
-  background: rgba(139,69,19,0.06); border-color: rgba(139,69,19,0.2); color: rgba(60,30,5,0.9);
-}
-.landscape .card-container :deep(.food-card .form-input::placeholder) { color: rgba(139,69,19,0.35); }
-/* ── 感悟模板：评论区浅色主题 ── */
-.landscape .card-container :deep(.reflection-card .comment-section) {
-  background: #e9ecef;
-  border-top-color: rgba(55,65,81,0.12);
-}
-.landscape .card-container :deep(.reflection-card .comment-title),
-.landscape .card-container :deep(.reflection-card .comment-empty),
-.landscape .card-container :deep(.reflection-card .comment-loading) { color: rgba(55,65,81,0.7); }
-.landscape .card-container :deep(.reflection-card .comment-add-btn) {
-  background: rgba(55,65,81,0.1); border-color: rgba(55,65,81,0.25); color: rgba(55,65,81,0.85);
-}
-.landscape .card-container :deep(.reflection-card .comment-item) {
-  background: rgba(55,65,81,0.05); border-color: rgba(55,65,81,0.1);
-}
-.landscape .card-container :deep(.reflection-card .comment-author) { color: rgba(55,65,81,0.85); }
-.landscape .card-container :deep(.reflection-card .comment-time) { color: rgba(55,65,81,0.45); }
-.landscape .card-container :deep(.reflection-card .comment-content) { color: rgba(30,40,55,0.82); }
-.landscape .card-container :deep(.reflection-card .form-input) {
-  background: rgba(55,65,81,0.06); border-color: rgba(55,65,81,0.2); color: rgba(30,40,55,0.9);
-}
-.landscape .card-container :deep(.reflection-card .form-input::placeholder) { color: rgba(55,65,81,0.35); }
-/* ── 竖屏：美食/感悟模板评论区浅色主题（通过 portrait-scroll 上的模板类名匹配） ── */
-.portrait-scroll.tpl-food :deep(.comment-section) { background: #f5f1e8; border-top-color: rgba(139,69,19,0.15); }
-.portrait-scroll.tpl-food :deep(.comment-title),
-.portrait-scroll.tpl-food :deep(.comment-empty),
-.portrait-scroll.tpl-food :deep(.comment-loading) { color: rgba(100,50,15,0.7); }
-.portrait-scroll.tpl-food :deep(.comment-add-btn) { background: rgba(139,69,19,0.1); border-color: rgba(139,69,19,0.25); color: rgba(100,50,15,0.85); }
-.portrait-scroll.tpl-food :deep(.comment-item) { background: rgba(139,69,19,0.05); border-color: rgba(139,69,19,0.1); }
-.portrait-scroll.tpl-food :deep(.comment-author) { color: rgba(100,50,15,0.85); }
-.portrait-scroll.tpl-food :deep(.comment-time) { color: rgba(139,69,19,0.5); }
-.portrait-scroll.tpl-food :deep(.comment-content) { color: rgba(60,30,5,0.82); }
-.portrait-scroll.tpl-food :deep(.form-input) { background: rgba(139,69,19,0.06); border-color: rgba(139,69,19,0.2); color: rgba(60,30,5,0.9); }
-.portrait-scroll.tpl-food :deep(.form-input::placeholder) { color: rgba(139,69,19,0.35); }
-.portrait-scroll.tpl-reflection :deep(.comment-section) { background: #e9ecef; border-top-color: rgba(55,65,81,0.12); }
-.portrait-scroll.tpl-reflection :deep(.comment-title),
-.portrait-scroll.tpl-reflection :deep(.comment-empty),
-.portrait-scroll.tpl-reflection :deep(.comment-loading) { color: rgba(55,65,81,0.7); }
-.portrait-scroll.tpl-reflection :deep(.comment-add-btn) { background: rgba(55,65,81,0.1); border-color: rgba(55,65,81,0.25); color: rgba(55,65,81,0.85); }
-.portrait-scroll.tpl-reflection :deep(.comment-item) { background: rgba(55,65,81,0.05); border-color: rgba(55,65,81,0.1); }
-.portrait-scroll.tpl-reflection :deep(.comment-author) { color: rgba(55,65,81,0.85); }
-.portrait-scroll.tpl-reflection :deep(.comment-time) { color: rgba(55,65,81,0.45); }
-.portrait-scroll.tpl-reflection :deep(.comment-content) { color: rgba(30,40,55,0.82); }
-.portrait-scroll.tpl-reflection :deep(.form-input) { background: rgba(55,65,81,0.06); border-color: rgba(55,65,81,0.2); color: rgba(30,40,55,0.9); }
-.portrait-scroll.tpl-reflection :deep(.form-input::placeholder) { color: rgba(55,65,81,0.35); }
-
-/* ── 横屏：娱乐模板评论区浅色主题 ── */
-.landscape .card-container :deep(.entertainment-card .comment-section) { background: #ffffff; border-top-color: rgba(196,151,61,0.15); }
-.landscape .card-container :deep(.entertainment-card .comment-title),
-.landscape .card-container :deep(.entertainment-card .comment-empty),
-.landscape .card-container :deep(.entertainment-card .comment-loading) { color: rgba(90,70,20,0.7); }
-.landscape .card-container :deep(.entertainment-card .comment-add-btn) { background: rgba(196,151,61,0.1); border-color: rgba(196,151,61,0.3); color: rgba(120,85,20,0.9); }
-.landscape .card-container :deep(.entertainment-card .comment-item) { background: rgba(196,151,61,0.04); border-color: rgba(196,151,61,0.1); }
-.landscape .card-container :deep(.entertainment-card .comment-author) { color: rgba(120,85,20,0.85); }
-.landscape .card-container :deep(.entertainment-card .comment-time) { color: rgba(196,151,61,0.55); }
-.landscape .card-container :deep(.entertainment-card .comment-content) { color: rgba(40,30,10,0.82); }
-.landscape .card-container :deep(.entertainment-card .form-input) { background: rgba(196,151,61,0.05); border-color: rgba(196,151,61,0.2); color: rgba(40,30,10,0.9); }
-.landscape .card-container :deep(.entertainment-card .form-input::placeholder) { color: rgba(196,151,61,0.4); }
-/* ── 横屏：爱好模板评论区浅色主题 ── */
-.landscape .card-container :deep(.hobby-card .comment-section) { background: #fdfcf9; border-top-color: rgba(196,143,133,0.15); }
-.landscape .card-container :deep(.hobby-card .comment-title),
-.landscape .card-container :deep(.hobby-card .comment-empty),
-.landscape .card-container :deep(.hobby-card .comment-loading) { color: rgba(120,70,65,0.7); }
-.landscape .card-container :deep(.hobby-card .comment-add-btn) { background: rgba(196,143,133,0.1); border-color: rgba(196,143,133,0.3); color: rgba(140,80,70,0.9); }
-.landscape .card-container :deep(.hobby-card .comment-item) { background: rgba(196,143,133,0.05); border-color: rgba(196,143,133,0.1); }
-.landscape .card-container :deep(.hobby-card .comment-author) { color: rgba(140,80,70,0.85); }
-.landscape .card-container :deep(.hobby-card .comment-time) { color: rgba(196,143,133,0.55); }
-.landscape .card-container :deep(.hobby-card .comment-content) { color: rgba(50,25,20,0.82); }
-.landscape .card-container :deep(.hobby-card .form-input) { background: rgba(196,143,133,0.06); border-color: rgba(196,143,133,0.2); color: rgba(50,25,20,0.9); }
-.landscape .card-container :deep(.hobby-card .form-input::placeholder) { color: rgba(196,143,133,0.4); }
-/* ── 横屏：运动模板评论区浅色主题 ── */
-.landscape .card-container :deep(.sports-card .comment-section) { background: #f7f7f7; border-top-color: rgba(191,57,49,0.12); }
-.landscape .card-container :deep(.sports-card .comment-title),
-.landscape .card-container :deep(.sports-card .comment-empty),
-.landscape .card-container :deep(.sports-card .comment-loading) { color: rgba(60,25,20,0.7); }
-.landscape .card-container :deep(.sports-card .comment-add-btn) { background: rgba(191,57,49,0.08); border-color: rgba(191,57,49,0.25); color: rgba(160,40,30,0.9); }
-.landscape .card-container :deep(.sports-card .comment-item) { background: rgba(191,57,49,0.04); border-color: rgba(191,57,49,0.08); }
-.landscape .card-container :deep(.sports-card .comment-author) { color: rgba(160,40,30,0.85); }
-.landscape .card-container :deep(.sports-card .comment-time) { color: rgba(191,57,49,0.5); }
-.landscape .card-container :deep(.sports-card .comment-content) { color: rgba(26,26,26,0.82); }
-.landscape .card-container :deep(.sports-card .form-input) { background: rgba(191,57,49,0.05); border-color: rgba(191,57,49,0.18); color: rgba(26,26,26,0.9); }
-.landscape .card-container :deep(.sports-card .form-input::placeholder) { color: rgba(191,57,49,0.38); }
-/* ── 横屏：打工模板评论区浅色主题 ── */
-.landscape .card-container :deep(.work-card .comment-section) { background: #fafafa; border-top-color: rgba(30,58,95,0.12); }
-.landscape .card-container :deep(.work-card .comment-title),
-.landscape .card-container :deep(.work-card .comment-empty),
-.landscape .card-container :deep(.work-card .comment-loading) { color: rgba(30,58,95,0.7); }
-.landscape .card-container :deep(.work-card .comment-add-btn) { background: rgba(30,58,95,0.08); border-color: rgba(30,58,95,0.25); color: rgba(20,45,80,0.9); }
-.landscape .card-container :deep(.work-card .comment-item) { background: rgba(30,58,95,0.04); border-color: rgba(30,58,95,0.08); }
-.landscape .card-container :deep(.work-card .comment-author) { color: rgba(20,45,80,0.85); }
-.landscape .card-container :deep(.work-card .comment-time) { color: rgba(30,58,95,0.5); }
-.landscape .card-container :deep(.work-card .comment-content) { color: rgba(26,26,40,0.82); }
-.landscape .card-container :deep(.work-card .form-input) { background: rgba(30,58,95,0.05); border-color: rgba(30,58,95,0.18); color: rgba(26,26,40,0.9); }
-.landscape .card-container :deep(.work-card .form-input::placeholder) { color: rgba(30,58,95,0.38); }
-/* ── 横屏：像素冲浪模板评论区浅色主题 ── */
-.landscape .card-container :deep(.forum-card .comment-section) { background: #ffffff; border-top-color: rgba(67,97,238,0.12); }
-.landscape .card-container :deep(.forum-card .comment-title),
-.landscape .card-container :deep(.forum-card .comment-empty),
-.landscape .card-container :deep(.forum-card .comment-loading) { color: rgba(30,40,100,0.65); }
-.landscape .card-container :deep(.forum-card .comment-add-btn) { background: rgba(67,97,238,0.08); border-color: rgba(67,97,238,0.28); color: rgba(50,75,200,0.9); }
-.landscape .card-container :deep(.forum-card .comment-item) { background: rgba(67,97,238,0.04); border-color: rgba(67,97,238,0.08); }
-.landscape .card-container :deep(.forum-card .comment-author) { color: rgba(50,75,200,0.85); }
-.landscape .card-container :deep(.forum-card .comment-time) { color: rgba(67,97,238,0.5); }
-.landscape .card-container :deep(.forum-card .comment-content) { color: rgba(29,33,41,0.82); }
-.landscape .card-container :deep(.forum-card .form-input) { background: rgba(67,97,238,0.05); border-color: rgba(67,97,238,0.18); color: rgba(29,33,41,0.9); }
-.landscape .card-container :deep(.forum-card .form-input::placeholder) { color: rgba(67,97,238,0.38); }
-/* ── 竖屏：其余白色模板评论区浅色主题 ── */
-.portrait-scroll.tpl-entertainment :deep(.comment-section) { background: #ffffff; border-top-color: rgba(196,151,61,0.15); }
-.portrait-scroll.tpl-entertainment :deep(.comment-title),
-.portrait-scroll.tpl-entertainment :deep(.comment-empty),
-.portrait-scroll.tpl-entertainment :deep(.comment-loading) { color: rgba(90,70,20,0.7); }
-.portrait-scroll.tpl-entertainment :deep(.comment-add-btn) { background: rgba(196,151,61,0.1); border-color: rgba(196,151,61,0.3); color: rgba(120,85,20,0.9); }
-.portrait-scroll.tpl-entertainment :deep(.comment-item) { background: rgba(196,151,61,0.04); border-color: rgba(196,151,61,0.1); }
-.portrait-scroll.tpl-entertainment :deep(.comment-author) { color: rgba(120,85,20,0.85); }
-.portrait-scroll.tpl-entertainment :deep(.comment-time) { color: rgba(196,151,61,0.55); }
-.portrait-scroll.tpl-entertainment :deep(.comment-content) { color: rgba(40,30,10,0.82); }
-.portrait-scroll.tpl-entertainment :deep(.form-input) { background: rgba(196,151,61,0.05); border-color: rgba(196,151,61,0.2); color: rgba(40,30,10,0.9); }
-.portrait-scroll.tpl-entertainment :deep(.form-input::placeholder) { color: rgba(196,151,61,0.4); }
-.portrait-scroll.tpl-hobby :deep(.comment-section) { background: #fdfcf9; border-top-color: rgba(196,143,133,0.15); }
-.portrait-scroll.tpl-hobby :deep(.comment-title),
-.portrait-scroll.tpl-hobby :deep(.comment-empty),
-.portrait-scroll.tpl-hobby :deep(.comment-loading) { color: rgba(120,70,65,0.7); }
-.portrait-scroll.tpl-hobby :deep(.comment-add-btn) { background: rgba(196,143,133,0.1); border-color: rgba(196,143,133,0.3); color: rgba(140,80,70,0.9); }
-.portrait-scroll.tpl-hobby :deep(.comment-item) { background: rgba(196,143,133,0.05); border-color: rgba(196,143,133,0.1); }
-.portrait-scroll.tpl-hobby :deep(.comment-author) { color: rgba(140,80,70,0.85); }
-.portrait-scroll.tpl-hobby :deep(.comment-time) { color: rgba(196,143,133,0.55); }
-.portrait-scroll.tpl-hobby :deep(.comment-content) { color: rgba(50,25,20,0.82); }
-.portrait-scroll.tpl-hobby :deep(.form-input) { background: rgba(196,143,133,0.06); border-color: rgba(196,143,133,0.2); color: rgba(50,25,20,0.9); }
-.portrait-scroll.tpl-hobby :deep(.form-input::placeholder) { color: rgba(196,143,133,0.4); }
-.portrait-scroll.tpl-sports :deep(.comment-section) { background: #f7f7f7; border-top-color: rgba(191,57,49,0.12); }
-.portrait-scroll.tpl-sports :deep(.comment-title),
-.portrait-scroll.tpl-sports :deep(.comment-empty),
-.portrait-scroll.tpl-sports :deep(.comment-loading) { color: rgba(60,25,20,0.7); }
-.portrait-scroll.tpl-sports :deep(.comment-add-btn) { background: rgba(191,57,49,0.08); border-color: rgba(191,57,49,0.25); color: rgba(160,40,30,0.9); }
-.portrait-scroll.tpl-sports :deep(.comment-item) { background: rgba(191,57,49,0.04); border-color: rgba(191,57,49,0.08); }
-.portrait-scroll.tpl-sports :deep(.comment-author) { color: rgba(160,40,30,0.85); }
-.portrait-scroll.tpl-sports :deep(.comment-time) { color: rgba(191,57,49,0.5); }
-.portrait-scroll.tpl-sports :deep(.comment-content) { color: rgba(26,26,26,0.82); }
-.portrait-scroll.tpl-sports :deep(.form-input) { background: rgba(191,57,49,0.05); border-color: rgba(191,57,49,0.18); color: rgba(26,26,26,0.9); }
-.portrait-scroll.tpl-sports :deep(.form-input::placeholder) { color: rgba(191,57,49,0.38); }
-.portrait-scroll.tpl-work :deep(.comment-section) { background: #fafafa; border-top-color: rgba(30,58,95,0.12); }
-.portrait-scroll.tpl-work :deep(.comment-title),
-.portrait-scroll.tpl-work :deep(.comment-empty),
-.portrait-scroll.tpl-work :deep(.comment-loading) { color: rgba(30,58,95,0.7); }
-.portrait-scroll.tpl-work :deep(.comment-add-btn) { background: rgba(30,58,95,0.08); border-color: rgba(30,58,95,0.25); color: rgba(20,45,80,0.9); }
-.portrait-scroll.tpl-work :deep(.comment-item) { background: rgba(30,58,95,0.04); border-color: rgba(30,58,95,0.08); }
-.portrait-scroll.tpl-work :deep(.comment-author) { color: rgba(20,45,80,0.85); }
-.portrait-scroll.tpl-work :deep(.comment-time) { color: rgba(30,58,95,0.5); }
-.portrait-scroll.tpl-work :deep(.comment-content) { color: rgba(26,26,40,0.82); }
-.portrait-scroll.tpl-work :deep(.form-input) { background: rgba(30,58,95,0.05); border-color: rgba(30,58,95,0.18); color: rgba(26,26,40,0.9); }
-.portrait-scroll.tpl-work :deep(.form-input::placeholder) { color: rgba(30,58,95,0.38); }
-.portrait-scroll.tpl-pixel_surf :deep(.comment-section) { background: #ffffff; border-top-color: rgba(67,97,238,0.12); }
-.portrait-scroll.tpl-pixel_surf :deep(.comment-title),
-.portrait-scroll.tpl-pixel_surf :deep(.comment-empty),
-.portrait-scroll.tpl-pixel_surf :deep(.comment-loading) { color: rgba(30,40,100,0.65); }
-.portrait-scroll.tpl-pixel_surf :deep(.comment-add-btn) { background: rgba(67,97,238,0.08); border-color: rgba(67,97,238,0.28); color: rgba(50,75,200,0.9); }
-.portrait-scroll.tpl-pixel_surf :deep(.comment-item) { background: rgba(67,97,238,0.04); border-color: rgba(67,97,238,0.08); }
-.portrait-scroll.tpl-pixel_surf :deep(.comment-author) { color: rgba(50,75,200,0.85); }
-.portrait-scroll.tpl-pixel_surf :deep(.comment-time) { color: rgba(67,97,238,0.5); }
-.portrait-scroll.tpl-pixel_surf :deep(.comment-content) { color: rgba(29,33,41,0.82); }
-.portrait-scroll.tpl-pixel_surf :deep(.form-input) { background: rgba(67,97,238,0.05); border-color: rgba(67,97,238,0.18); color: rgba(29,33,41,0.9); }
-.portrait-scroll.tpl-pixel_surf :deep(.form-input::placeholder) { color: rgba(67,97,238,0.38); }
 
 /* ====== 横屏：贴在右侧文字区底部 */
 .landscape .controls {
@@ -1151,41 +969,43 @@ onMounted(async () => {
 /* ====== 控制栏 ====== */
 .controls {
   flex-shrink: 0;
-  background: rgba(0,0,0,0.88); backdrop-filter: blur(10px);
+  background: rgba(248,249,250,0.98); backdrop-filter: blur(10px);
+  border-top: 1px solid rgba(0,0,0,0.06);
   padding: 0.6rem 1rem; display: flex; flex-direction: column; gap: 0.4rem;
 }
 /* 竖屏固定在底部的按钮区 */
 .portrait-controls {
   flex-shrink: 0;
-  background: rgba(0,0,0,0.88); backdrop-filter: blur(10px);
+  background: rgba(248,249,250,0.98); backdrop-filter: blur(10px);
+  border-top: 1px solid rgba(0,0,0,0.06);
   padding: 0.6rem 1rem; display: flex; flex-direction: column; gap: 0.4rem;
 }
 
 .ctrl-indicators { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
-.episode-ind { font-size: 0.78rem; font-weight: 600; color: rgba(255,255,255,0.9); padding: 0.25rem 0.6rem; background: rgba(102,126,234,0.3); border-radius: 6px; }
-.img-ind { font-size: 0.72rem; color: rgba(255,255,255,0.6); }
+.episode-ind { font-size: 0.78rem; font-weight: 600; color: #4b5563; padding: 0.25rem 0.6rem; background: rgba(102,126,234,0.12); border-radius: 6px; }
+.img-ind { font-size: 0.72rem; color: rgba(0,0,0,0.45); }
 .ctrl-main { display: flex; align-items: center; justify-content: center; gap: 0.5rem; flex-wrap: wrap; }
 .ctrl-footer { display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
 
 .ctrl-btn {
-  padding: 0.4rem 0.85rem; background: rgba(255,255,255,0.1);
-  border: 1px solid rgba(255,255,255,0.2); color: white; border-radius: 7px;
+  padding: 0.4rem 0.85rem; background: rgba(0,0,0,0.05);
+  border: 1px solid rgba(0,0,0,0.12); color: #4b5563; border-radius: 7px;
   cursor: pointer; font-size: 0.82rem; font-weight: 500;
   transition: all 0.2s ease; text-decoration: none; display: inline-flex; align-items: center;
 }
-.ctrl-btn:hover:not(:disabled) { background: rgba(255,255,255,0.2); }
+.ctrl-btn:hover:not(:disabled) { background: rgba(0,0,0,0.1); color: #1f2937; }
 .ctrl-btn:disabled { opacity: 0.3; cursor: not-allowed; }
-.play-btn { font-size: 0.88rem; padding: 0.45rem 1.1rem; background: rgba(102,126,234,0.6); border-color: rgba(102,126,234,0.8); }
-.play-btn:hover:not(:disabled) { background: rgba(102,126,234,0.8); }
+.play-btn { font-size: 0.88rem; padding: 0.45rem 1.1rem; background: rgba(102,126,234,0.85); border-color: rgba(102,126,234,0.9); color: white; }
+.play-btn:hover:not(:disabled) { background: rgba(102,126,234,1); }
 .back-btn { font-size: 0.78rem; padding: 0.35rem 0.75rem; }
-.create-btn { font-size: 0.78rem; padding: 0.35rem 0.75rem; background: rgba(102,126,234,0.35); border-color: rgba(102,126,234,0.5); }
-.edit-btn { font-size: 0.78rem; padding: 0.35rem 0.75rem; background: rgba(255,180,50,0.2); border-color: rgba(255,180,50,0.5); color: rgba(255,210,100,0.95); }
-.edit-btn:hover:not(:disabled) { background: rgba(255,180,50,0.35); }
-.share-manage-btn { font-size: 0.78rem; padding: 0.35rem 0.75rem; background: rgba(80,200,120,0.25); border-color: rgba(80,200,120,0.5); color: rgba(160,240,180,0.95); }
-.share-manage-btn:hover:not(:disabled) { background: rgba(80,200,120,0.4); }
-.collect-btn { font-size: 0.78rem; padding: 0.35rem 0.75rem; background: rgba(200,120,255,0.2); border-color: rgba(200,120,255,0.45); color: rgba(220,170,255,0.95); }
-.collect-btn:hover:not(:disabled) { background: rgba(200,120,255,0.35); }
-.ctrl-saved-hint { font-size: 0.72rem; color: rgba(200,255,200,0.7); padding: 0 0.25rem; }
+.create-btn { font-size: 0.78rem; padding: 0.35rem 0.75rem; background: rgba(102,126,234,0.1); border-color: rgba(102,126,234,0.3); color: rgba(67,97,238,0.9); }
+.edit-btn { font-size: 0.78rem; padding: 0.35rem 0.75rem; background: rgba(245,158,11,0.1); border-color: rgba(245,158,11,0.3); color: #b45309; }
+.edit-btn:hover:not(:disabled) { background: rgba(245,158,11,0.2); }
+.share-manage-btn { font-size: 0.78rem; padding: 0.35rem 0.75rem; background: rgba(16,185,129,0.1); border-color: rgba(16,185,129,0.3); color: #047857; }
+.share-manage-btn:hover:not(:disabled) { background: rgba(16,185,129,0.2); }
+.collect-btn { font-size: 0.78rem; padding: 0.35rem 0.75rem; background: rgba(139,92,246,0.1); border-color: rgba(139,92,246,0.3); color: #6d28d9; }
+.collect-btn:hover:not(:disabled) { background: rgba(139,92,246,0.2); }
+.ctrl-saved-hint { font-size: 0.72rem; color: #047857; padding: 0 0.25rem; }
 
 /* ── 邀请码登录弹窗 ── */
 .auth-modal-overlay {

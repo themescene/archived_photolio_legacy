@@ -184,8 +184,8 @@ onMounted(() => {
 
 <style scoped>
 .comment-section {
-  background: rgba(15, 15, 20, 0.95);
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(248, 249, 250, 0.98);
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
   padding: 1rem;
   min-height: 80px;
 }
@@ -200,26 +200,26 @@ onMounted(() => {
 .comment-title {
   font-size: 0.88rem;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.7);
+  color: #374151;
   letter-spacing: 0.03em;
 }
 
 .comment-add-btn {
   font-size: 0.8rem;
   padding: 0.3rem 0.75rem;
-  background: rgba(102, 126, 234, 0.3);
-  border: 1px solid rgba(102, 126, 234, 0.5);
-  color: rgba(180, 200, 255, 0.9);
+  background: rgba(102, 126, 234, 0.1);
+  border: 1px solid rgba(102, 126, 234, 0.3);
+  color: rgba(67, 97, 238, 0.9);
   border-radius: 20px;
   cursor: pointer;
   transition: all 0.2s;
 }
-.comment-add-btn:hover { background: rgba(102, 126, 234, 0.5); }
+.comment-add-btn:hover { background: rgba(102, 126, 234, 0.2); }
 
 /* 表单 */
 .comment-form {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(0, 0, 0, 0.03);
+  border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 12px;
   padding: 0.75rem;
   margin-bottom: 0.75rem;
@@ -229,10 +229,10 @@ onMounted(() => {
 }
 
 .form-input {
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.12);
   border-radius: 8px;
-  color: white;
+  color: #374151;
   font-size: 0.88rem;
   padding: 0.5rem 0.75rem;
   outline: none;
@@ -241,7 +241,7 @@ onMounted(() => {
   transition: border-color 0.2s;
 }
 .form-input:focus { border-color: rgba(102, 126, 234, 0.5); }
-.form-input::placeholder { color: rgba(255, 255, 255, 0.3); }
+.form-input::placeholder { color: rgba(0, 0, 0, 0.3); }
 .name-input { font-size: 0.82rem; }
 .content-input { min-height: 72px; }
 
@@ -253,12 +253,12 @@ onMounted(() => {
 .submit-error {
   flex: 1;
   font-size: 0.78rem;
-  color: #ff6b6b;
+  color: #dc2626;
 }
 .submit-btn {
   margin-left: auto;
   padding: 0.4rem 1rem;
-  background: rgba(102, 126, 234, 0.7);
+  background: rgba(102, 126, 234, 0.85);
   border: none;
   border-radius: 8px;
   color: white;
@@ -273,13 +273,13 @@ onMounted(() => {
 /* 评论列表 */
 .comment-loading {
   text-align: center;
-  color: rgba(255, 255, 255, 0.35);
+  color: rgba(0, 0, 0, 0.35);
   font-size: 0.82rem;
   padding: 1rem 0;
 }
 .comment-empty {
   text-align: center;
-  color: rgba(255, 255, 255, 0.3);
+  color: rgba(0, 0, 0, 0.35);
   font-size: 0.82rem;
   padding: 0.5rem 0 1rem;
 }
@@ -289,8 +289,8 @@ onMounted(() => {
   gap: 0.75rem;
 }
 .comment-item {
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(0, 0, 0, 0.02);
+  border: 1px solid rgba(0, 0, 0, 0.06);
   border-radius: 10px;
   padding: 0.65rem 0.75rem;
 }
@@ -303,15 +303,15 @@ onMounted(() => {
 .comment-author {
   font-size: 0.82rem;
   font-weight: 600;
-  color: rgba(180, 200, 255, 0.85);
+  color: rgba(67, 97, 238, 0.85);
 }
 .comment-time {
   font-size: 0.72rem;
-  color: rgba(255, 255, 255, 0.3);
+  color: rgba(0, 0, 0, 0.35);
 }
 .comment-content {
   font-size: 0.88rem;
-  color: rgba(255, 255, 255, 0.8);
+  color: rgba(55, 65, 81, 0.85);
   line-height: 1.55;
   margin: 0;
   white-space: pre-wrap;
