@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { useThemeStore } from '@/stores/theme'
 import { API_BASE } from '@/constants/api'
@@ -23,7 +23,7 @@ const emit = defineEmits<{
 const themeStore = useThemeStore()
 const router = useRouter()
 
-/** 人数标签：有上限显示 N/M人，无上限显示 N人 */
+/** 人数标签 */
 const memberLabel = computed(() => {
   const n = props.group.member_count
   const m = props.group.max_members
@@ -35,10 +35,28 @@ const showMemberPopover = ref(false)
 const members = ref<MemberInfo[]>([])
 const membersLoading = ref(false)
 const membersLoaded = ref(false)
+const memberBtnRef = ref<HTMLButtonElement | null>(null)
+const popoverStyle = ref<Record<string, string>>({})
+
+function updatePopoverPosition() {
+  if (!memberBtnRef.value) return
+  const rect = memberBtnRef.value.getBoundingClientRect()
+  popoverStyle.value = {
+    position: 'fixed',
+    top: `${rect.bottom + 8}px`,
+    right: `${window.innerWidth - rect.right}px`,
+    zIndex: '9999',
+  }
+}
 
 async function onMemberClick(e: MouseEvent) {
   e.stopPropagation()
   showMemberPopover.value = !showMemberPopover.value
+
+  if (showMemberPopover.value) {
+    await nextTick()
+    updatePopoverPosition()
+  }
 
   if (!membersLoaded.value && !membersLoading.value) {
     membersLoading.value = true
@@ -57,17 +75,28 @@ async function onMemberClick(e: MouseEvent) {
   }
 }
 
-function closeMemberPopover(e: MouseEvent) {
-  e.stopPropagation()
+function onClickOutside(e: MouseEvent) {
+  if (!showMemberPopover.value) return
+  const target = e.target as HTMLElement
+  if (memberBtnRef.value?.contains(target)) return
+  // Check if click is inside the popover (teleported to body)
+  if (target.closest('.member-popover-teleport')) return
   showMemberPopover.value = false
 }
 
-/** 获取首字母用于默认头像 */
+onMounted(() => {
+  document.addEventListener('click', onClickOutside, true)
+})
+onUnmounted(() => {
+  document.removeEventListener('click', onClickOutside, true)
+})
+
 function getInitial(name: string) {
   return (name || '?').charAt(0).toUpperCase()
 }
 
 function goToGroup() {
+  if (showMemberPopover.value) return
   router.push({ path: `/group/${props.group.group_id}`, query: { name: props.group.group_name } })
 }
 
@@ -105,21 +134,29 @@ function onDelete(e: MouseEvent) {
       </div>
     </div>
 
-    <!-- 操作按钮栏（底部右侧，与"我的片语"风格一致） -->
+    <!-- 操作按钮栏 -->
     <div class="card-actions-bar">
-      <button class="card-action-btn card-member-btn" @click="onMemberClick">
+      <button ref="memberBtnRef" class="card-action-btn card-member-btn" @click="onMemberClick">
         {{ memberLabel }}
       </button>
       <button class="card-action-btn card-share-btn" @click="onShare">分享</button>
       <button class="card-action-btn card-delete-btn" @click="onDelete">删除</button>
     </div>
+  </div>
 
-    <!-- 成员浮窗 -->
+  <!-- 成员浮窗 Teleport 到 body，避免被卡片 overflow/opacity 影响 -->
+  <Teleport to="body">
     <Transition name="popover-fade">
-      <div v-if="showMemberPopover" class="member-popover" @click.stop>
+      <div
+        v-if="showMemberPopover"
+        class="member-popover-teleport"
+        :class="themeStore.isDark ? 'is-dark' : 'is-light'"
+        :style="popoverStyle"
+        @click.stop
+      >
         <div class="popover-header">
           <span class="popover-title">作者</span>
-          <button class="popover-close" @click="closeMemberPopover">×</button>
+          <button class="popover-close" @click="showMemberPopover = false">×</button>
         </div>
         <div class="popover-body">
           <div v-if="membersLoading" class="popover-loading">加载中…</div>
@@ -138,7 +175,7 @@ function onDelete(e: MouseEvent) {
         </div>
       </div>
     </Transition>
-  </div>
+  </Teleport>
 </template>
 
 <style scoped>
@@ -148,7 +185,7 @@ function onDelete(e: MouseEvent) {
   width: 100%;
   height: 7rem;
   border-radius: 20px;
-  overflow: visible;
+  overflow: hidden;
   cursor: pointer;
   transition: all 0.25s ease;
   border: 2px solid transparent;
@@ -183,8 +220,6 @@ function onDelete(e: MouseEvent) {
   position: absolute;
   inset: 0;
   z-index: 1;
-  border-radius: 20px;
-  overflow: hidden;
 }
 
 .card-bg-image img {
@@ -197,8 +232,6 @@ function onDelete(e: MouseEvent) {
   position: absolute;
   inset: 0;
   z-index: 1;
-  border-radius: 20px;
-  overflow: hidden;
 }
 
 .is-dark .card-bg-fallback {
@@ -214,7 +247,6 @@ function onDelete(e: MouseEvent) {
   position: absolute;
   inset: 0;
   z-index: 2;
-  border-radius: 20px;
   background: linear-gradient(to right, rgba(0, 0, 0, 0.75) 0%, rgba(0, 0, 0, 0.45) 50%, transparent 100%);
 }
 
@@ -292,46 +324,45 @@ function onDelete(e: MouseEvent) {
 .is-dark .card-delete-btn:active { background: rgba(255,80,80,0.4); }
 .is-light .card-delete-btn { background: rgba(255,255,255,0.82); color: #cc3333; box-shadow: 0 1px 4px rgba(0,0,0,0.12); }
 .is-light .card-delete-btn:active { background: rgba(255,220,220,0.95); }
+</style>
 
-/* ── 成员浮窗 ── */
-.member-popover {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 16px;
-  z-index: 100;
+<!-- 浮窗样式不能 scoped，因为 Teleport 到 body -->
+<style>
+.member-popover-teleport {
   min-width: 200px;
   max-width: 280px;
   border-radius: 12px;
   overflow: hidden;
   box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+  pointer-events: auto;
 }
 
-.is-dark .member-popover {
+.member-popover-teleport.is-dark {
   background: rgba(30, 30, 35, 0.96);
   border: 1px solid rgba(255,255,255,0.1);
 }
 
-.is-light .member-popover {
+.member-popover-teleport.is-light {
   background: rgba(255, 255, 255, 0.98);
   border: 1px solid rgba(0,0,0,0.08);
 }
 
-.popover-header {
+.member-popover-teleport .popover-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 10px 14px 6px;
 }
 
-.popover-title {
+.member-popover-teleport .popover-title {
   font-size: 0.8rem;
   font-weight: 600;
 }
 
-.is-dark .popover-title { color: rgba(255,255,255,0.7); }
-.is-light .popover-title { color: #6b7280; }
+.member-popover-teleport.is-dark .popover-title { color: rgba(255,255,255,0.7); }
+.member-popover-teleport.is-light .popover-title { color: #6b7280; }
 
-.popover-close {
+.member-popover-teleport .popover-close {
   background: none;
   border: none;
   font-size: 1.1rem;
@@ -340,34 +371,34 @@ function onDelete(e: MouseEvent) {
   line-height: 1;
 }
 
-.is-dark .popover-close { color: rgba(255,255,255,0.5); }
-.is-light .popover-close { color: #9ca3af; }
+.member-popover-teleport.is-dark .popover-close { color: rgba(255,255,255,0.5); }
+.member-popover-teleport.is-light .popover-close { color: #9ca3af; }
 
-.popover-body {
+.member-popover-teleport .popover-body {
   padding: 4px 14px 12px;
   max-height: 240px;
   overflow-y: auto;
 }
 
-.popover-loading,
-.popover-empty {
+.member-popover-teleport .popover-loading,
+.member-popover-teleport .popover-empty {
   font-size: 0.8rem;
   padding: 8px 0;
 }
 
-.is-dark .popover-loading,
-.is-dark .popover-empty { color: rgba(255,255,255,0.5); }
-.is-light .popover-loading,
-.is-light .popover-empty { color: #9ca3af; }
+.member-popover-teleport.is-dark .popover-loading,
+.member-popover-teleport.is-dark .popover-empty { color: rgba(255,255,255,0.5); }
+.member-popover-teleport.is-light .popover-loading,
+.member-popover-teleport.is-light .popover-empty { color: #9ca3af; }
 
-.member-row {
+.member-popover-teleport .member-row {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 6px 0;
 }
 
-.member-avatar {
+.member-popover-teleport .member-avatar {
   width: 32px;
   height: 32px;
   border-radius: 50%;
@@ -375,13 +406,13 @@ function onDelete(e: MouseEvent) {
   flex-shrink: 0;
 }
 
-.member-avatar img {
+.member-popover-teleport .member-avatar img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.member-avatar--initial {
+.member-popover-teleport .member-avatar--initial {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -389,17 +420,17 @@ function onDelete(e: MouseEvent) {
   font-weight: 600;
 }
 
-.is-dark .member-avatar--initial {
+.member-popover-teleport.is-dark .member-avatar--initial {
   background: rgba(255,255,255,0.15);
   color: rgba(255,255,255,0.8);
 }
 
-.is-light .member-avatar--initial {
+.member-popover-teleport.is-light .member-avatar--initial {
   background: #e5e7eb;
   color: #4b5563;
 }
 
-.member-name {
+.member-popover-teleport .member-name {
   font-size: 0.875rem;
   font-weight: 500;
   white-space: nowrap;
@@ -407,8 +438,8 @@ function onDelete(e: MouseEvent) {
   text-overflow: ellipsis;
 }
 
-.is-dark .member-name { color: #fff; }
-.is-light .member-name { color: #1f2937; }
+.member-popover-teleport.is-dark .member-name { color: #fff; }
+.member-popover-teleport.is-light .member-name { color: #1f2937; }
 
 /* 浮窗过渡动画 */
 .popover-fade-enter-active,
