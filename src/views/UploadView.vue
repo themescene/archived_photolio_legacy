@@ -160,9 +160,8 @@ const isCoupletShare = (s: ShareListItem) =>
 const myActivities = computed(() => myShares.value.filter(isCoupletShare))
 const myPersonalShares = computed(() => myShares.value.filter(s => !isCoupletShare(s)))
 
-// 私人片语集（solo group）vs 多人群组
+// 私人片语集（仅自己内容的 group）— 显示在"我的片语" Tab
 const soloGroups = computed(() => myGroups.value.filter(g => g.is_solo))
-const sharedGroups = computed(() => myGroups.value.filter(g => !g.is_solo))
 
 // 点赞过的（他人片语）
 const likedShares = ref<ShareListItem[]>([])
@@ -1233,9 +1232,9 @@ watch(activeTab, (tab) => {
 
         <!-- ── 群组·片语集 Tab ── -->
         <div v-show="activeTab === 'groups'" class="shares-list-flow">
-          <template v-if="authStore.isLoggedIn && sharedGroups.length > 0">
+          <template v-if="authStore.isLoggedIn && myGroups.length > 0">
             <GroupFolderCard
-              v-for="group in sharedGroups"
+              v-for="group in myGroups"
               :key="group.group_id"
               :group="group"
               @share="onGroupShare"
