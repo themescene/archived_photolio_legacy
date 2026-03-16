@@ -722,6 +722,38 @@
 .is-dark .pending-hint { color: #fff; }
 .is-light .pending-hint { color: #333; }
 
+/* 草稿卡片 */
+.draft-card {
+  position: relative;
+  cursor: pointer;
+}
+.draft-badge {
+  background: rgba(99, 102, 241, 0.15);
+  color: #6366f1;
+  border-color: rgba(99, 102, 241, 0.3);
+}
+.draft-close-btn {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  width: 1.6rem;
+  height: 1.6rem;
+  border: none;
+  background: rgba(0, 0, 0, 0.08);
+  border-radius: 50%;
+  font-size: 0.75rem;
+  color: #6b7280;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1;
+}
+.draft-close-btn:hover {
+  background: rgba(0, 0, 0, 0.15);
+  color: #374151;
+}
+
 /* 修复片语集卡片左右边距 */
 .shares-list-flow {
   display: flex;

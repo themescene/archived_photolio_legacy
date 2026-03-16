@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useRouter, useRoute, onBeforeRouteLeave } from 'vue-router'
 import { useReportStore } from '@/stores/report'
 import { useAuthStore } from '@/stores/auth'
@@ -956,8 +956,71 @@ const isDirty = computed(() => {
 
 const _beforeUnloadHandler = (e: BeforeUnloadEvent) => {
   e.preventDefault()
-  // 现代浏览器会忽略自定义 message，只显示默认提示
   e.returnValue = ''
+  // 退出前保存草稿到 localStorage
+  if (isDirty.value) {
+    const serverUrls = additionalMediaItems.value.map(m => m.url)
+    // 如果 report 已有 episode images，也收集服务器 URL
+    const epUrls = reportStore.reportData?.episodes[0]?.images.map(img => img.image_url) || []
+    reportStore.saveDraft(
+      textContent.value,
+      [...new Set([...epUrls, ...serverUrls])],
+      selectedTemplate.value,
+      activeStyle.value
+    )
+  }
+}
+
+// ── 草稿恢复 ──
+const savedDraft = ref(reportStore.loadDraft())
+
+const formatDraftTime = (ts: number) => {
+  const d = new Date(ts)
+  return d.toLocaleString('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+}
+
+const restoreDraft = () => {
+  if (!savedDraft.value) return
+  const draft = savedDraft.value
+  // 重置 store 并进入 COMPOSE
+  reportStore.reset()
+  reportStore.initNewRound()
+  if (draft.groupId) {
+    reportStore.pendingGroupId = draft.groupId
+  }
+  if (draft.templateType) {
+    reportStore.preferredTemplate = draft.templateType as any
+  }
+  if (draft.activeStyle) {
+    activeStyle.value = draft.activeStyle as any
+    reportStore.selectedStyle = draft.activeStyle as any
+  }
+  // 清理旧预览 URL
+  selectedMediaFiles.value.forEach(m => URL.revokeObjectURL(m.previewUrl))
+  selectedMediaFiles.value = []
+  additionalMediaItems.value = []
+  // 恢复服务器 URL 作为额外媒体（这些图片已上传到服务器）
+  if (draft.serverImageUrls.length > 0) {
+    additionalMediaItems.value = draft.serverImageUrls.map((url, i) => ({
+      url,
+      media_type: 'image' as const,
+      display_order: i
+    }))
+  }
+  currentView.value = 'COMPOSE'
+  // 恢复文本（需等 DOM 更新）
+  nextTick(() => {
+    initSegmentsFromText(draft.text)
+    renderEditor()
+  })
+  // 清除草稿
+  reportStore.clearDraft()
+  savedDraft.value = null
+}
+
+const deleteDraft = () => {
+  reportStore.clearDraft()
+  savedDraft.value = null
 }
 
 watch(isDirty, (dirty) => {
@@ -1044,6 +1107,16 @@ watch(activeTab, (tab) => {
         <PageHeader />
 
         <NewPianyuCard @new-pianyu="startNewPianyu" />
+
+        <!-- ── 草稿恢复卡片 ── -->
+        <div v-if="savedDraft" class="pending-preview-card draft-card" @click="restoreDraft">
+          <button class="draft-close-btn" @click.stop="deleteDraft" aria-label="删除草稿">✕</button>
+          <div class="pending-preview-inner">
+            <div class="pending-badge draft-badge">草稿</div>
+            <div class="pending-title">{{ savedDraft.text.slice(0, 40) || '未命名草稿' }}{{ savedDraft.text.length > 40 ? '...' : '' }}</div>
+            <div class="pending-hint">{{ formatDraftTime(savedDraft.timestamp) }} · 本地缓存，更换设备或清空浏览器数据后将消失</div>
+          </div>
+        </div>
 
         <button @click="startCoupletGame" class="action-card-btn couplet-card">
           <div class="card-text">

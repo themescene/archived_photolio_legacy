@@ -355,7 +355,7 @@
   - 验证：COMPOSE 阶段点浏览器返回 → 弹出确认框
   - 风险：**极低**
 
-- [ ] **L3** · 草稿 localStorage 缓存 + 主页草稿卡片
+- [x] **L3** · 草稿 localStorage 缓存 + 主页草稿卡片 ✓ done
   - 文件：`src/views/UploadView.vue`、`src/stores/report.ts`
   - 改动：
     1. `report.ts` 新增 `saveDraft()` / `loadDraft()` / `clearDraft()` 方法
@@ -522,7 +522,9 @@ F/G/H/I 四个阶段互相独立，可并行开发。
 
 - L2 — Vue Router 路由守卫（UploadView COMPOSE/UPLOAD 阶段有未保存内容时，路由跳转弹出 confirm 确认框）
 
-**下一次执行**：L3 — 草稿 localStorage 缓存 + 主页草稿卡片
+- L3 — 草稿 localStorage 缓存 + 主页草稿卡片（report.ts 新增 saveDraft/loadDraft/clearDraft，beforeunload 时自动保存草稿，主页显示草稿卡片可恢复/删除，TTL 7 天）
+
+**下一次执行**：L4 — "我赞过的" Tab 移除功能
 
 ---
 

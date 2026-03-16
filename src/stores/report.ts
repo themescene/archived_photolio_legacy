@@ -532,6 +532,55 @@ export const useReportStore = defineStore('report', () => {
     localStorage.removeItem(CACHE_KEY)
   }
 
+  // ==================== 草稿缓存 ====================
+  const DRAFT_KEY = 'pianyu_draft_v1'
+  const DRAFT_TTL = 7 * 24 * 60 * 60 * 1000 // 7 天
+
+  interface DraftData {
+    text: string
+    serverImageUrls: string[]
+    templateType: string | null
+    activeStyle: string | null
+    groupId: string | null
+    timestamp: number
+  }
+
+  const saveDraft = (text: string, serverImageUrls: string[], templateType: string | null, activeStyle: string | null) => {
+    if (!text.trim() && serverImageUrls.length === 0) return
+    try {
+      const draft: DraftData = {
+        text,
+        serverImageUrls,
+        templateType,
+        activeStyle,
+        groupId: pendingGroupId.value,
+        timestamp: Date.now()
+      }
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
+    } catch (e) {
+      console.warn('保存草稿失败:', e)
+    }
+  }
+
+  const loadDraft = (): DraftData | null => {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY)
+      if (!raw) return null
+      const draft: DraftData = JSON.parse(raw)
+      if (Date.now() - draft.timestamp > DRAFT_TTL) {
+        localStorage.removeItem(DRAFT_KEY)
+        return null
+      }
+      return draft
+    } catch {
+      return null
+    }
+  }
+
+  const clearDraft = () => {
+    localStorage.removeItem(DRAFT_KEY)
+  }
+
   // ==================== 重置 ====================
 
   // 重置所有数据
@@ -623,6 +672,11 @@ export const useReportStore = defineStore('report', () => {
     saveToCache,
     restoreFromCache,
     clearCache,
+
+    // Draft
+    saveDraft,
+    loadDraft,
+    clearDraft,
 
     // Reset
     reset,
