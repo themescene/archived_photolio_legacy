@@ -22,11 +22,11 @@ const props = defineProps<Props>()
 type ThemeConfig = { bg: string; text: string; accent: string }
 
 const THEMES: Record<TemplateType, ThemeConfig> = {
-  food:          { bg: '#fdf6ec', text: '#8b4513', accent: '#d4a574' },
-  work:          { bg: '#0f0f0f', text: '#ffffff', accent: '#ff0033' },
-  sports:        { bg: '#0a0a1a', text: '#00ff87', accent: '#ff00ff' },
-  entertainment: { bg: '#1a0a2e', text: '#ec4899', accent: '#a855f7' },
-  hobby:         { bg: '#0f1729', text: '#6366f1', accent: '#8b5cf6' },
+  food:          { bg: '#f5f1e8', text: '#8b4513', accent: '#d4a574' },
+  work:          { bg: '#fafafa', text: '#1a1a1a', accent: '#ff0033' },
+  sports:        { bg: '#f7f7f7', text: '#1a1a1a', accent: '#10b981' },
+  entertainment: { bg: '#ffffff', text: '#1a1a1a', accent: '#ec4899' },
+  hobby:         { bg: '#fdfcf9', text: '#2a2a2a', accent: '#8b5cf6' },
   reflection:    { bg: '#f8f9fa', text: '#374151', accent: '#a78bfa' },
   pixel_surf:    { bg: '#ffffff', text: '#1d2129', accent: '#4361ee' },
 }
@@ -128,7 +128,7 @@ const inviteLines = computed(() => INVITE_TEXTS[props.inviteType])
   font-size: 1rem;
   font-weight: 500;
   margin: 0 0 12px;
-  opacity: 0.85;
+  color: #6b7280;
 }
 
 .text-body {
