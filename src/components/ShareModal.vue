@@ -1251,17 +1251,19 @@ onUnmounted(async () => {
                     <div class="sm-video-progress-fill" :style="{ width: videoUploadProgress + '%' }"></div>
                   </div>
                 </div>
-                <div v-if="editImages.length" class="sm-img-list">
-                  <div v-for="(img, idx) in editImages" :key="idx" class="sm-img-item">
-                    <template v-if="img.media_type === 'video'">
-                      <div class="sm-video-thumb">
-                        <img v-if="img.thumbnail_url" :src="img.thumbnail_url" class="sm-img-thumb sm-video-thumbnail" />
-                        <span v-else>▶</span>
-                      </div>
-                    </template>
-                    <img v-else :src="img.image_url" class="sm-img-thumb" />
-                    <button class="sm-img-del" @click="removeEditImage(idx)" title="删除">✕</button>
-                  </div>
+                <div v-if="editImages.filter(i => !i.is_cover_only).length" class="sm-img-list">
+                  <template v-for="(img, idx) in editImages" :key="idx">
+                    <div v-if="!img.is_cover_only" class="sm-img-item">
+                      <template v-if="img.media_type === 'video'">
+                        <div class="sm-video-thumb">
+                          <img v-if="img.thumbnail_url" :src="img.thumbnail_url" class="sm-img-thumb" />
+                          <span class="sm-video-play-icon">▶</span>
+                        </div>
+                      </template>
+                      <img v-else :src="img.image_url" class="sm-img-thumb" />
+                      <button class="sm-img-del" @click="removeEditImage(idx)" title="删除">✕</button>
+                    </div>
+                  </template>
                 </div>
                 <p v-else class="sm-hint">暂无图片/视频，点击上方按钮上传</p>
               </div>

@@ -388,7 +388,7 @@
   - 验证：仅上传视频的片语，CollectionCard 有封面显示
   - 风险：**极低**
 
-- [ ] **M2** · ShareModal Edit 界面视频显示修复
+- [x] **M2** · ShareModal Edit 界面视频显示修复 ✓ done
   - 文件：`src/components/ShareModal.vue`（媒体列表渲染区域）
   - 改动：
     1. 渲染 episode.images 列表时，`media_type === 'video'` 的项：显示 `thumbnail_url` + 播放三角叠加层
@@ -527,7 +527,9 @@ F/G/H/I 四个阶段互相独立，可并行开发。
 
 - M1 — 视频 thumbnail 作为 CollectionCard 封面（save_share 自动检测视频 thumbnail 写入 cover_thumbnail；get_user_shares 回退逻辑支持视频 thumbnail）
 
-**下一次执行**：M2 — ShareModal Edit 界面视频显示修复
+- M2 — ShareModal Edit 界面视频显示修复（视频项显示 thumbnail + 半透明播放三角叠加层，is_cover_only 项在 Edit 界面隐藏）
+
+**下一次执行**：N1 — 后端原图模式字段 + 使用量接口
 
 ---
 
