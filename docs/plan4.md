@@ -273,13 +273,14 @@
 ### H 阶段：群组角标样式重设计
 
 - [x] **H1** · 重构 GroupFolderCard 人数角标 ✓ done
-  - 文件：`src/components/GroupFolderCard.vue`
+- [x] **H2** · 重做 GroupFolderCard 角标+按钮为文字按钮 + 成员浮窗 ✓ done
+  - 文件：`src/components/GroupFolderCard.vue`、`arbackend/src/business/services/group_service.py`、`arbackend/src/presentation/controllers/share_controller.py`
   - 改动：
-    1. `memberLabel` computed 改为 `N人` 或 `N/M人` 格式（去掉括号）
-    2. CSS 改为 pill badge：圆角、半透明白色背景、深色文字
-    3. 参考决策 F-D3 的样式参数
-  - 验证：卡片右上角角标美观，不再是丑陋的 `(1)`
-  - 风险：**极低**（纯样式改动）
+    1. 角标、分享、删除按钮全部改为"我的片语"风格的文字按钮（`card-action-btn`），位于卡片底部右侧
+    2. 移除旧的圆形 icon 按钮和右上角 pill badge
+    3. 人数按钮可点击，弹出浮窗显示所有作者头像+署名（fallback 到用户名/首字母）
+    4. 后端新增 `GET /api/group/<group_id>/members` 接口返回成员信息
+  - 风险：**低**
 
 ---
 
@@ -511,6 +512,7 @@ F/G/H/I 四个阶段互相独立，可并行开发。
 - F1 — ShareCard THEMES 同步为浅色配色
 - G1 — handleFinish() 解耦文风滤镜（删除 diff>=10 自动重套文风分支，完成按钮永不触发 applyStyleFilter）
 - H1 — GroupFolderCard 人数角标重构为 pill badge（去括号改 `N人` 格式，半透明白底深色文字）
+- H2 — GroupFolderCard 角标+按钮重做为"我的片语"风格文字按钮 + 成员浮窗（后端新增 members 接口）
 - I1 — 评论区和按钮区统一浅色（CommentSection 默认浅色主题，删除 PlayView/SharePlayView 所有模板特定评论区覆盖CSS，控制栏统一浅灰背景+深色文字按钮）
 - J1 — 后端 join-group 自邀请检测（requesting_user_id == creator_user_id 时返回 is_self: true，不创建新数据）
 - J2 — 前端自邀请提示（is_self: true 时显示 toast "这是你自己的片语哦"，不设置 pendingGroupId，不显示加入横幅）
