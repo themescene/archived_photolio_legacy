@@ -361,6 +361,11 @@ const consumeInviteCode = async () => {
     )
     const j = await res.json()
     if (j.status === 'success') {
+      // 自邀请：同账号打开自己的邀请链接，不创建新片语
+      if (j.data.is_self) {
+        inviteJoinMsg.value = '这是你自己的片语哦'
+        return
+      }
       const gid: string = j.data.group_id
       const gname: string = j.data.group_name || '片语集'
       reportStore.pendingGroupId = gid
