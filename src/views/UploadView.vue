@@ -1056,7 +1056,19 @@ watch(isDirty, (dirty) => {
 
 onBeforeRouteLeave(() => {
   if (isDirty.value && !isFinishing.value) {
-    return window.confirm('确认退出吗？你的修改尚未保存')
+    const leave = window.confirm('确认退出吗？你的修改尚未保存')
+    if (leave) {
+      // 用户确认离开，保存草稿到 localStorage
+      const serverUrls = additionalMediaItems.value.map(m => m.url)
+      const epUrls = reportStore.reportData?.episodes[0]?.images.map(img => img.image_url) || []
+      reportStore.saveDraft(
+        textContent.value,
+        [...new Set([...epUrls, ...serverUrls])],
+        selectedTemplate.value,
+        activeStyle.value
+      )
+    }
+    return leave
   }
 })
 
