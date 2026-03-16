@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
 import { useReportStore } from '@/stores/report'
-import { compressImageForUpload } from '@/utils/image'
+import { compressImageForUpload, canSkipCompression } from '@/utils/image'
 import type { ImageAnalysis } from '@/types'
 import { API_BASE } from '@/constants/api'
 
@@ -96,18 +96,22 @@ async function analyzeForIndex(index: number, useStore: boolean): Promise<void> 
       // Primary image: use store (uploads + analyzes, sets currentRound.image_urls)
       let highQuality: File = media.file
       let thumbnail: Blob | undefined
-      try {
-        const r = await compressImageForUpload(media.file)
-        highQuality = r.highQuality
-        thumbnail = r.thumbnail
-      } catch { /* use original */ }
+      const useOriginal = reportStore.originalQuality && canSkipCompression(media.file)
+      if (!useOriginal) {
+        try {
+          const r = await compressImageForUpload(media.file)
+          highQuality = r.highQuality
+          thumbnail = r.thumbnail
+        } catch { /* use original */ }
+      }
       analysis = await reportStore.analyzeImage(highQuality, thumbnail)
     } else {
       // Non-primary image switch: direct API call (no store mutation)
       const fd = new FormData()
       fd.append('session_id', props.sessionId)
       fd.append('image', media.file)
-      const res = await fetch(`${API_BASE}/analyze-image`, { method: 'POST', body: fd })
+      const analyzeUrl = reportStore.originalQuality ? `${API_BASE}/analyze-image?original=true` : `${API_BASE}/analyze-image`
+      const res = await fetch(analyzeUrl, { method: 'POST', body: fd })
       const j = await res.json()
       if (j.status !== 'success') throw new Error(j.message || '分析失败')
       analysis = {

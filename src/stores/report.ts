@@ -146,7 +146,8 @@ export const useReportStore = defineStore('report', () => {
       formData.append('thumbnail', new File([thumbnailBlob], 'thumbnail.jpg', { type: 'image/jpeg' }))
     }
 
-    const response = await fetch(`${apiBaseUrl.value}/analyze-image`, {
+    const analyzeUrl = originalQuality.value ? `${apiBaseUrl.value}/analyze-image?original=true` : `${apiBaseUrl.value}/analyze-image`
+    const response = await fetch(analyzeUrl, {
       method: 'POST',
       body: formData
     })
