@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
+import { useRouter, useRoute, onBeforeRouteLeave } from 'vue-router'
 import { useReportStore } from '@/stores/report'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
@@ -965,6 +965,12 @@ watch(isDirty, (dirty) => {
     window.addEventListener('beforeunload', _beforeUnloadHandler)
   } else {
     window.removeEventListener('beforeunload', _beforeUnloadHandler)
+  }
+})
+
+onBeforeRouteLeave(() => {
+  if (isDirty.value) {
+    return window.confirm('确认退出吗？你的修改尚未保存')
   }
 })
 

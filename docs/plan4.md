@@ -349,7 +349,7 @@
   - 验证：COMPOSE 阶段关闭标签页/刷新 → 浏览器弹出"确认离开？"
   - 风险：**低**
 
-- [ ] **L2** · Vue Router 路由守卫
+- [x] **L2** · Vue Router 路由守卫 ✓ done
   - 文件：`src/views/UploadView.vue`
   - 改动：`onBeforeRouteLeave` 守卫，COMPOSE 阶段 + `isDirty` 时 `confirm("确认退出吗？你的修改尚未保存")`
   - 验证：COMPOSE 阶段点浏览器返回 → 弹出确认框
@@ -520,7 +520,9 @@ F/G/H/I 四个阶段互相独立，可并行开发。
 - K2 — ShareModal 储存范围下拉编辑（复选框升级为三选下拉：仅群组/我的片语+群组/脱离群组设为私立；后端新增 PUT /api/share/:id/leave-group 接口，群组 repo 新增 delete_group 方法）
 - L1 — beforeunload 退出提示（UploadView COMPOSE/UPLOAD 阶段有内容时 + ShareModal 编辑模式有未保存修改时，关闭/刷新页面弹出浏览器确认框）
 
-**下一次执行**：L2 — Vue Router 路由守卫
+- L2 — Vue Router 路由守卫（UploadView COMPOSE/UPLOAD 阶段有未保存内容时，路由跳转弹出 confirm 确认框）
+
+**下一次执行**：L3 — 草稿 localStorage 缓存 + 主页草稿卡片
 
 ---
 
