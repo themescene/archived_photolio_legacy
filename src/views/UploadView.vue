@@ -824,8 +824,8 @@ const _setupRoundForGeneration = () => {
       ocr_text: imageAnalysis.value.ocr_text || '',
       visual_tags: imageAnalysis.value.visual_tags || [],
     }]
-  } else if (reportStore.currentRound.image_urls?.length) {
-    // AI 分析未完成但图片已上传：设置空 tags，LLM 仍可根据文本内容生成报告
+  } else {
+    // AI 分析未完成或无图片：设置空 tags，LLM 仍可根据文本内容生成报告
     reportStore.currentRound.image_tags = [{
       image_index: 0,
       ocr_text: '',
