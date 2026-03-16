@@ -438,7 +438,7 @@
   - 验证：原图模式上传 10MB 图片，播放时图片清晰无压缩痕迹
   - 风险：**低**
 
-- [ ] **N4** · 前端：原图模式播放提示
+- [x] **N4** · 前端：原图模式播放提示 ✓ done
   - 文件：`src/views/PlayView.vue`、`src/views/SharePlayView.vue`
   - 改动：
     1. 加载 share 数据后，如果 `original_quality === true`，显示顶部提示条："已开启原图模式，加载可能较慢，请保持网络通畅"
@@ -535,7 +535,9 @@ F/G/H/I 四个阶段互相独立，可并行开发。
 
 - N3 — 前端原图模式上传逻辑（image.ts 新增 canSkipCompression 工具函数；UploadView _uploadAdditionalMedia 中图片上传根据 reportStore.originalQuality + canSkipCompression 判断跳过前端压缩并附加 ?original=true；视频上传动态限额 100MB/200MB 并附加 ?original=true；CollectionCard 封面/缩略图不受影响）
 
-**下一次执行**：N4 — 前端原图模式播放提示
+- N4 — 前端原图模式播放提示（PlayView + SharePlayView 加载原图模式片语时显示蓝色顶部 toast "已开启原图模式，加载可能较慢，请保持网络通畅"，3 秒自动淡出或点击关闭）
+
+**所有任务已完成！** plan4.md 全部 18 个任务 (F1~N4) 均已执行完毕。
 
 ---
 

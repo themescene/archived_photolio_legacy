@@ -289,6 +289,7 @@ const isSaving = ref(false)
 const shareError = ref('')
 const copySuccess = ref(false)
 const fullShareUrl = ref('')
+const showOriginalQualityTip = ref(false)
 
 // ── 群组上下文 ──
 const groupId = ref<string | null>(null)
@@ -424,6 +425,10 @@ onMounted(() => {
     return
   }
   reportData.value = reportStore.reportData
+  if (reportStore.originalQuality) {
+    showOriginalQualityTip.value = true
+    setTimeout(() => { showOriginalQualityTip.value = false }, 3000)
+  }
   startPlay()  // 直接跳过封面，进入成品展示
   autoSaveShare()
 })
@@ -431,6 +436,13 @@ onMounted(() => {
 
 <template>
   <div class="play-container">
+
+    <!-- 原图模式提示 -->
+    <Transition name="fade">
+      <div v-if="showOriginalQualityTip" class="original-quality-tip" @click="showOriginalQualityTip = false">
+        已开启原图模式，加载可能较慢，请保持网络通畅
+      </div>
+    </Transition>
 
     <!-- 封面页 -->
     <Transition name="fade">
@@ -809,6 +821,23 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.original-quality-tip {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9999;
+  background: rgba(59, 130, 246, 0.92);
+  color: #fff;
+  padding: 10px 20px;
+  border-radius: 24px;
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+  backdrop-filter: blur(8px);
+}
+
 /* ====== 容器 ====== */
 .play-container {
   width: 100%;
