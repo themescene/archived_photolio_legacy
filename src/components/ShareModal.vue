@@ -151,6 +151,7 @@ const fetchGroupInfo = async () => {
       const gid = j.data.group_id || null
       shareGroupId.value = gid
       editPersonalPinned.value = !!(j.data as any).personal_pinned
+      initStorageScope()
       authorDisplayName.value = j.data.author_display_name || ''
       if (gid) {
         const r2 = await fetch(`${API_BASE}/group/${gid}/memories`)
@@ -165,8 +166,60 @@ const fetchGroupInfo = async () => {
   groupInfoLoaded.value = true
 }
 
-// 文件夹归属（personal_pinned）
+// 文件夹归属（储存范围）
 const editPersonalPinned = ref(false)
+type StorageScope = 'group_only' | 'group_and_personal' | 'personal_only'
+const editStorageScope = ref<StorageScope>('group_only')
+const leavingGroup = ref(false)
+const leaveGroupError = ref('')
+
+// 从 personal_pinned 推导初始 storageScope
+const initStorageScope = () => {
+  editStorageScope.value = editPersonalPinned.value ? 'group_and_personal' : 'group_only'
+}
+
+const handleStorageScopeChange = async (scope: StorageScope) => {
+  leaveGroupError.value = ''
+
+  if (scope === 'personal_only') {
+    // 需要确认：脱离群组不可逆
+    if (!confirm('确认将此片语设为私立？脱离群组后无法自动恢复。')) {
+      // 恢复到之前的值
+      editStorageScope.value = editPersonalPinned.value ? 'group_and_personal' : 'group_only'
+      return
+    }
+    // 调用 leave-group 接口
+    const tok = localStorage.getItem('auth_token')
+    if (!tok) { leaveGroupError.value = '请先登录'; return }
+
+    leavingGroup.value = true
+    try {
+      const res = await fetch(`${API_BASE}/share/${props.shareId}/leave-group`, {
+        method: 'PUT',
+        headers: { 'Authorization': `Bearer ${tok}` },
+      })
+      const j = await res.json()
+      if (j.status === 'success') {
+        shareGroupId.value = null
+        editPersonalPinned.value = true
+        emit('updated')
+      } else {
+        leaveGroupError.value = j.message || '操作失败'
+        editStorageScope.value = editPersonalPinned.value ? 'group_and_personal' : 'group_only'
+      }
+    } catch {
+      leaveGroupError.value = '网络错误'
+      editStorageScope.value = editPersonalPinned.value ? 'group_and_personal' : 'group_only'
+    } finally {
+      leavingGroup.value = false
+    }
+    return
+  }
+
+  // group_only 或 group_and_personal：只更新 personal_pinned 状态
+  editStorageScope.value = scope
+  editPersonalPinned.value = scope === 'group_and_personal'
+}
 
 // 人数上限设置
 const maxMembersShown = ref(false)
@@ -1046,15 +1099,22 @@ onUnmounted(async () => {
               <p class="sm-hint" style="margin-top:4px">群组播放时显示此名称；保存片语时生效</p>
             </div>
 
-            <!-- 文件夹归属（有 group_id 时显示） -->
+            <!-- 储存范围（有 group_id 时显示下拉） -->
             <div v-if="shareGroupId && groupInfoLoaded" class="sm-field">
               <label class="sm-label">保存位置</label>
-              <div class="sm-folder-row">
-                <label class="sm-folder-check">
-                  <input type="checkbox" v-model="editPersonalPinned" />
-                  <span>也显示在「我的片语」<span class="sm-hint-inline">（勾选后此片语同时出现在两个位置，内容共享）</span></span>
-                </label>
-              </div>
+              <select
+                class="sm-input sm-scope-select"
+                :value="editStorageScope"
+                :disabled="leavingGroup"
+                @change="handleStorageScopeChange(($event.target as HTMLSelectElement).value as any)"
+              >
+                <option value="group_only">仅群组</option>
+                <option value="group_and_personal">我的片语 + 群组</option>
+                <option value="personal_only">脱离群组，设为私立</option>
+              </select>
+              <p v-if="editStorageScope === 'group_and_personal'" class="sm-hint" style="margin-top:4px">此片语同时出现在「我的片语」和群组中，内容共享</p>
+              <p v-if="leavingGroup" class="sm-hint" style="margin-top:4px;color:#f0a500">正在脱离群组...</p>
+              <p v-if="leaveGroupError" class="sm-error" style="margin-top:4px">{{ leaveGroupError }}</p>
             </div>
 
             <!-- 多 episode 时显示选择器；ASR 进行中禁止切换，防止结果写入错误的章节 -->

@@ -495,6 +495,9 @@
 .sm-folder-check input[type="checkbox"] { margin-top: .15rem; flex-shrink: 0; }
 .sm-hint-inline { font-size: .75rem; opacity: .6; }
 
+/* 储存范围下拉 */
+.sm-scope-select { cursor: pointer; appearance: auto; }
+
 /* 人数上限输入行布局修复 */
 .sm-max-members-input-row {
   display: flex;

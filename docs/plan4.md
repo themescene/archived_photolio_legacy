@@ -327,7 +327,7 @@
   - 验证：群组播放时可见按钮，点击跳转到上传流程并携带群组 ID
   - 风险：**低**
 
-- [ ] **K2** · ShareModal 储存范围下拉编辑
+- [x] **K2** · ShareModal 储存范围下拉编辑 ✓ done
   - 文件：`src/components/ShareModal.vue`、后端 `share_controller.py`
   - 改动：
     1. 编辑 Tab 中，将"也显示在我的片语"复选框升级为下拉选择（仅群组 / 我的片语+群组 / 脱离群组设为私立）
@@ -517,8 +517,9 @@ F/G/H/I 四个阶段互相独立，可并行开发。
 - J1 — 后端 join-group 自邀请检测（requesting_user_id == creator_user_id 时返回 is_self: true，不创建新数据）
 - J2 — 前端自邀请提示（is_self: true 时显示 toast "这是你自己的片语哦"，不设置 pendingGroupId，不显示加入横幅）
 - K1 — 播放器"续写一章"按钮（PlayView + SharePlayView ctrl-footer 新增按钮，群组模式+已登录时显示，点击设置 pendingGroupId 并跳转上传）
+- K2 — ShareModal 储存范围下拉编辑（复选框升级为三选下拉：仅群组/我的片语+群组/脱离群组设为私立；后端新增 PUT /api/share/:id/leave-group 接口，群组 repo 新增 delete_group 方法）
 
-**下一次执行**：K2 — ShareModal 储存范围下拉编辑
+**下一次执行**：L1 — beforeunload 退出提示
 
 ---
 
