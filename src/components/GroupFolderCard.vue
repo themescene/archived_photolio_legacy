@@ -6,9 +6,11 @@ import { API_BASE } from '@/constants/api'
 import type { GroupInfo } from '@/types'
 
 interface MemberInfo {
+  share_id: string
   user_id: string
   author_name: string
   avatar_url: string
+  title: string
 }
 
 const props = defineProps<{
@@ -161,14 +163,17 @@ function onDelete(e: MouseEvent) {
         <div class="popover-body">
           <div v-if="membersLoading" class="popover-loading">加载中…</div>
           <template v-else-if="members.length">
-            <div v-for="m in members" :key="m.user_id" class="member-row">
+            <div v-for="m in members" :key="m.share_id" class="member-row">
               <div v-if="m.avatar_url" class="member-avatar">
                 <img :src="m.avatar_url" alt="" />
               </div>
               <div v-else class="member-avatar member-avatar--initial">
                 {{ getInitial(m.author_name) }}
               </div>
-              <span class="member-name">{{ m.author_name }}</span>
+              <div class="member-info">
+                <span class="member-name">{{ m.author_name }}</span>
+                <span v-if="m.title" class="member-title">{{ m.title }}</span>
+              </div>
             </div>
           </template>
           <div v-else class="popover-empty">暂无成员</div>
@@ -430,6 +435,12 @@ function onDelete(e: MouseEvent) {
   color: #4b5563;
 }
 
+.member-popover-teleport .member-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
 .member-popover-teleport .member-name {
   font-size: 0.875rem;
   font-weight: 500;
@@ -440,6 +451,16 @@ function onDelete(e: MouseEvent) {
 
 .member-popover-teleport.is-dark .member-name { color: #fff; }
 .member-popover-teleport.is-light .member-name { color: #1f2937; }
+
+.member-popover-teleport .member-title {
+  font-size: 0.75rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.member-popover-teleport.is-dark .member-title { color: rgba(255,255,255,0.45); }
+.member-popover-teleport.is-light .member-title { color: #9ca3af; }
 
 /* 浮窗过渡动画 */
 .popover-fade-enter-active,
