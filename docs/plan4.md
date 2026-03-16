@@ -301,7 +301,7 @@
 
 ### J 阶段：自邀请处理
 
-- [ ] **J1** · 后端 join-group 自邀请检测
+- [x] **J1** · 后端 join-group 自邀请检测 ✓ done
   - 文件：`arbackend/src/presentation/controllers/share_controller.py`（join-group 端点）
   - 改动：在 `join-group` handler 开头，检测请求者 == 原始片语创建者 → 返回 `{ status: 'success', group_id, group_name, is_self: true }`
   - 验证：自邀请不产生新数据，不创建重复群组
@@ -512,8 +512,9 @@ F/G/H/I 四个阶段互相独立，可并行开发。
 - G1 — handleFinish() 解耦文风滤镜（删除 diff>=10 自动重套文风分支，完成按钮永不触发 applyStyleFilter）
 - H1 — GroupFolderCard 人数角标重构为 pill badge（去括号改 `N人` 格式，半透明白底深色文字）
 - I1 — 评论区和按钮区统一浅色（CommentSection 默认浅色主题，删除 PlayView/SharePlayView 所有模板特定评论区覆盖CSS，控制栏统一浅灰背景+深色文字按钮）
+- J1 — 后端 join-group 自邀请检测（requesting_user_id == creator_user_id 时返回 is_self: true，不创建新数据）
 
-**下一次执行**：J1 — 后端 join-group 自邀请检测
+**下一次执行**：J2 — 前端自邀请提示
 
 ---
 
