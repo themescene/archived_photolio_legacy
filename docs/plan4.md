@@ -427,7 +427,7 @@
   - 验证：面板可展开/收起，设置值正确传递
   - 风险：**低中**
 
-- [ ] **N3** · 前端：原图模式上传逻辑
+- [x] **N3** · 前端：原图模式上传逻辑 ✓ done
   - 文件：`src/views/UploadView.vue`（上传相关函数）、`src/utils/image.ts`
   - 改动：
     1. `originalQualityMode` ref 控制是否跳过前端压缩
@@ -533,7 +533,9 @@ F/G/H/I 四个阶段互相独立，可并行开发。
 
 - N2 — 前端片语设置面板 UI（report.ts 新增 originalQuality/autoPlayAudio refs + save-share 传递；UploadView 文风下拉右侧齿轮按钮 + popover 面板含原图模式 Toggle + 用量显示 + 语音自动播放 Toggle + 模板选择；UploadView.css 新增设置面板样式）
 
-**下一次执行**：N3 — 前端原图模式上传逻辑
+- N3 — 前端原图模式上传逻辑（image.ts 新增 canSkipCompression 工具函数；UploadView _uploadAdditionalMedia 中图片上传根据 reportStore.originalQuality + canSkipCompression 判断跳过前端压缩并附加 ?original=true；视频上传动态限额 100MB/200MB 并附加 ?original=true；CollectionCard 封面/缩略图不受影响）
+
+**下一次执行**：N4 — 前端原图模式播放提示
 
 ---
 

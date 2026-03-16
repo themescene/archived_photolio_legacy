@@ -90,3 +90,11 @@ export async function compressImageForUpload(file: File): Promise<CompressResult
 
   return { highQuality, thumbnail: thumbnailBlob }
 }
+
+/** 原图模式：常见格式且 ≤20MB 可跳过前端压缩 */
+const ORIGINAL_QUALITY_MAX_SIZE = 20 * 1024 * 1024
+const ORIGINAL_QUALITY_FORMATS = ['image/jpeg', 'image/png', 'image/webp', 'image/bmp']
+
+export function canSkipCompression(file: File): boolean {
+  return ORIGINAL_QUALITY_FORMATS.includes(file.type.toLowerCase()) && file.size <= ORIGINAL_QUALITY_MAX_SIZE
+}

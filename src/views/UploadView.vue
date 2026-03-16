@@ -12,7 +12,7 @@ import { useThumbnailCache } from '@/composables/useThumbnailCache'
 import { useRecorder } from '@/composables/useRecorder'
 import { useSegmentEditor } from '@/composables/useSegmentEditor'
 import { readSSEStream } from '@/utils/sse'
-import { compressImageForUpload } from '@/utils/image'
+import { compressImageForUpload, canSkipCompression } from '@/utils/image'
 import { API_BASE } from '@/constants/api'
 import bg1 from '@/assets/bg1.jpg'
 import bg2 from '@/assets/bg2.jpg'
@@ -373,21 +373,25 @@ const _uploadAdditionalMedia = async (firstImageIdx: number) => {
 
       try {
         if (item.type === 'image') {
-          const { highQuality } = await compressImageForUpload(item.file)
+          const useOriginal = reportStore.originalQuality && canSkipCompression(item.file)
+          const imageToUpload = useOriginal ? item.file : (await compressImageForUpload(item.file)).highQuality
           const form = new FormData()
           form.append('session_id', reportStore.sessionId)
-          form.append('image', highQuality)
+          form.append('image', imageToUpload)
           form.append('analyze', '0')
-          const res = await fetch(`${API_BASE}/upload-image`, { method: 'POST', body: form })
+          const uploadUrl = reportStore.originalQuality ? `${API_BASE}/upload-image?original=true` : `${API_BASE}/upload-image`
+          const res = await fetch(uploadUrl, { method: 'POST', body: form })
           const j = await res.json()
           if (j.status === 'success') {
             additionalMediaItems.value.push({ url: j.data.image_url, media_type: 'image', display_order: orderIdx++ })
           }
         } else {
           const sizeMB = (item.file.size / 1024 / 1024).toFixed(1)
-          // 超过 100MB 直接拦截
-          if (item.file.size > VIDEO_MAX_BYTES) {
-            errorMessage.value = `视频 "${item.file.name}"（${sizeMB}MB）超过 100MB 限制，请压缩后重新选择`
+          // 原图模式允许 200MB，普通模式 100MB
+          const videoMaxBytes = reportStore.originalQuality ? 200 * 1024 * 1024 : VIDEO_MAX_BYTES
+          const videoMaxLabel = reportStore.originalQuality ? '200MB' : '100MB'
+          if (item.file.size > videoMaxBytes) {
+            errorMessage.value = `视频 "${item.file.name}"（${sizeMB}MB）超过 ${videoMaxLabel} 限制，请压缩后重新选择`
             continue
           }
           // 超过 50MB 给出提示（但继续上传）
@@ -411,7 +415,8 @@ const _uploadAdditionalMedia = async (firstImageIdx: number) => {
             form.append('session_id', reportStore.sessionId)
             form.append('video', item.file)
             videoUploadProgress.value = 0
-            const { text } = await _xhrUploadVideo(`${API_BASE}/upload-video`, form, uploadAbort.signal)
+            const videoUrl = reportStore.originalQuality ? `${API_BASE}/upload-video?original=true` : `${API_BASE}/upload-video`
+            const { text } = await _xhrUploadVideo(videoUrl, form, uploadAbort.signal)
             videoUploadProgress.value = null // 进入转码阶段，进度改由"转码中"文案表示
             clearTimeout(uploadTimeout)
             const j = JSON.parse(text)
