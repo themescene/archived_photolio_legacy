@@ -862,9 +862,12 @@ const _runGenerateAndNavigate = async (setup?: () => void) => {
   }
 }
 
+const isFinishing = ref(false) // 完成流程中，跳过退出提示
+
 const handleFinish = async () => {
   // 按钮已被 disabled 保护，此处为防御性兜底
   if (isGenerating.value || isRecording.value || asrLoading.value) return
+  isFinishing.value = true
 
   // 媒体偏多时显示提示
   const hasVideo = selectedMediaFiles.value.some(m => m.type === 'video')
@@ -974,6 +977,7 @@ const isDirty = computed(() => {
 })
 
 const _beforeUnloadHandler = (e: BeforeUnloadEvent) => {
+  if (isFinishing.value) return
   e.preventDefault()
   e.returnValue = ''
   // 退出前保存草稿到 localStorage
@@ -1051,7 +1055,7 @@ watch(isDirty, (dirty) => {
 })
 
 onBeforeRouteLeave(() => {
-  if (isDirty.value) {
+  if (isDirty.value && !isFinishing.value) {
     return window.confirm('确认退出吗？你的修改尚未保存')
   }
 })
