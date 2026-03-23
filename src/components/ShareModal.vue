@@ -13,7 +13,7 @@
 import { ref, computed, watch, onUnmounted, onMounted, nextTick, watchEffect, type Ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
-import { API_BASE } from '@/constants/api'
+import { API_BASE, VIDEO_API_BASE } from '@/constants/api'
 import { compressImageForUpload } from '@/utils/image'
 import { readSSEStream } from '@/utils/sse'
 import { useRecorder } from '@/composables/useRecorder'
@@ -847,7 +847,7 @@ const uploadEpisodeVideo = async (file: File) => {
     const form = new FormData()
     form.append('video', file)
     form.append('session_id', sessionId)
-    const { text } = await _xhrUploadVideoSM(`${API_BASE}/upload-video`, form, uploadAbort.signal)
+    const { text } = await _xhrUploadVideoSM(`${VIDEO_API_BASE}/upload-video`, form, uploadAbort.signal)
     videoUploadProgress.value = null  // 进入转码阶段
     clearTimeout(uploadTimeout)
 
@@ -863,7 +863,7 @@ const uploadEpisodeVideo = async (file: File) => {
     for (let attempt = 0; attempt < 200; attempt++) {
       await new Promise(r => setTimeout(r, 3000))
       try {
-        const sr = await fetch(`${API_BASE}/video-status/${jobId}`)
+        const sr = await fetch(`${VIDEO_API_BASE}/video-status/${jobId}`)
         const sj = await sr.json()
         if (sj.data?.status === 'done') {
           const newOrder = editImages.value.length

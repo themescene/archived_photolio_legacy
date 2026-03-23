@@ -13,7 +13,7 @@ import { useRecorder } from '@/composables/useRecorder'
 import { useSegmentEditor } from '@/composables/useSegmentEditor'
 import { readSSEStream } from '@/utils/sse'
 import { compressImageForUpload, canSkipCompression } from '@/utils/image'
-import { API_BASE } from '@/constants/api'
+import { API_BASE, VIDEO_API_BASE } from '@/constants/api'
 import bg1 from '@/assets/bg1.jpg'
 import bg2 from '@/assets/bg2.jpg'
 import bg3 from '@/assets/bg3.jpg'
@@ -432,7 +432,7 @@ const _uploadAdditionalMedia = async (firstImageIdx: number) => {
             form.append('session_id', reportStore.sessionId)
             form.append('video', item.file)
             videoUploadProgress.value = 0
-            const videoUrl = reportStore.originalQuality ? `${API_BASE}/upload-video?original=true` : `${API_BASE}/upload-video`
+            const videoUrl = reportStore.originalQuality ? `${VIDEO_API_BASE}/upload-video?original=true` : `${VIDEO_API_BASE}/upload-video`
             const { text } = await _xhrUploadVideo(videoUrl, form, uploadAbort.signal)
             videoUploadProgress.value = null // 进入转码阶段，进度改由"转码中"文案表示
             clearTimeout(uploadTimeout)
@@ -447,7 +447,7 @@ const _uploadAdditionalMedia = async (firstImageIdx: number) => {
             for (let attempt = 0; attempt < 200; attempt++) {
               await new Promise(r => setTimeout(r, 3000))
               try {
-                const sr = await fetch(`${API_BASE}/video-status/${jobId}`)
+                const sr = await fetch(`${VIDEO_API_BASE}/video-status/${jobId}`)
                 const sj = await sr.json()
                 if (sj.data?.status === 'done') {
                   additionalMediaItems.value.push({
