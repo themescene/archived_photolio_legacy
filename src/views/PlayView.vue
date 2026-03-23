@@ -54,7 +54,6 @@ const isVideoMuted = ref(true) // 默认静音确保 autoplay 在 Edge/Chrome �
 const isMobileDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
 const inlineAutoplayBlocked = ref(false)
 const currentVideoIsLandscape = ref(false)
-let _nativeFullscreenActive = false
 
 /** Teleport 全屏状态：视频覆盖层直接挂在 body，绕过模板卡片的 CSS transform 限制 */
 const isVideoExpanded = ref(false)
@@ -91,45 +90,17 @@ const enterVideoFullscreen = () => {
     exitVideoExpanded()
     return
   }
-  if (_nativeFullscreenActive) {
-    document.exitFullscreen().catch(() => {})
-    return
-  }
-
   // iOS Safari：使用原生视频全屏（webkitEnterFullscreen），无需 Teleport
   if ((video as any).webkitEnterFullscreen) {
     try { ;(video as any).webkitEnterFullscreen() } catch { /* ignore */ }
     return
   }
 
-  // 手机端：原生 Fullscreen API（同一个 video 元素不中断播放，避免新建元素 autoplay 被拦截）
-  if (isMobileDevice) {
-    _enterMobileFullscreen(video)
-    return
-  }
-
-  // 桌面端：暂停原视频，展开 Teleport 覆盖层
+  // 所有平台（含手机端）：CSS 覆盖层全屏，不使用原生 Fullscreen API（避免 Edge 等强制旋转）
   _openTeleportOverlay(video)
 }
 
-/** 手机端：原生全屏，保持同一个 video 元素不中断播放 */
-const _enterMobileFullscreen = async (video: HTMLVideoElement) => {
-  video.setAttribute('controls', '')
-  _nativeFullscreenActive = true
-  video.play().catch(() => {})
-  try {
-    await video.requestFullscreen()
-    if (currentVideoIsLandscape.value && (screen.orientation as any)?.lock) {
-      ;(screen.orientation as any).lock('landscape').catch(() => {})
-    }
-  } catch {
-    video.removeAttribute('controls')
-    _nativeFullscreenActive = false
-    _openTeleportOverlay(video)
-  }
-}
-
-/** 桌面端 / 兜底：Teleport 覆盖层全屏 */
+/** Teleport 覆盖层全屏 */
 const _openTeleportOverlay = (video: HTMLVideoElement) => {
   const resumeTime = video.currentTime
   video.pause()
@@ -145,18 +116,6 @@ const _openTeleportOverlay = (video: HTMLVideoElement) => {
   })
 }
 
-/** 手机端原生全屏退出回调 */
-const _onFullscreenChange = () => {
-  if (!document.fullscreenElement && _nativeFullscreenActive) {
-    _nativeFullscreenActive = false
-    const video = document.querySelector<HTMLVideoElement>('.video-in-slot')
-    if (video) video.removeAttribute('controls')
-    if ((screen.orientation as any)?.unlock) {
-      try { ;(screen.orientation as any).unlock() } catch { /* ignore */ }
-    }
-  }
-}
-
 // Escape 键退出全屏
 const _onEscKey = (e: KeyboardEvent) => { if (e.key === 'Escape') exitVideoExpanded() }
 // 安卓返回键 / 侧滑手势 → popstate → 关闭全屏覆盖层（fromPopState=true 避免再次 history.back）
@@ -164,22 +123,13 @@ const _onPopState = () => { if (isVideoExpanded.value) exitVideoExpanded(true, t
 onMounted(() => {
   window.addEventListener('keydown', _onEscKey)
   window.addEventListener('popstate', _onPopState)
-  document.addEventListener('fullscreenchange', _onFullscreenChange)
 })
 onUnmounted(() => {
   window.removeEventListener('keydown', _onEscKey)
   window.removeEventListener('popstate', _onPopState)
-  document.removeEventListener('fullscreenchange', _onFullscreenChange)
   if (isVideoExpanded.value) {
     isVideoExpanded.value = false
     if (_videoFsHistoryPushed) { _videoFsHistoryPushed = false; history.back() }
-  }
-  if (_nativeFullscreenActive) {
-    _nativeFullscreenActive = false
-    document.exitFullscreen().catch(() => {})
-    if ((screen.orientation as any)?.unlock) {
-      try { ;(screen.orientation as any).unlock() } catch { /* ignore */ }
-    }
   }
 })
 
@@ -251,6 +201,11 @@ watch(currentImageUrl, () => {
   inlineAutoplayBlocked.value = false
   currentVideoIsLandscape.value = false
 })
+
+/** 覆盖层视频需要旋转（手机竖屏 + 横屏视频） */
+const rotateOverlayVideo = computed(() =>
+  isMobileDevice && currentVideoIsLandscape.value && !isLandscape.value
+)
 
 // 目录面板
 const showChapterPanel = ref(false)
@@ -849,6 +804,7 @@ onMounted(() => {
           x5-playsinline
           x5-video-player-type="h5-page"
           class="video-fs-el"
+          :class="{ 'rotated-landscape': rotateOverlayVideo }"
           @ended="onTeleportVideoEnded"
         />
         <button class="video-fs-close" @click.stop="exitVideoExpanded()" aria-label="退出全屏">
@@ -1199,6 +1155,13 @@ onMounted(() => {
 .video-fs-el {
   width: 100%;
   height: 100%;
+  object-fit: contain;
+}
+/* 手机竖屏 + 横屏视频：旋转 90° 填满屏幕 */
+.video-fs-el.rotated-landscape {
+  transform: rotate(90deg);
+  width: 100vh;
+  height: 100vw;
   object-fit: contain;
 }
 .video-fs-close,

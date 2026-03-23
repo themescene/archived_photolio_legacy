@@ -35,8 +35,6 @@ const showNfcTapGate = ref(false)
 const inlineAutoplayBlocked = ref(false)
 /** 当前视频是否为横屏（用于全屏时锁定方向） */
 const currentVideoIsLandscape = ref(false)
-/** 手机端原生全屏是否激活（区分 Teleport 覆盖层全屏） */
-let _nativeFullscreenActive = false
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || '/api'
 
@@ -146,11 +144,6 @@ const enterVideoFullscreen = () => {
     exitVideoExpanded()
     return
   }
-  if (_nativeFullscreenActive) {
-    document.exitFullscreen().catch(() => {})
-    return
-  }
-
   // 视频场景
   if (video && isCurrentItemVideo.value) {
     // iOS Safari：使用原生视频全屏（webkitEnterFullscreen），无需 Teleport
@@ -158,37 +151,13 @@ const enterVideoFullscreen = () => {
       try { ;(video as any).webkitEnterFullscreen() } catch { /* ignore */ }
       return
     }
-    // 手机端：原生 Fullscreen API（同一个 video 元素不中断播放，避免新建元素 autoplay 被拦截）
-    if (isMobileDevice) {
-      _enterMobileFullscreen(video)
-      return
-    }
-    // 桌面端：暂停原视频，展开 Teleport 覆盖层
+    // 所有平台（含手机端）：CSS 覆盖层全屏，不使用原生 Fullscreen API（避免 Edge 等强制旋转）
     _openTeleportOverlay(video)
   } else {
     // 图片场景：直接打开覆盖层展示图片
     isVideoExpanded.value = true
     history.pushState({ videoFs: true }, '')
     _videoFsHistoryPushed = true
-  }
-}
-
-/** 手机端：原生全屏，保持同一个 video 元素不中断播放 */
-const _enterMobileFullscreen = async (video: HTMLVideoElement) => {
-  video.setAttribute('controls', '')
-  _nativeFullscreenActive = true
-  video.play().catch(() => {})
-  try {
-    await video.requestFullscreen()
-    // 进入全屏后，横屏视频尝试锁定横屏方向
-    if (currentVideoIsLandscape.value && (screen.orientation as any)?.lock) {
-      ;(screen.orientation as any).lock('landscape').catch(() => {})
-    }
-  } catch {
-    // Fallback：移除 controls，走 Teleport 覆盖层
-    video.removeAttribute('controls')
-    _nativeFullscreenActive = false
-    _openTeleportOverlay(video)
   }
 }
 
@@ -206,18 +175,6 @@ const _openTeleportOverlay = (video: HTMLVideoElement) => {
       fsVideo.play().catch(() => {})
     }
   })
-}
-
-/** 手机端原生全屏退出回调 */
-const _onFullscreenChange = () => {
-  if (!document.fullscreenElement && _nativeFullscreenActive) {
-    _nativeFullscreenActive = false
-    const video = document.querySelector<HTMLVideoElement>('.video-in-slot')
-    if (video) video.removeAttribute('controls')
-    if ((screen.orientation as any)?.unlock) {
-      try { ;(screen.orientation as any).unlock() } catch { /* ignore */ }
-    }
-  }
 }
 
 // Escape 键退出全屏
@@ -300,6 +257,11 @@ watch(currentImageUrl, () => {
   currentVideoIsLandscape.value = false
 })
 
+/** 覆盖层视频需要旋转（手机竖屏 + 横屏视频） */
+const rotateOverlayVideo = computed(() =>
+  isMobileDevice && currentVideoIsLandscape.value && !isLandscape.value
+)
+
 // ── 全屏覆盖层：滑动切换 + 桌面箭头导航 ──
 let _fsTouchStartX = 0
 const onFsTouchStart = (e: TouchEvent) => { _fsTouchStartX = e.touches[0]?.clientX ?? 0 }
@@ -346,25 +308,15 @@ onMounted(() => {
   window.addEventListener('resize', onResize)
   window.addEventListener('keydown', _onEscKey)
   window.addEventListener('popstate', _onPopState)
-  document.addEventListener('fullscreenchange', _onFullscreenChange)
 })
 onUnmounted(() => {
   window.removeEventListener('resize', onResize)
   window.removeEventListener('keydown', _onEscKey)
   window.removeEventListener('popstate', _onPopState)
-  document.removeEventListener('fullscreenchange', _onFullscreenChange)
   // 组件卸载时如果全屏还开着，清理 history state
   if (isVideoExpanded.value) {
     isVideoExpanded.value = false
     if (_videoFsHistoryPushed) { _videoFsHistoryPushed = false; history.back() }
-  }
-  // 清理原生全屏状态
-  if (_nativeFullscreenActive) {
-    _nativeFullscreenActive = false
-    document.exitFullscreen().catch(() => {})
-    if ((screen.orientation as any)?.unlock) {
-      try { ;(screen.orientation as any).unlock() } catch { /* ignore */ }
-    }
   }
 })
 
@@ -909,10 +861,13 @@ onMounted(async () => {
     <Teleport to="body">
       <Transition name="fade">
         <div v-if="showNfcTapGate" class="nfc-tap-gate" @click="handleNfcTap">
+          <div class="nfc-tap-bg" :style="{ backgroundImage: coverBg ? `url(${coverBg})` : undefined }"></div>
           <div class="nfc-tap-content">
             <h2 class="nfc-tap-title">{{ reportData?.report_title || '年度回忆' }}</h2>
-            <div class="nfc-tap-icon">▶</div>
-            <p class="nfc-tap-hint">点击屏幕开始播放</p>
+            <div class="nfc-tap-play-circle">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="white"><polygon points="8,5 19,12 8,19"/></svg>
+            </div>
+            <p class="nfc-tap-hint">{{ isAndroidWeChat ? '轻触播放（微信内暂不支持全屏）' : '轻触屏幕，全屏播放' }}</p>
           </div>
         </div>
       </Transition>
@@ -937,6 +892,7 @@ onMounted(async () => {
           x5-playsinline
           x5-video-player-type="h5-page"
           class="video-fs-el"
+          :class="{ 'rotated-landscape': rotateOverlayVideo }"
           @ended="onTeleportVideoEnded"
         />
         <!-- 图片 -->
@@ -1587,6 +1543,13 @@ onMounted(async () => {
   height: 100%;
   object-fit: contain;
 }
+/* 手机竖屏 + 横屏视频：旋转 90° 填满屏幕（短边=手机短边，长边=手机长边） */
+.video-fs-el.rotated-landscape {
+  transform: rotate(90deg);
+  width: 100vh;
+  height: 100vw;
+  object-fit: contain;
+}
 .video-fs-close,
 .video-fs-mute {
   position: fixed;
@@ -1659,26 +1622,60 @@ onMounted(async () => {
   position: fixed;
   inset: 0;
   z-index: 10001;
-  background: rgba(0, 0, 0, 0.88);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  overflow: hidden;
 }
-.nfc-tap-content { text-align: center; color: white; padding: 2rem; }
-.nfc-tap-title { font-size: 1.6rem; font-weight: 700; margin: 0 0 2rem; text-shadow: 0 2px 8px rgba(0,0,0,0.3); }
-.nfc-tap-icon {
-  width: 80px; height: 80px; border-radius: 50%;
-  background: rgba(255,255,255,0.12); border: 2px solid rgba(255,255,255,0.35);
+.nfc-tap-bg {
+  position: absolute;
+  inset: -20px;
+  background-size: cover;
+  background-position: center;
+  filter: blur(18px) brightness(0.35);
+}
+.nfc-tap-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(0,0,0,0.45);
+}
+.nfc-tap-content {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  color: white;
+  padding: 2rem;
+}
+.nfc-tap-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin: 0 0 2.5rem;
+  text-shadow: 0 2px 12px rgba(0,0,0,0.5);
+  letter-spacing: 0.02em;
+}
+.nfc-tap-play-circle {
+  width: 72px; height: 72px; border-radius: 50%;
+  background: rgba(255,255,255,0.15);
+  border: 2px solid rgba(255,255,255,0.5);
   display: inline-flex; align-items: center; justify-content: center;
-  font-size: 2rem; margin-bottom: 1.5rem;
-  animation: nfc-pulse 2s ease-in-out infinite;
+  margin-bottom: 1.8rem;
+  backdrop-filter: blur(8px);
+  animation: nfc-pulse 2.5s ease-in-out infinite;
+  transition: transform 0.15s;
 }
-.nfc-tap-hint { font-size: 0.92rem; color: rgba(255,255,255,0.55); margin: 0; }
-.nfc-tap-gate:active .nfc-tap-icon { transform: scale(0.95); }
+.nfc-tap-play-circle svg { margin-left: 3px; }
+.nfc-tap-gate:active .nfc-tap-play-circle { transform: scale(0.92); }
+.nfc-tap-hint {
+  font-size: 0.88rem;
+  color: rgba(255,255,255,0.6);
+  margin: 0;
+  letter-spacing: 0.04em;
+}
 @keyframes nfc-pulse {
-  0%, 100% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(1.08); opacity: 0.85; }
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255,255,255,0.15); }
+  50% { transform: scale(1.06); box-shadow: 0 0 0 12px rgba(255,255,255,0); }
 }
 </style>

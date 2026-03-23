@@ -353,7 +353,7 @@ const handleMediaSelect = async (event: Event) => {
 }
 
 const VIDEO_MAX_BYTES = 500 * 1024 * 1024 // 500MB
-const VIDEO_WARN_BYTES = 200 * 1024 * 1024  // >200MB 提示服务器会压缩
+const VIDEO_WARN_BYTES = 50 * 1024 * 1024  // >50MB 提示上传可能较慢
 
 /** 视频上传进度 0-100（null = 不在上传阶段） */
 const videoUploadProgress = ref<number | null>(null)
@@ -411,9 +411,9 @@ const _uploadAdditionalMedia = async (firstImageIdx: number) => {
             errorMessage.value = `视频 "${item.file.name}"（${sizeMB}MB）超过 500MB 限制，请压缩后重新选择`
             continue
           }
-          // 超过 200MB 给出提示：服务器会压缩到 100MB 以内
+          // >50MB 给出提示（但继续上传）
           if (item.file.size > VIDEO_WARN_BYTES) {
-            errorMessage.value = `视频较大（${sizeMB}MB），服务器将自动压缩到100MB以内，上传和处理可能需要数分钟`
+            errorMessage.value = `视频较大（${sizeMB}MB），上传和转码可能需要数分钟，请保持页面不要关闭`
           }
           const isIosWechat = /MicroMessenger/i.test(navigator.userAgent) && /iPhone/i.test(navigator.userAgent)
           // iOS 微信 WKWebView 必须先将整个 HEVC 文件读入内存才能上传，
@@ -432,7 +432,7 @@ const _uploadAdditionalMedia = async (firstImageIdx: number) => {
             form.append('session_id', reportStore.sessionId)
             form.append('video', item.file)
             videoUploadProgress.value = 0
-            const videoUrl = reportStore.originalQuality ? `${VIDEO_API_BASE}/upload-video?original=true` : `${VIDEO_API_BASE}/upload-video`
+            const videoUrl = `${VIDEO_API_BASE}/upload-video`
             const { text } = await _xhrUploadVideo(videoUrl, form, uploadAbort.signal)
             videoUploadProgress.value = null // 进入转码阶段，进度改由"转码中"文案表示
             clearTimeout(uploadTimeout)
