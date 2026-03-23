@@ -25,12 +25,9 @@ const reportData = ref<AnnualReportData | null>(null)
 const isLoading = ref(true)
 const loadError = ref('')
 const showOriginalQualityTip = ref(false)
-const isNfcFullscreen = ref(false)
 
 // ── 手机端视频 autoplay 策略适配 ──
 const isMobileDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
-/** NFC 手机端点击播放引导（需要用户手势才能 autoplay + 全屏） */
-const showNfcTapGate = ref(false)
 /** 内嵌视频 autoplay 被浏览器拦截 */
 const inlineAutoplayBlocked = ref(false)
 /** 当前视频是否为横屏（用于全屏时锁定方向） */
@@ -212,10 +209,12 @@ const currentVideoPoster = computed(() => {
   if (coverOnly?.image_url) return coverOnly.image_url
   // 优先级2：当前视频条目上存储的 thumbnail_url
   const curImg = ep.images.find(img => img.image_url === currentImageUrl.value)
-  if ((curImg as any)?.thumbnail_url) return (curImg as any).thumbnail_url
+  if (curImg?.thumbnail_url) return curImg.thumbnail_url
   // 优先级3：任意视频条目的 thumbnail_url
-  const anyThumb = ep.images.find(img => img.media_type === 'video' && (img as any).thumbnail_url)
-  if (anyThumb) return (anyThumb as any).thumbnail_url
+  const anyThumb = ep.images.find(img => img.media_type === 'video' && img.thumbnail_url)
+  if (anyThumb?.thumbnail_url) return anyThumb.thumbnail_url
+  // 优先级4：兜底使用封面页背景图
+  if (coverBg.value) return coverBg.value
   return ''
 })
 const openVideoInBrowser = () => window.open(currentImageUrl.value, '_blank')
@@ -477,8 +476,6 @@ const loadReport = async () => {
         showOriginalQualityTip.value = true
         setTimeout(() => { showOriginalQualityTip.value = false }, 3000)
       }
-      // NFC 展播模式标记
-      isNfcFullscreen.value = !!result.data.nfc_fullscreen
       // 加载群组上下文（同群组章节切换时复用已有 groupMemories，避免重复请求）
       const gid = result.data.group_id || null
       if (gid) {
@@ -519,45 +516,12 @@ watch(() => props.shareId, async () => {
   }
 })
 
-// NFC 展播：直接打开全屏覆盖层（视频+图片统一走 Teleport overlay）
-const _tryNfcFullscreen = () => {
-  enterVideoFullscreen()
-}
-
-/** NFC 手机端：用户点击后播放+全屏（用户手势上下文） */
-const handleNfcTap = async () => {
-  showNfcTapGate.value = false
-  await nextTick()
-  // 用户手势上下文：播放视频
-  const video = document.querySelector<HTMLVideoElement>('.video-in-slot')
-  if (video) {
-    video.muted = isVideoMuted.value
-    try { await video.play() } catch { /* ignore */ }
-    inlineAutoplayBlocked.value = false
-  }
-  // 微信内无法 requestFullscreen，仅播放不全屏
-  if (!isAndroidWeChat.value) {
-    enterVideoFullscreen()
-  }
-}
-
 onMounted(async () => {
   try {
     await loadReport()
     if (reportData.value) { startCoverRotation(); startPlay() }
   } finally {
     isLoading.value = false
-  }
-
-  // NFC 展播：DOM 就绪后全屏播放首个媒体
-  if (isNfcFullscreen.value && reportData.value) {
-    await nextTick()
-    if (isMobileDevice) {
-      // 手机端需要用户手势才能 autoplay + 全屏，显示点击引导
-      showNfcTapGate.value = true
-    } else {
-      _tryNfcFullscreen()
-    }
   }
 
   // 并行：获取权限 + 处理邀请码
@@ -856,22 +820,6 @@ onMounted(async () => {
         </div>
       </Transition>
     </template>
-
-    <!-- NFC 展播手机端：点击播放引导（需要用户手势才能 autoplay + 全屏） -->
-    <Teleport to="body">
-      <Transition name="fade">
-        <div v-if="showNfcTapGate" class="nfc-tap-gate" @click="handleNfcTap">
-          <div class="nfc-tap-bg" :style="{ backgroundImage: coverBg ? `url(${coverBg})` : undefined }"></div>
-          <div class="nfc-tap-content">
-            <h2 class="nfc-tap-title">{{ reportData?.report_title || '年度回忆' }}</h2>
-            <div class="nfc-tap-play-circle">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="white"><polygon points="8,5 19,12 8,19"/></svg>
-            </div>
-            <p class="nfc-tap-hint">{{ isAndroidWeChat ? '轻触播放（微信内暂不支持全屏）' : '轻触屏幕，全屏播放' }}</p>
-          </div>
-        </div>
-      </Transition>
-    </Teleport>
 
     <!-- 全屏媒体覆盖层：Teleport 到 body，支持视频+图片，左右滑动切换 -->
     <Teleport to="body">
@@ -1617,65 +1565,4 @@ onMounted(async () => {
   .fs-nav-btn { display: none; } /* 移动端靠滑动，不显示箭头 */
 }
 
-/* NFC 手机端点击播放引导 */
-.nfc-tap-gate {
-  position: fixed;
-  inset: 0;
-  z-index: 10001;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  overflow: hidden;
-}
-.nfc-tap-bg {
-  position: absolute;
-  inset: -20px;
-  background-size: cover;
-  background-position: center;
-  filter: blur(18px) brightness(0.35);
-}
-.nfc-tap-bg::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: rgba(0,0,0,0.45);
-}
-.nfc-tap-content {
-  position: relative;
-  z-index: 1;
-  text-align: center;
-  color: white;
-  padding: 2rem;
-}
-.nfc-tap-title {
-  font-size: 1.5rem;
-  font-weight: 700;
-  margin: 0 0 2.5rem;
-  text-shadow: 0 2px 12px rgba(0,0,0,0.5);
-  letter-spacing: 0.02em;
-}
-.nfc-tap-play-circle {
-  width: 72px; height: 72px; border-radius: 50%;
-  background: rgba(255,255,255,0.15);
-  border: 2px solid rgba(255,255,255,0.5);
-  display: inline-flex; align-items: center; justify-content: center;
-  margin-bottom: 1.8rem;
-  backdrop-filter: blur(8px);
-  animation: nfc-pulse 2.5s ease-in-out infinite;
-  transition: transform 0.15s;
-}
-.nfc-tap-play-circle svg { margin-left: 3px; }
-.nfc-tap-gate:active .nfc-tap-play-circle { transform: scale(0.92); }
-.nfc-tap-hint {
-  font-size: 0.88rem;
-  color: rgba(255,255,255,0.6);
-  margin: 0;
-  letter-spacing: 0.04em;
-}
-@keyframes nfc-pulse {
-  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255,255,255,0.15); }
-  50% { transform: scale(1.06); box-shadow: 0 0 0 12px rgba(255,255,255,0); }
-}
 </style>

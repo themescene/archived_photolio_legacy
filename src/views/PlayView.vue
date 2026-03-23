@@ -161,12 +161,14 @@ const currentVideoPoster = computed(() => {
   // 优先级1：后端提取的专用封面帧（is_cover_only）
   const coverOnly = ep.images.find(img => img.is_cover_only)
   if (coverOnly?.image_url) return coverOnly.image_url
-  // 优先级2：当前视频条目上存储的 thumbnail_url（ShareModal/UploadView 上传时写入）
+  // 优先级2：当前视频条目上存储的 thumbnail_url
   const curImg = ep.images.find(img => img.image_url === currentImageUrl.value)
-  if ((curImg as any)?.thumbnail_url) return (curImg as any).thumbnail_url
+  if (curImg?.thumbnail_url) return curImg.thumbnail_url
   // 优先级3：任意视频条目的 thumbnail_url
-  const anyThumb = ep.images.find(img => img.media_type === 'video' && (img as any).thumbnail_url)
-  if (anyThumb) return (anyThumb as any).thumbnail_url
+  const anyThumb = ep.images.find(img => img.media_type === 'video' && img.thumbnail_url)
+  if (anyThumb?.thumbnail_url) return anyThumb.thumbnail_url
+  // 优先级4：兜底使用封面页背景图
+  if (coverBg.value) return coverBg.value
   return ''
 })
 const openVideoInBrowser = () => window.open(currentImageUrl.value, '_blank')

@@ -35,8 +35,8 @@ const expanded = ref(false)
       <button class="mode-item" @click="emit('start-nfc-mode')">
         <span class="mode-icon">📱</span>
         <div class="mode-info">
-          <span class="mode-name">NFC 展播</span>
-          <span class="mode-desc">一碰即播，全屏播放媒体</span>
+          <span class="mode-name">NFC 视频</span>
+          <span class="mode-desc">上传视频，获取直链，碰一碰播放</span>
         </div>
       </button>
       <button class="mode-item" @click="emit('start-couplet')">

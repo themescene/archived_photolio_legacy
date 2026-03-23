@@ -301,6 +301,8 @@ const additionalMediaItems = ref<{
 const _additionalMediaUploadPromise = ref<Promise<void> | null>(null)
 /** 视频正在服务器处理（转码+提帧+AI分析）时为 true，完成/失败后置 false */
 const isVideoUploading = ref(false)
+/** 视频上传/转码失败标记，阻止点击"完成"——用户必须重新上传或删除视频 */
+const videoUploadFailed = ref(false)
 const imageAnalysis = ref<ImageAnalysis | null>(null)
 const showMediaHint = ref(false)
 // 是否本次只上传了视频（无真实图片）——用于标记视频中间帧为封面专用
@@ -311,11 +313,13 @@ const handleMediaSelect = async (event: Event) => {
   const files = Array.from(target.files || [])
   if (files.length === 0) return
 
-  // 清理旧预览 URL
+  // 清理旧预览 URL 和错误状态
   selectedMediaFiles.value.forEach(m => URL.revokeObjectURL(m.previewUrl))
   selectedMediaFiles.value = []
   additionalMediaItems.value = []
   imageAnalysis.value = null
+  videoUploadFailed.value = false
+  errorMessage.value = ''
 
   selectedMediaFiles.value = files.map(f => ({
     file: f,
@@ -357,6 +361,8 @@ const VIDEO_WARN_BYTES = 50 * 1024 * 1024  // >50MB 提示上传可能较慢
 
 /** 视频上传进度 0-100（null = 不在上传阶段） */
 const videoUploadProgress = ref<number | null>(null)
+/** 视频压缩信息（转码完成后显示） */
+const videoCompressionInfo = ref('')
 
 /** XHR 上传，支持 progress 事件，返回 {status, text} */
 const _xhrUploadVideo = (url: string, form: FormData, signal: AbortSignal): Promise<{status: number, text: string}> => {
@@ -457,11 +463,18 @@ const _uploadAdditionalMedia = async (firstImageIdx: number) => {
                     thumbnailUrl: sj.data.thumbnail_url || undefined,
                     duration: sj.data.duration || undefined,
                   })
+                  // 显示压缩信息
+                  if (sj.data.original_size_mb && sj.data.output_size_mb) {
+                    const ratio = (sj.data.original_size_mb / sj.data.output_size_mb).toFixed(1)
+                    videoCompressionInfo.value = `${sj.data.original_size_mb}MB → ${sj.data.output_size_mb}MB (${ratio}x) ${sj.data.resolution || ''} ${sj.data.bitrate_kbps ? sj.data.bitrate_kbps + 'kbps' : ''}`
+                    setTimeout(() => { videoCompressionInfo.value = '' }, 8000)
+                  }
                   errorMessage.value = ''
                   done = true
                   break
                 } else if (sj.data?.status === 'error') {
                   errorMessage.value = sj.data.message || '视频转码失败'
+                  videoUploadFailed.value = true
                   done = true
                   break
                 }
@@ -469,9 +482,11 @@ const _uploadAdditionalMedia = async (firstImageIdx: number) => {
             }
             if (!done) {
               errorMessage.value = '视频转码超时，请重试'
+              videoUploadFailed.value = true
             }
           } catch (uploadErr: unknown) {
             clearTimeout(uploadTimeout)
+            videoUploadFailed.value = true
             if (uploadErr instanceof Error && uploadErr.name === 'AbortError') {
               errorMessage.value = '视频上传超时，请检查网络或压缩视频后重试'
             } else {
@@ -481,7 +496,8 @@ const _uploadAdditionalMedia = async (firstImageIdx: number) => {
         }
       } catch (e) {
         console.warn('上传额外媒体失败:', e)
-        errorMessage.value = '媒体上传失败，请检查网络后重试'
+        errorMessage.value = '视频上传失败，请检查网络后重新选择文件上传'
+        videoUploadFailed.value = true
       }
     }
   } finally {
@@ -914,7 +930,7 @@ const isFinishing = ref(false) // 完成流程中，跳过退出提示
 
 const handleFinish = async () => {
   // 按钮已被 disabled 保护，此处为防御性兜底
-  if (isGenerating.value || isRecording.value || asrLoading.value) return
+  if (isGenerating.value || isRecording.value || asrLoading.value || isVideoUploading.value || videoUploadFailed.value) return
   isFinishing.value = true
 
   // 媒体偏多时显示提示
@@ -1004,8 +1020,7 @@ const startRawMode = () => {
 }
 
 const startNfcMode = () => {
-  startNewPianyu()
-  reportStore.nfcFullscreen = true
+  router.push('/nfc-video')
 }
 
 const startNewPianyu = () => {
@@ -1020,6 +1035,7 @@ const startNewPianyu = () => {
   errorMessage.value = ''
   folderMode.value = 'personal'
   _onlyVideosUploaded.value = false
+  videoUploadFailed.value = false
   currentView.value = 'UPLOAD'
 }
 
@@ -1296,11 +1312,6 @@ watch(activeTab, (tab) => {
             :class="{ active: reportStore.originalQuality }"
             @click="reportStore.originalQuality = !reportStore.originalQuality; if (reportStore.originalQuality) fetchOriginalQualityUsage()"
           >🖼 原图模式</button>
-          <button
-            class="upload-pill"
-            :class="{ active: reportStore.nfcFullscreen }"
-            @click="reportStore.nfcFullscreen = !reportStore.nfcFullscreen"
-          >📱 NFC展播</button>
         </div>
         <span v-if="reportStore.originalQuality && originalQualityUsage" class="upload-settings-usage">
           今日剩余 {{ originalQualityUsage.limit - originalQualityUsage.used_today }}/{{ originalQualityUsage.limit }} 次
@@ -1452,16 +1463,6 @@ watch(activeTab, (tab) => {
                   </label>
                   <div class="settings-hint">关闭后播放页不自动播放语音</div>
 
-                  <!-- NFC 展播模式 -->
-                  <label class="settings-toggle-row">
-                    <span class="settings-label">NFC 展播</span>
-                    <input type="checkbox" v-model="reportStore.nfcFullscreen" class="settings-checkbox">
-                    <span class="settings-toggle-track" :class="{ on: reportStore.nfcFullscreen }">
-                      <span class="settings-toggle-thumb"></span>
-                    </span>
-                  </label>
-                  <div class="settings-hint">打开链接时自动全屏播放媒体</div>
-
                   <!-- 模板选择 -->
                   <div class="settings-template-section">
                     <span class="settings-label">模板偏好</span>
@@ -1541,11 +1542,14 @@ watch(activeTab, (tab) => {
               <div class="video-upload-progress-fill" :style="{ width: videoUploadProgress + '%' }"></div>
             </div>
           </div>
+          <div v-if="videoCompressionInfo" class="video-compression-info" @click="videoCompressionInfo = ''">
+            {{ videoCompressionInfo }}
+          </div>
           <div v-if="isGenerating && showMediaHint" class="media-hint-text">
             媒体较多，处理需要一点时间～
           </div>
-          <button @click="handleFinish" :disabled="isGenerating || styleLoading || isRecording || asrLoading" class="submit-finish-btn">
-            {{ isRecording ? '录音中...' : asrLoading ? '转写中...' : styleLoading ? '文风处理中...' : isGenerating ? '回忆中...' : '完成' }}
+          <button @click="handleFinish" :disabled="isGenerating || styleLoading || isRecording || asrLoading || isVideoUploading || videoUploadFailed" class="submit-finish-btn">
+            {{ isVideoUploading ? '视频处理中...' : videoUploadFailed ? '视频上传失败' : isRecording ? '录音中...' : asrLoading ? '转写中...' : styleLoading ? '文风处理中...' : isGenerating ? '回忆中...' : '完成' }}
           </button>
         </footer>
       </main>

@@ -56,6 +56,11 @@ const router = createRouter({
       component: () => import('../views/GroupView.vue'),
       props: true,
     },
+    {
+      path: '/nfc-video',
+      name: 'nfcVideo',
+      component: () => import('../views/NfcVideoView.vue'),
+    },
   ],
 })
 

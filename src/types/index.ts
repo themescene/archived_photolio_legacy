@@ -80,6 +80,8 @@ export interface EpisodeImage {
   display_order: number
   media_type?: 'image' | 'video'  // 媒体类型，undefined 或 'image' 表示图片
   is_cover_only?: boolean          // 仅作为封面缩略图，不参与轮播（视频上传时的中间帧）
+  thumbnail_url?: string           // 视频缩略图 URL（后端提帧生成）
+  duration?: number                // 视频时长（秒）
 }
 
 // 图片转场配置

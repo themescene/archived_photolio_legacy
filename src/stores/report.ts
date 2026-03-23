@@ -350,9 +350,9 @@ export const useReportStore = defineStore('report', () => {
 
         // 获取封面缩略图（从第一个round；仅视频时 round 无 thumbnail，回退到视频帧缩略图）
         const coverThumbnail = rounds.value[0]?.thumbnail_url
-          || (reportData.value?.episodes[0]?.images.find(
-            (img) => img.media_type === 'video' && (img as any).thumbnail_url
-          ) as any)?.thumbnail_url
+          || reportData.value?.episodes[0]?.images.find(
+            (img) => img.media_type === 'video' && img.thumbnail_url
+          )?.thumbnail_url
 
         // 将文风写入 report；无选择时（原文/逻辑文本模式）保存 null，保证打开编辑时不回显任何文风
         const styleToSave = selectedStyle.value ?? null
@@ -370,7 +370,6 @@ export const useReportStore = defineStore('report', () => {
             ...(personalPinned.value ? { personal_pinned: true } : {}),
             ...(originalQuality.value ? { original_quality: true } : {}),
             ...(autoPlayAudio.value === false ? { auto_play_audio: false } : {}),
-            ...(nfcFullscreen.value ? { nfc_fullscreen: true } : {})
           })
         })
 

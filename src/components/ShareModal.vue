@@ -354,9 +354,6 @@ const editImageQuestions = ref<string[]>([])
 const editStyle = ref<StyleKey | null>(null)
 // 是否在成品中展示播放录音按钮（默认 true）
 const editShowAudio = ref(true)
-// NFC 展播模式（分享链接打开时自动全屏播放，share级别，独立于编辑锁）
-const editNfcFullscreen = ref(false)
-const nfcLoaded = ref(false)
 const styleLoading = ref(false)
 let _styleAbort: AbortController | null = null
 
@@ -492,8 +489,6 @@ const populateEditFields = () => {
   editStyle.value = epStyle ?? reportStyle ?? null
   // show_audio 默认 true，只有明确设为 false 时才关闭
   editShowAudio.value = ep ? (ep as any).show_audio !== false : true
-  // NFC 展播模式（share 级别）
-  editNfcFullscreen.value = !!(fullReport.value as any)?.nfc_fullscreen
 }
 
 watch(selectedEpIdx, populateEditFields)
@@ -531,40 +526,10 @@ onMounted(async () => {
   }
 })
 
-// ── NFC 展播：独立加载/保存（不依赖编辑锁）──
-const loadNfcState = async () => {
-  try {
-    const res = await fetch(`${API_BASE}/share/${props.shareId}`)
-    const j = await res.json()
-    if (j.status === 'success' && j.data) {
-      editNfcFullscreen.value = !!j.data.nfc_fullscreen
-      nfcLoaded.value = true
-    }
-  } catch { /* silent */ }
-}
-
-const saveNfcFullscreen = async () => {
-  const tok = localStorage.getItem('auth_token')
-  if (!tok) { console.warn('❌ NFC save: no token'); return }
-  try {
-    const res = await fetch(`${API_BASE}/share/${props.shareId}/nfc-fullscreen`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${tok}` },
-      body: JSON.stringify({ nfc_fullscreen: editNfcFullscreen.value })
-    })
-    const j = await res.json()
-    console.log('💾 NFC save result:', j, 'value:', editNfcFullscreen.value)
-  } catch (e) { console.error('❌ NFC save error:', e) }
-}
-
 // 使用 watchEffect 监听 activeTab，首次加载和每次切换都会执行
 watchEffect(() => {
   if (activeTab.value === 'share' && !inviteLink.value && !inviteLoading.value && !inviteError.value) {
     generateInviteLink()
-  }
-  // 进入分享 tab 时加载 NFC 状态
-  if (activeTab.value === 'share' && !nfcLoaded.value) {
-    loadNfcState()
   }
 })
 
@@ -588,7 +553,6 @@ const saveEdit = async () => {
       report_style: editStyle.value ?? null,  // 保持顶层兼容
       ...(shareGroupId.value ? { personal_pinned: editPersonalPinned.value } : {}),
       author_display_name: authorDisplayName.value.trim(),  // 署名（空字符串 = 用户名默认）
-      nfc_fullscreen: editNfcFullscreen.value,
     }
     if (ep) {
       updates.episode_patch = {
@@ -1094,16 +1058,6 @@ onUnmounted(async () => {
 
           <div class="sm-divider"></div>
 
-          <!-- NFC 展播模式（share 级别，不依赖编辑锁） -->
-          <div v-if="authStore.isLoggedIn" class="sm-section">
-            <div class="sm-field">
-              <label class="sm-label">NFC 展播</label>
-              <label class="sm-folder-check">
-                <input type="checkbox" v-model="editNfcFullscreen" @change="saveNfcFullscreen" />
-                <span>打开链接时自动全屏播放</span>
-              </label>
-            </div>
-          </div>
 
           <div class="sm-divider"></div>
 
