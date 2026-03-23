@@ -50,6 +50,12 @@ const {
 // ── 视频播放 ──
 const isVideoMuted = ref(true) // 默认静音确保 autoplay 在 Edge/Chrome 生效
 
+// ── 手机端视频 autoplay 策略适配 ──
+const isMobileDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+const inlineAutoplayBlocked = ref(false)
+const currentVideoIsLandscape = ref(false)
+let _nativeFullscreenActive = false
+
 /** Teleport 全屏状态：视频覆盖层直接挂在 body，绕过模板卡片的 CSS transform 限制 */
 const isVideoExpanded = ref(false)
 /** 标记是否已推入 history state（用于区分手动关闭 vs popstate 触发） */
@@ -85,6 +91,10 @@ const enterVideoFullscreen = () => {
     exitVideoExpanded()
     return
   }
+  if (_nativeFullscreenActive) {
+    document.exitFullscreen().catch(() => {})
+    return
+  }
 
   // iOS Safari：使用原生视频全屏（webkitEnterFullscreen），无需 Teleport
   if ((video as any).webkitEnterFullscreen) {
@@ -92,14 +102,40 @@ const enterVideoFullscreen = () => {
     return
   }
 
-  // 桌面端 / 安卓：暂停原视频，展开 Teleport 覆盖层（position:fixed 挂在 body，不受父级 transform 影响）
+  // 手机端：原生 Fullscreen API（同一个 video 元素不中断播放，避免新建元素 autoplay 被拦截）
+  if (isMobileDevice) {
+    _enterMobileFullscreen(video)
+    return
+  }
+
+  // 桌面端：暂停原视频，展开 Teleport 覆盖层
+  _openTeleportOverlay(video)
+}
+
+/** 手机端：原生全屏，保持同一个 video 元素不中断播放 */
+const _enterMobileFullscreen = async (video: HTMLVideoElement) => {
+  video.setAttribute('controls', '')
+  _nativeFullscreenActive = true
+  video.play().catch(() => {})
+  try {
+    await video.requestFullscreen()
+    if (currentVideoIsLandscape.value && (screen.orientation as any)?.lock) {
+      ;(screen.orientation as any).lock('landscape').catch(() => {})
+    }
+  } catch {
+    video.removeAttribute('controls')
+    _nativeFullscreenActive = false
+    _openTeleportOverlay(video)
+  }
+}
+
+/** 桌面端 / 兜底：Teleport 覆盖层全屏 */
+const _openTeleportOverlay = (video: HTMLVideoElement) => {
   const resumeTime = video.currentTime
   video.pause()
   isVideoExpanded.value = true
-  // 推入 history state：安卓侧滑/系统返回键触发 popstate → 关闭全屏，而非跳转页面
   history.pushState({ videoFs: true }, '')
   _videoFsHistoryPushed = true
-  // 安卓 Edge 不一定响应 autoplay 属性，显式触发 play 并同步播放位置
   nextTick(() => {
     const fsVideo = document.querySelector<HTMLVideoElement>('.video-fs-el')
     if (fsVideo) {
@@ -109,6 +145,18 @@ const enterVideoFullscreen = () => {
   })
 }
 
+/** 手机端原生全屏退出回调 */
+const _onFullscreenChange = () => {
+  if (!document.fullscreenElement && _nativeFullscreenActive) {
+    _nativeFullscreenActive = false
+    const video = document.querySelector<HTMLVideoElement>('.video-in-slot')
+    if (video) video.removeAttribute('controls')
+    if ((screen.orientation as any)?.unlock) {
+      try { ;(screen.orientation as any).unlock() } catch { /* ignore */ }
+    }
+  }
+}
+
 // Escape 键退出全屏
 const _onEscKey = (e: KeyboardEvent) => { if (e.key === 'Escape') exitVideoExpanded() }
 // 安卓返回键 / 侧滑手势 → popstate → 关闭全屏覆盖层（fromPopState=true 避免再次 history.back）
@@ -116,14 +164,22 @@ const _onPopState = () => { if (isVideoExpanded.value) exitVideoExpanded(true, t
 onMounted(() => {
   window.addEventListener('keydown', _onEscKey)
   window.addEventListener('popstate', _onPopState)
+  document.addEventListener('fullscreenchange', _onFullscreenChange)
 })
 onUnmounted(() => {
   window.removeEventListener('keydown', _onEscKey)
   window.removeEventListener('popstate', _onPopState)
-  // 组件卸载时如果全屏还开着，清理 history state
+  document.removeEventListener('fullscreenchange', _onFullscreenChange)
   if (isVideoExpanded.value) {
     isVideoExpanded.value = false
     if (_videoFsHistoryPushed) { _videoFsHistoryPushed = false; history.back() }
+  }
+  if (_nativeFullscreenActive) {
+    _nativeFullscreenActive = false
+    document.exitFullscreen().catch(() => {})
+    if ((screen.orientation as any)?.unlock) {
+      try { ;(screen.orientation as any).unlock() } catch { /* ignore */ }
+    }
   }
 })
 
@@ -169,6 +225,32 @@ const handleVideoError = () => {
   videoErroredUrls.value = new Set([...videoErroredUrls.value, currentImageUrl.value])
 }
 const isCurrentVideoErrored = computed(() => videoErroredUrls.value.has(currentImageUrl.value))
+
+// ── 手机端 autoplay 被拦截时的兜底 ──
+const onInlineVideoLoadedData = (e: Event) => {
+  const video = e.target as HTMLVideoElement
+  video.play().then(() => {
+    inlineAutoplayBlocked.value = false
+  }).catch(() => {
+    inlineAutoplayBlocked.value = true
+  })
+}
+const manualPlayInline = () => {
+  const video = document.querySelector<HTMLVideoElement>('.video-in-slot')
+  if (video) {
+    video.play().then(() => {
+      inlineAutoplayBlocked.value = false
+    }).catch(() => {})
+  }
+}
+const onVideoMetadata = (e: Event) => {
+  const video = e.target as HTMLVideoElement
+  currentVideoIsLandscape.value = video.videoWidth > video.videoHeight
+}
+watch(currentImageUrl, () => {
+  inlineAutoplayBlocked.value = false
+  currentVideoIsLandscape.value = false
+})
 
 // 目录面板
 const showChapterPanel = ref(false)
@@ -530,10 +612,13 @@ onMounted(() => {
                     </div>
                   </template>
                   <template v-else>
-                    <video v-show="!isCurrentVideoErrored" :key="currentImageUrl" class="video-in-slot" :src="currentImageUrl" :poster="currentVideoPoster" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline webkit-playsinline x5-playsinline x5-video-player-type="h5-page" x5-video-orientation="portrait" @ended="handleVideoEnded" @loadeddata="(e: Event) => (e.target as HTMLVideoElement).play().catch(() => {})" @error="handleVideoError" />
+                    <video v-show="!isCurrentVideoErrored" :key="currentImageUrl" class="video-in-slot" :src="currentImageUrl" :poster="currentVideoPoster" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline webkit-playsinline x5-playsinline x5-video-player-type="h5-page" @ended="handleVideoEnded" @loadeddata="onInlineVideoLoadedData" @loadedmetadata="onVideoMetadata" @error="handleVideoError" />
                     <div v-if="isCurrentVideoErrored" class="video-in-slot video-load-error">
                       <img v-if="currentVideoPoster" :src="currentVideoPoster" class="android-wechat-poster-img" />
                       <button @click.stop="enterVideoFullscreen" class="video-error-play-btn">格式不支持，点击全屏播放</button>
+                    </div>
+                    <div v-if="inlineAutoplayBlocked && !isCurrentVideoErrored" class="video-in-slot video-autoplay-overlay" @click.stop="manualPlayInline">
+                      <span class="video-autoplay-play-btn">▶</span>
                     </div>
                   </template>
                 </template>
@@ -543,7 +628,7 @@ onMounted(() => {
               </div>
             </div>
           </Transition>
-          <button v-if="isCurrentItemVideo" class="mute-btn" @click="isVideoMuted = !isVideoMuted" aria-label="切换静音">
+          <button v-if="isCurrentItemVideo && !inlineAutoplayBlocked" class="mute-btn" @click="isVideoMuted = !isVideoMuted" aria-label="切换静音">
             <img :src="isVideoMuted ? iconMute : iconUnmute" class="mute-icon" alt="" />
           </button>
           <button v-if="isCurrentItemVideo" class="fullscreen-btn" @click="enterVideoFullscreen" aria-label="全屏播放">
@@ -593,10 +678,13 @@ onMounted(() => {
                   </div>
                 </template>
                 <template v-else>
-                  <video v-show="!isCurrentVideoErrored" :key="currentImageUrl" class="video-in-slot" :src="currentImageUrl" :poster="currentVideoPoster" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline webkit-playsinline x5-playsinline x5-video-player-type="h5-page" x5-video-orientation="portrait" @click.stop @ended="handleVideoEnded" @loadeddata="(e: Event) => (e.target as HTMLVideoElement).play().catch(() => {})" @error="handleVideoError" />
+                  <video v-show="!isCurrentVideoErrored" :key="currentImageUrl" class="video-in-slot" :src="currentImageUrl" :poster="currentVideoPoster" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline webkit-playsinline x5-playsinline x5-video-player-type="h5-page" @click.stop @ended="handleVideoEnded" @loadeddata="onInlineVideoLoadedData" @loadedmetadata="onVideoMetadata" @error="handleVideoError" />
                   <div v-if="isCurrentVideoErrored" class="video-in-slot video-load-error">
                     <img v-if="currentVideoPoster" :src="currentVideoPoster" class="android-wechat-poster-img" />
                     <button @click.stop="enterVideoFullscreen" class="video-error-play-btn">格式不支持，点击全屏播放</button>
+                  </div>
+                  <div v-if="inlineAutoplayBlocked && !isCurrentVideoErrored" class="video-in-slot video-autoplay-overlay" @click.stop="manualPlayInline">
+                    <span class="video-autoplay-play-btn">▶</span>
                   </div>
                 </template>
               </template>
@@ -609,7 +697,7 @@ onMounted(() => {
             </div>
           </div>
         </Transition>
-        <button v-if="isCurrentItemVideo" class="mute-btn" @click="isVideoMuted = !isVideoMuted" aria-label="切换静音">
+        <button v-if="isCurrentItemVideo && !inlineAutoplayBlocked" class="mute-btn" @click="isVideoMuted = !isVideoMuted" aria-label="切换静音">
           <img :src="isVideoMuted ? iconMute : iconUnmute" class="mute-icon" alt="" />
         </button>
         <button v-if="isCurrentItemVideo" class="fullscreen-btn" @click="enterVideoFullscreen" aria-label="全屏播放">
@@ -1029,6 +1117,27 @@ onMounted(() => {
 .android-wechat-play-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.3); }
 .android-wechat-play-btn { color: #fff; font-size: 0.95rem; padding: 0.45rem 1.1rem; border: 1.5px solid rgba(255,255,255,0.85); border-radius: 2rem; }
 .android-wechat-poster-placeholder { width: 100%; height: 100%; background: rgba(0,0,0,0.6); }
+/* 手机端 autoplay 被拦截时的播放按钮覆盖层 */
+.video-autoplay-overlay {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0,0,0,0.35);
+  cursor: pointer;
+}
+.video-autoplay-play-btn {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: rgba(0,0,0,0.5);
+  border: 2px solid rgba(255,255,255,0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  color: white;
+  backdrop-filter: blur(4px);
+}
 /* video onerror 降级：必须有背景色，否则透明遮罩透出原生 broken icon */
 .video-load-error { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; background: rgba(10,10,10,0.92); }
 .video-error-play-btn { color: #fff; font-size: 0.85rem; padding: 0.4rem 1rem; border: 1.5px solid rgba(255,255,255,0.7); border-radius: 2rem; background: rgba(0,0,0,0.5); cursor: pointer; }

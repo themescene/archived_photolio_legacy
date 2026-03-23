@@ -27,6 +27,17 @@ const loadError = ref('')
 const showOriginalQualityTip = ref(false)
 const isNfcFullscreen = ref(false)
 
+// ── 手机端视频 autoplay 策略适配 ──
+const isMobileDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+/** NFC 手机端点击播放引导（需要用户手势才能 autoplay + 全屏） */
+const showNfcTapGate = ref(false)
+/** 内嵌视频 autoplay 被浏览器拦截 */
+const inlineAutoplayBlocked = ref(false)
+/** 当前视频是否为横屏（用于全屏时锁定方向） */
+const currentVideoIsLandscape = ref(false)
+/** 手机端原生全屏是否激活（区分 Teleport 覆盖层全屏） */
+let _nativeFullscreenActive = false
+
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || '/api'
 
 // ── 群组上下文 ──
@@ -135,6 +146,10 @@ const enterVideoFullscreen = () => {
     exitVideoExpanded()
     return
   }
+  if (_nativeFullscreenActive) {
+    document.exitFullscreen().catch(() => {})
+    return
+  }
 
   // 视频场景
   if (video && isCurrentItemVideo.value) {
@@ -143,24 +158,65 @@ const enterVideoFullscreen = () => {
       try { ;(video as any).webkitEnterFullscreen() } catch { /* ignore */ }
       return
     }
-    // 桌面端 / 安卓：暂停原视频，展开 Teleport 覆盖层
-    const resumeTime = video.currentTime
-    video.pause()
-    isVideoExpanded.value = true
-    history.pushState({ videoFs: true }, '')
-    _videoFsHistoryPushed = true
-    nextTick(() => {
-      const fsVideo = document.querySelector<HTMLVideoElement>('.video-fs-el')
-      if (fsVideo) {
-        fsVideo.currentTime = resumeTime
-        fsVideo.play().catch(() => {})
-      }
-    })
+    // 手机端：原生 Fullscreen API（同一个 video 元素不中断播放，避免新建元素 autoplay 被拦截）
+    if (isMobileDevice) {
+      _enterMobileFullscreen(video)
+      return
+    }
+    // 桌面端：暂停原视频，展开 Teleport 覆盖层
+    _openTeleportOverlay(video)
   } else {
     // 图片场景：直接打开覆盖层展示图片
     isVideoExpanded.value = true
     history.pushState({ videoFs: true }, '')
     _videoFsHistoryPushed = true
+  }
+}
+
+/** 手机端：原生全屏，保持同一个 video 元素不中断播放 */
+const _enterMobileFullscreen = async (video: HTMLVideoElement) => {
+  video.setAttribute('controls', '')
+  _nativeFullscreenActive = true
+  video.play().catch(() => {})
+  try {
+    await video.requestFullscreen()
+    // 进入全屏后，横屏视频尝试锁定横屏方向
+    if (currentVideoIsLandscape.value && (screen.orientation as any)?.lock) {
+      ;(screen.orientation as any).lock('landscape').catch(() => {})
+    }
+  } catch {
+    // Fallback：移除 controls，走 Teleport 覆盖层
+    video.removeAttribute('controls')
+    _nativeFullscreenActive = false
+    _openTeleportOverlay(video)
+  }
+}
+
+/** 桌面端 / 兜底：Teleport 覆盖层全屏 */
+const _openTeleportOverlay = (video: HTMLVideoElement) => {
+  const resumeTime = video.currentTime
+  video.pause()
+  isVideoExpanded.value = true
+  history.pushState({ videoFs: true }, '')
+  _videoFsHistoryPushed = true
+  nextTick(() => {
+    const fsVideo = document.querySelector<HTMLVideoElement>('.video-fs-el')
+    if (fsVideo) {
+      fsVideo.currentTime = resumeTime
+      fsVideo.play().catch(() => {})
+    }
+  })
+}
+
+/** 手机端原生全屏退出回调 */
+const _onFullscreenChange = () => {
+  if (!document.fullscreenElement && _nativeFullscreenActive) {
+    _nativeFullscreenActive = false
+    const video = document.querySelector<HTMLVideoElement>('.video-in-slot')
+    if (video) video.removeAttribute('controls')
+    if ((screen.orientation as any)?.unlock) {
+      try { ;(screen.orientation as any).unlock() } catch { /* ignore */ }
+    }
   }
 }
 
@@ -212,6 +268,38 @@ const handleVideoError = () => {
 }
 const isCurrentVideoErrored = computed(() => videoErroredUrls.value.has(currentImageUrl.value))
 
+// ── 手机端 autoplay 被拦截时的兜底 ──
+const onInlineVideoLoadedData = (e: Event) => {
+  const video = e.target as HTMLVideoElement
+  video.play().then(() => {
+    inlineAutoplayBlocked.value = false
+  }).catch(() => {
+    inlineAutoplayBlocked.value = true
+  })
+}
+
+/** 用户点击播放按钮（autoplay 被拦截时的手动触发） */
+const manualPlayInline = () => {
+  const video = document.querySelector<HTMLVideoElement>('.video-in-slot')
+  if (video) {
+    video.play().then(() => {
+      inlineAutoplayBlocked.value = false
+    }).catch(() => {})
+  }
+}
+
+/** 检测视频横竖屏（用于全屏锁定方向） */
+const onVideoMetadata = (e: Event) => {
+  const video = e.target as HTMLVideoElement
+  currentVideoIsLandscape.value = video.videoWidth > video.videoHeight
+}
+
+// 切换媒体时重置 autoplay 状态
+watch(currentImageUrl, () => {
+  inlineAutoplayBlocked.value = false
+  currentVideoIsLandscape.value = false
+})
+
 // ── 全屏覆盖层：滑动切换 + 桌面箭头导航 ──
 let _fsTouchStartX = 0
 const onFsTouchStart = (e: TouchEvent) => { _fsTouchStartX = e.touches[0]?.clientX ?? 0 }
@@ -258,15 +346,25 @@ onMounted(() => {
   window.addEventListener('resize', onResize)
   window.addEventListener('keydown', _onEscKey)
   window.addEventListener('popstate', _onPopState)
+  document.addEventListener('fullscreenchange', _onFullscreenChange)
 })
 onUnmounted(() => {
   window.removeEventListener('resize', onResize)
   window.removeEventListener('keydown', _onEscKey)
   window.removeEventListener('popstate', _onPopState)
+  document.removeEventListener('fullscreenchange', _onFullscreenChange)
   // 组件卸载时如果全屏还开着，清理 history state
   if (isVideoExpanded.value) {
     isVideoExpanded.value = false
     if (_videoFsHistoryPushed) { _videoFsHistoryPushed = false; history.back() }
+  }
+  // 清理原生全屏状态
+  if (_nativeFullscreenActive) {
+    _nativeFullscreenActive = false
+    document.exitFullscreen().catch(() => {})
+    if ((screen.orientation as any)?.unlock) {
+      try { ;(screen.orientation as any).unlock() } catch { /* ignore */ }
+    }
   }
 })
 
@@ -474,6 +572,23 @@ const _tryNfcFullscreen = () => {
   enterVideoFullscreen()
 }
 
+/** NFC 手机端：用户点击后播放+全屏（用户手势上下文） */
+const handleNfcTap = async () => {
+  showNfcTapGate.value = false
+  await nextTick()
+  // 用户手势上下文：播放视频
+  const video = document.querySelector<HTMLVideoElement>('.video-in-slot')
+  if (video) {
+    video.muted = isVideoMuted.value
+    try { await video.play() } catch { /* ignore */ }
+    inlineAutoplayBlocked.value = false
+  }
+  // 微信内无法 requestFullscreen，仅播放不全屏
+  if (!isAndroidWeChat.value) {
+    enterVideoFullscreen()
+  }
+}
+
 onMounted(async () => {
   try {
     await loadReport()
@@ -482,10 +597,15 @@ onMounted(async () => {
     isLoading.value = false
   }
 
-  // NFC 展播：DOM 就绪后立即全屏播放首个媒体
+  // NFC 展播：DOM 就绪后全屏播放首个媒体
   if (isNfcFullscreen.value && reportData.value) {
     await nextTick()
-    _tryNfcFullscreen()
+    if (isMobileDevice) {
+      // 手机端需要用户手势才能 autoplay + 全屏，显示点击引导
+      showNfcTapGate.value = true
+    } else {
+      _tryNfcFullscreen()
+    }
   }
 
   // 并行：获取权限 + 处理邀请码
@@ -608,10 +728,13 @@ onMounted(async () => {
                       </div>
                     </template>
                     <template v-else>
-                      <video v-show="!isCurrentVideoErrored" :key="currentImageUrl" class="video-in-slot" :src="currentImageUrl" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline webkit-playsinline x5-playsinline x5-video-player-type="h5-page" x5-video-orientation="portrait" @click.stop @ended="handleVideoEnded" @loadeddata="(e: Event) => (e.target as HTMLVideoElement).play().catch(() => {})" @error="handleVideoError" />
+                      <video v-show="!isCurrentVideoErrored" :key="currentImageUrl" class="video-in-slot" :src="currentImageUrl" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline webkit-playsinline x5-playsinline x5-video-player-type="h5-page" @click.stop @ended="handleVideoEnded" @loadeddata="onInlineVideoLoadedData" @loadedmetadata="onVideoMetadata" @error="handleVideoError" />
                       <div v-if="isCurrentVideoErrored" class="video-in-slot video-load-error">
                         <img v-if="currentVideoPoster" :src="currentVideoPoster" class="android-wechat-poster-img" />
                         <button @click.stop="enterVideoFullscreen" class="video-error-play-btn">格式不支持，点击全屏播放</button>
+                      </div>
+                      <div v-if="inlineAutoplayBlocked && !isCurrentVideoErrored" class="video-in-slot video-autoplay-overlay" @click.stop="manualPlayInline">
+                        <span class="video-autoplay-play-btn">▶</span>
                       </div>
                     </template>
                   </template>
@@ -621,7 +744,7 @@ onMounted(async () => {
                 </div>
               </div>
             </Transition>
-            <button v-if="isCurrentItemVideo" class="mute-btn" @click="isVideoMuted = !isVideoMuted" aria-label="切换静音">
+            <button v-if="isCurrentItemVideo && !inlineAutoplayBlocked" class="mute-btn" @click="isVideoMuted = !isVideoMuted" aria-label="切换静音">
               <img :src="isVideoMuted ? iconMute : iconUnmute" class="mute-icon" alt="" />
             </button>
             <button v-if="isCurrentItemVideo" class="fullscreen-btn" @click="enterVideoFullscreen" aria-label="全屏播放">
@@ -666,10 +789,13 @@ onMounted(async () => {
                     </div>
                   </template>
                   <template v-else>
-                    <video :key="currentImageUrl" class="video-in-slot" :src="currentImageUrl" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline webkit-playsinline x5-playsinline x5-video-player-type="h5-page" x5-video-orientation="portrait" @click.stop @ended="handleVideoEnded" @loadeddata="(e: Event) => (e.target as HTMLVideoElement).play().catch(() => {})" @error="handleVideoError" />
+                    <video :key="currentImageUrl" class="video-in-slot" :src="currentImageUrl" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline webkit-playsinline x5-playsinline x5-video-player-type="h5-page" @click.stop @ended="handleVideoEnded" @loadeddata="onInlineVideoLoadedData" @loadedmetadata="onVideoMetadata" @error="handleVideoError" />
                     <div v-if="isCurrentVideoErrored" class="video-in-slot video-load-error">
                       <img v-if="currentVideoPoster" :src="currentVideoPoster" class="android-wechat-poster-img" />
                       <button @click.stop="enterVideoFullscreen" class="video-error-play-btn">格式不支持，点击全屏播放</button>
+                    </div>
+                    <div v-if="inlineAutoplayBlocked && !isCurrentVideoErrored" class="video-in-slot video-autoplay-overlay" @click.stop="manualPlayInline">
+                      <span class="video-autoplay-play-btn">▶</span>
                     </div>
                   </template>
                 </template>
@@ -682,7 +808,7 @@ onMounted(async () => {
               </div>
             </div>
           </Transition>
-          <button v-if="isCurrentItemVideo" class="mute-btn" @click="isVideoMuted = !isVideoMuted" aria-label="切换静音">
+          <button v-if="isCurrentItemVideo && !inlineAutoplayBlocked" class="mute-btn" @click="isVideoMuted = !isVideoMuted" aria-label="切换静音">
             <img :src="isVideoMuted ? iconMute : iconUnmute" class="mute-icon" alt="" />
           </button>
           <button v-if="isCurrentItemVideo" class="fullscreen-btn" @click="enterVideoFullscreen" aria-label="全屏播放">
@@ -778,6 +904,19 @@ onMounted(async () => {
         </div>
       </Transition>
     </template>
+
+    <!-- NFC 展播手机端：点击播放引导（需要用户手势才能 autoplay + 全屏） -->
+    <Teleport to="body">
+      <Transition name="fade">
+        <div v-if="showNfcTapGate" class="nfc-tap-gate" @click="handleNfcTap">
+          <div class="nfc-tap-content">
+            <h2 class="nfc-tap-title">{{ reportData?.report_title || '年度回忆' }}</h2>
+            <div class="nfc-tap-icon">▶</div>
+            <p class="nfc-tap-hint">点击屏幕开始播放</p>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
 
     <!-- 全屏媒体覆盖层：Teleport 到 body，支持视频+图片，左右滑动切换 -->
     <Teleport to="body">
@@ -988,6 +1127,27 @@ onMounted(async () => {
 .android-wechat-play-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.3); }
 .android-wechat-play-btn { color: #fff; font-size: 0.95rem; padding: 0.45rem 1.1rem; border: 1.5px solid rgba(255,255,255,0.85); border-radius: 2rem; }
 .android-wechat-poster-placeholder { width: 100%; height: 100%; background: rgba(0,0,0,0.6); }
+/* 手机端 autoplay 被拦截时的播放按钮覆盖层 */
+.video-autoplay-overlay {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0,0,0,0.35);
+  cursor: pointer;
+}
+.video-autoplay-play-btn {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: rgba(0,0,0,0.5);
+  border: 2px solid rgba(255,255,255,0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  color: white;
+  backdrop-filter: blur(4px);
+}
 /* video onerror 降级：必须有背景色，否则透明遮罩透出原生 broken icon */
 .video-load-error { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; background: rgba(10,10,10,0.92); }
 .video-error-play-btn { color: #fff; font-size: 0.85rem; padding: 0.4rem 1rem; border: 1.5px solid rgba(255,255,255,0.7); border-radius: 2rem; background: rgba(0,0,0,0.5); cursor: pointer; }
@@ -1492,5 +1652,33 @@ onMounted(async () => {
 .fs-nav-next { right: 1rem; }
 @media (max-width: 768px) {
   .fs-nav-btn { display: none; } /* 移动端靠滑动，不显示箭头 */
+}
+
+/* NFC 手机端点击播放引导 */
+.nfc-tap-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 10001;
+  background: rgba(0, 0, 0, 0.88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.nfc-tap-content { text-align: center; color: white; padding: 2rem; }
+.nfc-tap-title { font-size: 1.6rem; font-weight: 700; margin: 0 0 2rem; text-shadow: 0 2px 8px rgba(0,0,0,0.3); }
+.nfc-tap-icon {
+  width: 80px; height: 80px; border-radius: 50%;
+  background: rgba(255,255,255,0.12); border: 2px solid rgba(255,255,255,0.35);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 2rem; margin-bottom: 1.5rem;
+  animation: nfc-pulse 2s ease-in-out infinite;
+}
+.nfc-tap-hint { font-size: 0.92rem; color: rgba(255,255,255,0.55); margin: 0; }
+.nfc-tap-gate:active .nfc-tap-icon { transform: scale(0.95); }
+@keyframes nfc-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.08); opacity: 0.85; }
 }
 </style>

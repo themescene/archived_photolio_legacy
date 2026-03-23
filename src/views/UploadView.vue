@@ -153,7 +153,6 @@ const executeDeleteMyGroupShare = async () => {
 // ==================== 片语集 ====================
 const myShares = ref<ShareListItem[]>([])
 const loadingShares = ref(false)
-const isCachingThumbnails = ref(false) // 首次后台压缩缓存时显示遮罩
 
 // 对联记录过滤（标题含"春联"或"对联"的视为活动记录）
 const isCoupletShare = (s: ShareListItem) =>
@@ -272,13 +271,12 @@ const fetchShares = async () => {
     }
     myShares.value = resolved
 
-    // Phase 2: 后台下载压缩未缓存的缩略图（有遮罩提示）
+    // Phase 2: 后台静默下载压缩未缓存的缩略图（无遮罩）
     if (needsCache.length > 0) {
-      isCachingThumbnails.value = true
       cacheShareThumbnails(needsCache, (shareId, localUrl) => {
         const idx = myShares.value.findIndex(s => s.share_id === shareId)
         if (idx >= 0) myShares.value[idx] = { ...myShares.value[idx], cover_image: localUrl } as ShareListItem
-      }).finally(() => { isCachingThumbnails.value = false })
+      })
     }
   } catch (e) {
     console.warn('获取分享列表失败', e)
@@ -1129,7 +1127,7 @@ watch(activeTab, (tab) => {
       <div class="bg-blur-mask"></div>
     </div>
 
-    <Notification :show-caching="isCachingThumbnails" :show-saving="isSavingMemory" />
+    <Notification :show-caching="false" :show-saving="isSavingMemory" />
 
     <div class="main-content-scroll-area">
       
