@@ -25,6 +25,7 @@ const reportData = ref<AnnualReportData | null>(null)
 const isLoading = ref(true)
 const loadError = ref('')
 const showOriginalQualityTip = ref(false)
+const isNfcFullscreen = ref(false)
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || '/api'
 
@@ -129,34 +130,38 @@ const exitVideoExpanded = (resumeOriginal = true, fromPopState = false) => {
 
 const enterVideoFullscreen = () => {
   const video = document.querySelector<HTMLVideoElement>('.video-in-slot')
-  if (!video) return
 
   if (isVideoExpanded.value) {
     exitVideoExpanded()
     return
   }
 
-  // iOS Safari：使用原生视频全屏（webkitEnterFullscreen），无需 Teleport
-  if ((video as any).webkitEnterFullscreen) {
-    try { ;(video as any).webkitEnterFullscreen() } catch { /* ignore */ }
-    return
-  }
-
-  // 桌面端 / 安卓：暂停原视频，展开 Teleport 覆盖层（position:fixed 挂在 body，不受父级 transform 影响）
-  const resumeTime = video.currentTime
-  video.pause()
-  isVideoExpanded.value = true
-  // 推入 history state：安卓侧滑/系统返回键触发 popstate → 关闭全屏，而非跳转页面
-  history.pushState({ videoFs: true }, '')
-  _videoFsHistoryPushed = true
-  // 安卓 Edge 不一定响应 autoplay 属性，显式触发 play 并同步播放位置
-  nextTick(() => {
-    const fsVideo = document.querySelector<HTMLVideoElement>('.video-fs-el')
-    if (fsVideo) {
-      fsVideo.currentTime = resumeTime
-      fsVideo.play().catch(() => {})
+  // 视频场景
+  if (video && isCurrentItemVideo.value) {
+    // iOS Safari：使用原生视频全屏（webkitEnterFullscreen），无需 Teleport
+    if ((video as any).webkitEnterFullscreen) {
+      try { ;(video as any).webkitEnterFullscreen() } catch { /* ignore */ }
+      return
     }
-  })
+    // 桌面端 / 安卓：暂停原视频，展开 Teleport 覆盖层
+    const resumeTime = video.currentTime
+    video.pause()
+    isVideoExpanded.value = true
+    history.pushState({ videoFs: true }, '')
+    _videoFsHistoryPushed = true
+    nextTick(() => {
+      const fsVideo = document.querySelector<HTMLVideoElement>('.video-fs-el')
+      if (fsVideo) {
+        fsVideo.currentTime = resumeTime
+        fsVideo.play().catch(() => {})
+      }
+    })
+  } else {
+    // 图片场景：直接打开覆盖层展示图片
+    isVideoExpanded.value = true
+    history.pushState({ videoFs: true }, '')
+    _videoFsHistoryPushed = true
+  }
 }
 
 // Escape 键退出全屏
@@ -206,6 +211,19 @@ const handleVideoError = () => {
   videoErroredUrls.value = new Set([...videoErroredUrls.value, currentImageUrl.value])
 }
 const isCurrentVideoErrored = computed(() => videoErroredUrls.value.has(currentImageUrl.value))
+
+// ── 全屏覆盖层：滑动切换 + 桌面箭头导航 ──
+let _fsTouchStartX = 0
+const onFsTouchStart = (e: TouchEvent) => { _fsTouchStartX = e.touches[0]?.clientX ?? 0 }
+const onFsTouchEnd = (e: TouchEvent) => {
+  const endX = e.changedTouches[0]?.clientX ?? 0
+  const diff = endX - _fsTouchStartX
+  if (Math.abs(diff) < 50) return
+  if (diff < 0) nextImage()
+  else previousImage()
+}
+const onFsPrev = () => previousImage()
+const onFsNext = () => nextImage()
 
 // 目录面板
 const showChapterPanel = ref(false)
@@ -409,6 +427,8 @@ const loadReport = async () => {
         showOriginalQualityTip.value = true
         setTimeout(() => { showOriginalQualityTip.value = false }, 3000)
       }
+      // NFC 展播模式标记
+      isNfcFullscreen.value = !!result.data.nfc_fullscreen
       // 加载群组上下文（同群组章节切换时复用已有 groupMemories，避免重复请求）
       const gid = result.data.group_id || null
       if (gid) {
@@ -449,12 +469,23 @@ watch(() => props.shareId, async () => {
   }
 })
 
+// NFC 展播：直接打开全屏覆盖层（视频+图片统一走 Teleport overlay）
+const _tryNfcFullscreen = () => {
+  enterVideoFullscreen()
+}
+
 onMounted(async () => {
   try {
     await loadReport()
     if (reportData.value) { startCoverRotation(); startPlay() }
   } finally {
     isLoading.value = false
+  }
+
+  // NFC 展播：DOM 就绪后立即全屏播放首个媒体
+  if (isNfcFullscreen.value && reportData.value) {
+    await nextTick()
+    _tryNfcFullscreen()
   }
 
   // 并行：获取权限 + 处理邀请码
@@ -748,10 +779,16 @@ onMounted(async () => {
       </Transition>
     </template>
 
-    <!-- 全屏视频覆盖层：Teleport 到 body，绕过模板卡片 CSS transform 导致 position:fixed 失效的问题 -->
+    <!-- 全屏媒体覆盖层：Teleport 到 body，支持视频+图片，左右滑动切换 -->
     <Teleport to="body">
-      <div v-if="isVideoExpanded" class="video-fs-overlay" @click.self="exitVideoExpanded()">
-        <video
+      <div v-if="isVideoExpanded" class="video-fs-overlay"
+        @click.self="exitVideoExpanded()"
+        @touchstart.passive="onFsTouchStart"
+        @touchend="onFsTouchEnd"
+      >
+        <!-- 视频 -->
+        <video v-if="isCurrentItemVideo"
+          :key="'fs-v-' + currentImageUrl"
           :src="currentImageUrl"
           :poster="currentVideoPoster"
           :muted="isVideoMuted"
@@ -763,13 +800,31 @@ onMounted(async () => {
           class="video-fs-el"
           @ended="onTeleportVideoEnded"
         />
+        <!-- 图片 -->
+        <img v-else
+          :key="'fs-i-' + currentImageUrl"
+          :src="currentImageUrl"
+          class="video-fs-el"
+          alt=""
+        />
+        <!-- 媒体计数指示器 -->
+        <div v-if="playableImages.length > 1" class="fs-media-counter">
+          {{ (currentImageIndex % playableImages.length) + 1 }} / {{ playableImages.length }}
+        </div>
+        <!-- 左右导航箭头（桌面端） -->
+        <button v-if="playableImages.length > 1" class="fs-nav-btn fs-nav-prev" @click.stop="onFsPrev" aria-label="上一个">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <button v-if="playableImages.length > 1" class="fs-nav-btn fs-nav-next" @click.stop="onFsNext" aria-label="下一个">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 6 15 12 9 18"/></svg>
+        </button>
         <button class="video-fs-close" @click.stop="exitVideoExpanded()" aria-label="退出全屏">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <polyline points="4 14 10 14 10 20"></polyline><polyline points="20 10 14 10 14 4"></polyline>
             <line x1="10" y1="14" x2="3" y2="21"></line><line x1="21" y1="3" x2="14" y2="10"></line>
           </svg>
         </button>
-        <button class="video-fs-mute" @click.stop="isVideoMuted = !isVideoMuted" aria-label="切换静音">
+        <button v-if="isCurrentItemVideo" class="video-fs-mute" @click.stop="isVideoMuted = !isVideoMuted" aria-label="切换静音">
           <img :src="isVideoMuted ? iconMute : iconUnmute" class="mute-icon" alt="" />
         </button>
       </div>
@@ -1394,4 +1449,48 @@ onMounted(async () => {
 .video-fs-mute  { left: 1rem; }
 .video-fs-close:hover,
 .video-fs-mute:hover  { background: rgba(0,0,0,0.75); }
+
+/* 全屏媒体计数器 */
+.fs-media-counter {
+  position: fixed;
+  bottom: 1.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10000;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: rgba(0,0,0,0.55);
+  color: rgba(255,255,255,0.85);
+  font-size: 13px;
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+}
+
+/* 全屏导航箭头（桌面端） */
+.fs-nav-btn {
+  position: fixed;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 10000;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(0,0,0,0.4);
+  border: 1px solid rgba(255,255,255,0.2);
+  color: white;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(4px);
+  padding: 0;
+  opacity: 0.6;
+  transition: opacity 0.2s;
+}
+.fs-nav-btn:hover { opacity: 1; background: rgba(0,0,0,0.65); }
+.fs-nav-prev { left: 1rem; }
+.fs-nav-next { right: 1rem; }
+@media (max-width: 768px) {
+  .fs-nav-btn { display: none; } /* 移动端靠滑动，不显示箭头 */
+}
 </style>

@@ -141,6 +141,7 @@ export interface AnnualReportData {
   total_duration: number
   episodes: Episode[]
   chapters?: Chapter[]   // 新增，普通单报告无此字段，合并报告有
+  nfc_fullscreen?: boolean // NFC 展播模式：打开分享链接时自动全屏播放首个媒体
 }
 
 // ==================== 旧架构（保留用于兼容性） ====================

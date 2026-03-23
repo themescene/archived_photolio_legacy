@@ -56,6 +56,9 @@ export const useReportStore = defineStore('report', () => {
   // 语音自动播放（默认开启）
   const autoPlayAudio = ref<boolean>(true)
 
+  // NFC 展播模式（打开分享链接时自动全屏播放首个媒体）
+  const nfcFullscreen = ref<boolean>(false)
+
   // 当前会话已保存的 share_id（防止 PlayView 多次 mount 重复保存）
   const savedShareId = ref<string | null>(null)
 
@@ -366,7 +369,8 @@ export const useReportStore = defineStore('report', () => {
             ...(authorDisplayName.value.trim() ? { author_display_name: authorDisplayName.value.trim() } : {}),
             ...(personalPinned.value ? { personal_pinned: true } : {}),
             ...(originalQuality.value ? { original_quality: true } : {}),
-            ...(autoPlayAudio.value === false ? { auto_play_audio: false } : {})
+            ...(autoPlayAudio.value === false ? { auto_play_audio: false } : {}),
+            ...(nfcFullscreen.value ? { nfc_fullscreen: true } : {})
           })
         })
 
@@ -384,6 +388,7 @@ export const useReportStore = defineStore('report', () => {
           personalPinned.value = false
           originalQuality.value = false
           autoPlayAudio.value = true
+          nfcFullscreen.value = false
           savedShareId.value = (result.data as ShareInfo).share_id
           return result.data as ShareInfo
         } else {
@@ -612,6 +617,7 @@ export const useReportStore = defineStore('report', () => {
     preferredTemplate.value = null
     originalQuality.value = false
     autoPlayAudio.value = true
+    nfcFullscreen.value = false
     savedShareId.value = null
     pendingGroupId.value = null
     pendingGroupName.value = null
@@ -666,6 +672,7 @@ export const useReportStore = defineStore('report', () => {
     personalPinned,      // 是否同时显示在"我的片语" Tab
     originalQuality,     // 原图模式（图片不压缩、视频高码率）
     autoPlayAudio,       // 语音自动播放（默认 true）
+    nfcFullscreen,       // NFC 展播模式（默认 false）
     savedShareId,        // 当前会话已保存的 share_id（防重复保存）
 
     // Computed

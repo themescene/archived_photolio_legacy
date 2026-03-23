@@ -354,6 +354,9 @@ const editImageQuestions = ref<string[]>([])
 const editStyle = ref<StyleKey | null>(null)
 // 是否在成品中展示播放录音按钮（默认 true）
 const editShowAudio = ref(true)
+// NFC 展播模式（分享链接打开时自动全屏播放，share级别，独立于编辑锁）
+const editNfcFullscreen = ref(false)
+const nfcLoaded = ref(false)
 const styleLoading = ref(false)
 let _styleAbort: AbortController | null = null
 
@@ -489,6 +492,8 @@ const populateEditFields = () => {
   editStyle.value = epStyle ?? reportStyle ?? null
   // show_audio 默认 true，只有明确设为 false 时才关闭
   editShowAudio.value = ep ? (ep as any).show_audio !== false : true
+  // NFC 展播模式（share 级别）
+  editNfcFullscreen.value = !!(fullReport.value as any)?.nfc_fullscreen
 }
 
 watch(selectedEpIdx, populateEditFields)
@@ -526,18 +531,40 @@ onMounted(async () => {
   }
 })
 
+// ── NFC 展播：独立加载/保存（不依赖编辑锁）──
+const loadNfcState = async () => {
+  try {
+    const res = await fetch(`${API_BASE}/share/${props.shareId}`)
+    const j = await res.json()
+    if (j.status === 'success' && j.data) {
+      editNfcFullscreen.value = !!j.data.nfc_fullscreen
+      nfcLoaded.value = true
+    }
+  } catch { /* silent */ }
+}
+
+const saveNfcFullscreen = async () => {
+  const tok = localStorage.getItem('auth_token')
+  if (!tok) { console.warn('❌ NFC save: no token'); return }
+  try {
+    const res = await fetch(`${API_BASE}/share/${props.shareId}/nfc-fullscreen`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${tok}` },
+      body: JSON.stringify({ nfc_fullscreen: editNfcFullscreen.value })
+    })
+    const j = await res.json()
+    console.log('💾 NFC save result:', j, 'value:', editNfcFullscreen.value)
+  } catch (e) { console.error('❌ NFC save error:', e) }
+}
+
 // 使用 watchEffect 监听 activeTab，首次加载和每次切换都会执行
 watchEffect(() => {
-  console.log('👀 watchEffect triggered:', {
-    activeTab: activeTab.value,
-    hasInviteLink: !!inviteLink.value,
-    isLoading: inviteLoading.value,
-    hasError: !!inviteError.value,
-  })
-
   if (activeTab.value === 'share' && !inviteLink.value && !inviteLoading.value && !inviteError.value) {
-    console.log('🔄 Auto-generating invite link via watchEffect')
     generateInviteLink()
+  }
+  // 进入分享 tab 时加载 NFC 状态
+  if (activeTab.value === 'share' && !nfcLoaded.value) {
+    loadNfcState()
   }
 })
 
@@ -561,6 +588,7 @@ const saveEdit = async () => {
       report_style: editStyle.value ?? null,  // 保持顶层兼容
       ...(shareGroupId.value ? { personal_pinned: editPersonalPinned.value } : {}),
       author_display_name: authorDisplayName.value.trim(),  // 署名（空字符串 = 用户名默认）
+      nfc_fullscreen: editNfcFullscreen.value,
     }
     if (ep) {
       updates.episode_patch = {
@@ -769,8 +797,8 @@ const addEditImage = (file: File) => uploadEpisodeImage(file, editImages, editIm
 const removeEditImage = (idx: number) => removeImage(idx, editImages)
 
 // ── 视频上传（编辑时追加视频，与 UploadView 保持一致：异步转码 + 轮询）──
-const VIDEO_MAX_BYTES_SM = 100 * 1024 * 1024  // 100MB 上限
-const VIDEO_WARN_BYTES_SM = 50 * 1024 * 1024  // >50MB 给提示但不拦截
+const VIDEO_MAX_BYTES_SM = 500 * 1024 * 1024  // 500MB 上限
+const VIDEO_WARN_BYTES_SM = 200 * 1024 * 1024  // >200MB 给提示（服务器会压缩）
 
 /** 视频上传进度（0-100；null = 不在上传/转码阶段显示百分比） */
 const videoUploadProgress = ref<number | null>(null)
@@ -799,11 +827,11 @@ const uploadEpisodeVideo = async (file: File) => {
   }
   const sizeMB = (file.size / 1024 / 1024).toFixed(1)
   if (file.size > VIDEO_MAX_BYTES_SM) {
-    editError.value = `视频（${sizeMB}MB）超过 100MB 限制，请压缩后重试`
+    editError.value = `视频（${sizeMB}MB）超过 500MB 限制，请压缩后重试`
     return
   }
   if (file.size > VIDEO_WARN_BYTES_SM) {
-    editError.value = `视频较大（${sizeMB}MB），上传可能需要数分钟，请勿关闭页面`
+    editError.value = `视频较大（${sizeMB}MB），服务器将自动压缩到100MB以内，上传和处理可能需要数分钟`
   }
 
   uploadingVideo.value = true
@@ -829,10 +857,10 @@ const uploadEpisodeVideo = async (file: File) => {
       return
     }
 
-    // ② 轮询转码进度（最多 6 分钟，每 3 秒一次）
+    // ② 轮询转码进度（最多 10 分钟，每 3 秒一次）
     const jobId: string = j.data.job_id
     let done = false
-    for (let attempt = 0; attempt < 120; attempt++) {
+    for (let attempt = 0; attempt < 200; attempt++) {
       await new Promise(r => setTimeout(r, 3000))
       try {
         const sr = await fetch(`${API_BASE}/video-status/${jobId}`)
@@ -1062,6 +1090,19 @@ onUnmounted(async () => {
               <button class="sm-copy-btn" @click="copyViewLinkText">复制</button>
             </div>
             <p class="sm-hint">获得此链接的任何人均可查看</p>
+          </div>
+
+          <div class="sm-divider"></div>
+
+          <!-- NFC 展播模式（share 级别，不依赖编辑锁） -->
+          <div v-if="authStore.isLoggedIn" class="sm-section">
+            <div class="sm-field">
+              <label class="sm-label">NFC 展播</label>
+              <label class="sm-folder-check">
+                <input type="checkbox" v-model="editNfcFullscreen" @change="saveNfcFullscreen" />
+                <span>打开链接时自动全屏播放</span>
+              </label>
+            </div>
           </div>
 
           <div class="sm-divider"></div>

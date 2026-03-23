@@ -25,6 +25,7 @@ import PageHeader from '@/components/globals/PageHeader.vue'
 import Buttons from '@/components/globals/Buttons.vue'
 import NewPianyuCard from '@/components/globals/NewPianyuCard.vue'
 import UploadDropzone from '@/components/globals/UploadDropzone.vue'
+import MoreModesCard from '@/components/globals/MoreModesCard.vue'
 import Notification from '@/components/globals/Notification.vue'
 import MediaAiPanel from '@/components/MediaAiPanel.vue'
 
@@ -353,8 +354,8 @@ const handleMediaSelect = async (event: Event) => {
   _additionalMediaUploadPromise.value = _uploadAdditionalMedia(firstImageIdx)
 }
 
-const VIDEO_MAX_BYTES = 100 * 1024 * 1024 // 100MB
-const VIDEO_WARN_BYTES = 50 * 1024 * 1024  // >50MB 提示可能较慢
+const VIDEO_MAX_BYTES = 500 * 1024 * 1024 // 500MB
+const VIDEO_WARN_BYTES = 200 * 1024 * 1024  // >200MB 提示服务器会压缩
 
 /** 视频上传进度 0-100（null = 不在上传阶段） */
 const videoUploadProgress = ref<number | null>(null)
@@ -408,16 +409,13 @@ const _uploadAdditionalMedia = async (firstImageIdx: number) => {
           }
         } else {
           const sizeMB = (item.file.size / 1024 / 1024).toFixed(1)
-          // 原图模式允许 200MB，普通模式 100MB
-          const videoMaxBytes = reportStore.originalQuality ? 200 * 1024 * 1024 : VIDEO_MAX_BYTES
-          const videoMaxLabel = reportStore.originalQuality ? '200MB' : '100MB'
-          if (item.file.size > videoMaxBytes) {
-            errorMessage.value = `视频 "${item.file.name}"（${sizeMB}MB）超过 ${videoMaxLabel} 限制，请压缩后重新选择`
+          if (item.file.size > VIDEO_MAX_BYTES) {
+            errorMessage.value = `视频 "${item.file.name}"（${sizeMB}MB）超过 500MB 限制，请压缩后重新选择`
             continue
           }
-          // 超过 50MB 给出提示（但继续上传）
+          // 超过 200MB 给出提示：服务器会压缩到 100MB 以内
           if (item.file.size > VIDEO_WARN_BYTES) {
-            errorMessage.value = `视频较大（${sizeMB}MB），上传可能需要数分钟，请保持页面不要关闭`
+            errorMessage.value = `视频较大（${sizeMB}MB），服务器将自动压缩到100MB以内，上传和处理可能需要数分钟`
           }
           const isIosWechat = /MicroMessenger/i.test(navigator.userAgent) && /iPhone/i.test(navigator.userAgent)
           // iOS 微信 WKWebView 必须先将整个 HEVC 文件读入内存才能上传，
@@ -445,10 +443,10 @@ const _uploadAdditionalMedia = async (firstImageIdx: number) => {
               errorMessage.value = j.message || '视频上传失败'
               continue
             }
-            // ② 轮询转码进度（最多 6 分钟，每 3 秒一次）
+            // ② 轮询转码进度（最多 10 分钟，每 3 秒一次；大视频服务端压缩需要更久）
             const jobId: string = j.data.job_id
             let done = false
-            for (let attempt = 0; attempt < 120; attempt++) {
+            for (let attempt = 0; attempt < 200; attempt++) {
               await new Promise(r => setTimeout(r, 3000))
               try {
                 const sr = await fetch(`${API_BASE}/video-status/${jobId}`)
@@ -1002,6 +1000,16 @@ const startCoupletGame = () => {
   router.push('/couplet-game')
 }
 
+const startRawMode = () => {
+  startNewPianyu()
+  reportStore.originalQuality = true
+}
+
+const startNfcMode = () => {
+  startNewPianyu()
+  reportStore.nfcFullscreen = true
+}
+
 const startNewPianyu = () => {
   reportStore.reset()
   reportStore.initNewRound()
@@ -1144,19 +1152,11 @@ watch(activeTab, (tab) => {
           </div>
         </div> -->
 
-        <button @click="startCoupletGame" class="action-card-btn couplet-card">
-          <div class="card-text">
-            <h2 class="card-title">对联默契挑战</h2>
-            <p class="card-desc">和好友一起创作春联</p>
-          </div>
-          <div class="card-icon-couplet">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <rect x="8" y="2" width="8" height="4" rx="1" stroke-width="2" />
-              <rect x="3" y="8" width="6" height="12" rx="1" stroke-width="2" />
-              <rect x="15" y="8" width="6" height="12" rx="1" stroke-width="2" />
-            </svg>
-          </div>
-        </button>
+        <MoreModesCard
+          @start-raw-mode="startRawMode"
+          @start-nfc-mode="startNfcMode"
+          @start-couplet="startCoupletGame"
+        />
 
         <!-- ══ 主页 Tab 栏 ══ -->
         <div class="home-tabs" @touchstart="onTabTouchStart" @touchend="onTabTouchEnd">
@@ -1290,16 +1290,20 @@ watch(activeTab, (tab) => {
 
       <UploadDropzone v-if="currentView === 'UPLOAD'" @file-change="handleMediaSelect" />
 
-      <!-- 上传页底部：原图模式快捷开关 -->
+      <!-- 上传页底部：模式快捷开关 -->
       <div v-if="currentView === 'UPLOAD'" class="upload-settings-bar">
-        <button
-          class="upload-settings-toggle"
-          :class="{ on: reportStore.originalQuality }"
-          @click="reportStore.originalQuality = !reportStore.originalQuality; if (reportStore.originalQuality) fetchOriginalQualityUsage()"
-        >
-          <span class="upload-settings-icon">⚙</span>
-          <span>原图模式{{ reportStore.originalQuality ? ' · 已开启' : '' }}</span>
-        </button>
+        <div class="upload-pills-row">
+          <button
+            class="upload-pill"
+            :class="{ active: reportStore.originalQuality }"
+            @click="reportStore.originalQuality = !reportStore.originalQuality; if (reportStore.originalQuality) fetchOriginalQualityUsage()"
+          >🖼 原图模式</button>
+          <button
+            class="upload-pill"
+            :class="{ active: reportStore.nfcFullscreen }"
+            @click="reportStore.nfcFullscreen = !reportStore.nfcFullscreen"
+          >📱 NFC展播</button>
+        </div>
         <span v-if="reportStore.originalQuality && originalQualityUsage" class="upload-settings-usage">
           今日剩余 {{ originalQualityUsage.limit - originalQualityUsage.used_today }}/{{ originalQualityUsage.limit }} 次
         </span>
@@ -1449,6 +1453,16 @@ watch(activeTab, (tab) => {
                     </span>
                   </label>
                   <div class="settings-hint">关闭后播放页不自动播放语音</div>
+
+                  <!-- NFC 展播模式 -->
+                  <label class="settings-toggle-row">
+                    <span class="settings-label">NFC 展播</span>
+                    <input type="checkbox" v-model="reportStore.nfcFullscreen" class="settings-checkbox">
+                    <span class="settings-toggle-track" :class="{ on: reportStore.nfcFullscreen }">
+                      <span class="settings-toggle-thumb"></span>
+                    </span>
+                  </label>
+                  <div class="settings-hint">打开链接时自动全屏播放媒体</div>
 
                   <!-- 模板选择 -->
                   <div class="settings-template-section">

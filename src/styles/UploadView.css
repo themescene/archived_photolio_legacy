@@ -1364,33 +1364,7 @@
 .is-light .author-name-input { color: rgba(60, 80, 180, 0.9); }
 .author-name-input::placeholder { opacity: 0.55; }
 
-/* ==================== 春联卡片 ==================== */
-.couplet-card {
-  background: linear-gradient(135deg, #AA381E 0%, #C41E3A 100%) !important;
-  border-color: rgba(255, 215, 0, 0.3) !important;
-}
-.is-light .couplet-card {
-  background: linear-gradient(135deg, #C41E3A 0%, #E04848 100%) !important;
-  color: #FFD700 !important;
-}
-.couplet-card .card-title {
-  color: #FFD700 !important;
-}
-.couplet-card .card-desc {
-  color: rgba(255, 215, 0, 0.8) !important;
-}
-.card-icon-couplet {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(255, 215, 0, 0.2);
-  border: 2px solid #FFD700;
-  color: #FFD700;
-  flex-shrink: 0;
-}
+/* ==================== 春联卡片（已迁移至 MoreModesCard，保留兼容） ==================== */
 
 /* ==================== 文件夹选择器（COMPOSE 阶段） ==================== */
 .folder-picker-section {
@@ -1453,46 +1427,60 @@
   color: rgba(0,0,0,0.75);
 }
 
-/* ── 上传页底部原图模式开关 ── */
+/* ── 上传页底部模式开关 ── */
 .upload-settings-bar {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 16px;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 16px;
   max-width: 600px;
   margin: 0 auto;
 }
 
-.upload-settings-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
+.upload-pills-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.upload-pill {
   padding: 6px 14px;
-  border-radius: 20px;
-  border: 1px solid rgba(0,0,0,0.15);
-  background: rgba(255,255,255,0.9);
-  color: #6b7280;
-  font-size: 13px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  border: 1.5px solid transparent;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: all 0.18s;
 }
 
-.upload-settings-toggle:hover {
+.is-dark .upload-pill {
+  background: rgba(255,255,255,0.08);
+  color: rgba(255,255,255,0.65);
+}
+
+.is-light .upload-pill {
+  background: rgba(0,0,0,0.06);
+  color: rgba(0,0,0,0.55);
+}
+
+.is-dark .upload-pill.active {
+  background: rgba(59, 130, 246, 0.2);
+  color: #93bbfd;
   border-color: rgba(59, 130, 246, 0.4);
-  color: #374151;
 }
 
-.upload-settings-toggle.on {
-  border-color: rgba(59, 130, 246, 0.5);
+.is-light .upload-pill.active {
   background: rgba(59, 130, 246, 0.08);
   color: #2563eb;
+  border-color: rgba(59, 130, 246, 0.4);
 }
 
-.upload-settings-icon {
-  font-size: 14px;
+.upload-pill:hover {
+  border-color: rgba(59, 130, 246, 0.3);
 }
 
 .upload-settings-usage {
   font-size: 12px;
   color: #9ca3af;
+  padding-left: 2px;
 }
