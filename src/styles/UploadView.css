@@ -1501,3 +1501,119 @@
   color: #9ca3af;
   padding-left: 2px;
 }
+
+/* ── 更多玩法 Tab：分区标签 ── */
+.more-modes-section-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  opacity: 0.45;
+  padding: 0.3rem 0 0.5rem;
+  margin-top: 0.4rem;
+}
+
+/* ── NFC 视频列表卡片 ── */
+.nfc-list-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  border-radius: 16px;
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+  transition: opacity 0.15s;
+  -webkit-tap-highlight-color: transparent;
+}
+.nfc-list-card:active { opacity: 0.7; }
+.is-dark .nfc-list-card {
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.08);
+}
+.is-light .nfc-list-card {
+  background: white;
+  border: 1px solid rgba(0,0,0,0.07);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+}
+
+.nfc-list-thumb {
+  position: relative;
+  width: 72px;
+  height: 54px;
+  border-radius: 8px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.nfc-list-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.nfc-list-thumb-placeholder {
+  width: 100%;
+  height: 100%;
+}
+.is-dark .nfc-list-thumb-placeholder { background: rgba(255,255,255,0.1); }
+.is-light .nfc-list-thumb-placeholder { background: #e8e8e8; }
+
+.nfc-list-play-icon {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0,0,0,0.35);
+  color: white;
+}
+
+.nfc-list-info {
+  flex: 1;
+  min-width: 0;
+}
+.nfc-list-title {
+  font-size: 0.88rem;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 3px;
+}
+.nfc-list-meta {
+  font-size: 0.75rem;
+  opacity: 0.5;
+}
+
+/* ── NFC 视频播放弹窗 ── */
+.nfc-play-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+  padding: 1rem;
+}
+.nfc-play-modal {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+}
+.nfc-play-modal-video {
+  width: 100%;
+  border-radius: 12px;
+  max-height: 75dvh;
+  background: #000;
+}
+.nfc-play-modal-close {
+  position: absolute;
+  top: -2.5rem;
+  right: 0;
+  background: none;
+  border: none;
+  color: rgba(255,255,255,0.7);
+  font-size: 1.3rem;
+  cursor: pointer;
+  padding: 4px 8px;
+  line-height: 1;
+}

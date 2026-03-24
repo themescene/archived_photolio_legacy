@@ -191,6 +191,57 @@ const fetchLikedShares = async () => {
   }
 }
 
+// ==================== NFC 视频（localStorage） ====================
+interface NfcVideoRecord {
+  url: string
+  title: string
+  created_at: string
+  size_mb: number
+  duration: number | null
+  thumbnail?: string
+}
+
+const NFC_STORAGE_KEY = 'pianyu_nfc_videos'
+const nfcVideoList = ref<NfcVideoRecord[]>([])
+const nfcCopiedIdx = ref<number | null>(null)
+const nfcPlayingUrl = ref<string | null>(null)
+
+const loadNfcVideos = () => {
+  try {
+    const raw = localStorage.getItem(NFC_STORAGE_KEY)
+    nfcVideoList.value = raw ? JSON.parse(raw) : []
+  } catch { /* silent */ }
+}
+
+const removeNfcVideo = (idx: number) => {
+  nfcVideoList.value.splice(idx, 1)
+  try {
+    localStorage.setItem(NFC_STORAGE_KEY, JSON.stringify(nfcVideoList.value))
+  } catch { /* silent */ }
+}
+
+const copyNfcUrl = async (url: string, idx: number) => {
+  try {
+    await navigator.clipboard.writeText(url)
+  } catch {
+    const el = document.createElement('input')
+    el.value = url
+    document.body.appendChild(el)
+    el.select()
+    document.execCommand('copy')
+    document.body.removeChild(el)
+  }
+  nfcCopiedIdx.value = idx
+  setTimeout(() => { nfcCopiedIdx.value = null }, 2000)
+}
+
+const formatNfcDate = (iso: string) => {
+  try {
+    const d = new Date(iso)
+    return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`
+  } catch { return '' }
+}
+
 // 删除片语
 const deleteConfirmId = ref<string | null>(null)
 const isDeleting = ref(false)
@@ -1091,6 +1142,8 @@ onMounted(() => {
     currentBgIndex.value = (currentBgIndex.value + 1) % bgImages.length
   }, 5000)
 
+  loadNfcVideos()
+
   if (authStore.isLoggedIn) {
     fetchShares()
     fetchGroups()
@@ -1124,6 +1177,9 @@ watch(() => authStore.isLoggedIn, (val) => {
 })
 
 watch(activeTab, (tab) => {
+  if (tab === 'activity') {
+    loadNfcVideos()
+  }
   if (tab === 'groups' && myGroups.value.length === 0) {
     fetchGroups()
   }
@@ -1175,7 +1231,7 @@ watch(activeTab, (tab) => {
         <!-- ══ 主页 Tab 栏 ══ -->
         <div class="home-tabs" @touchstart="onTabTouchStart" @touchend="onTabTouchEnd">
           <button :class="{ active: activeTab === 'personal' }" @click="activeTab = 'personal'">我的片语</button>
-          <button :class="{ active: activeTab === 'activity' }" @click="activeTab = 'activity'">活动</button>
+          <button :class="{ active: activeTab === 'activity' }" @click="activeTab = 'activity'">更多玩法</button>
           <button :class="{ active: activeTab === 'liked' }" @click="activeTab = 'liked'">我赞过的</button>
           <button :class="{ active: activeTab === 'groups' }" @click="activeTab = 'groups'">群组·片语集</button>
         </div>
@@ -1223,9 +1279,35 @@ watch(activeTab, (tab) => {
           </div>
         </div>
 
-        <!-- ── 活动 Tab ── -->
+        <!-- ── 更多玩法 Tab ── -->
         <div v-show="activeTab === 'activity'" class="shares-list-flow">
+          <!-- NFC 视频 -->
+          <template v-if="nfcVideoList.length > 0">
+            <div class="more-modes-section-label">NFC 视频</div>
+            <div v-for="(video, idx) in nfcVideoList" :key="video.url + idx" class="card-wrapper">
+              <div class="nfc-list-card" :class="themeStore.isDark ? 'is-dark' : 'is-light'" @click="nfcPlayingUrl = video.url">
+                <div class="nfc-list-thumb">
+                  <img v-if="video.thumbnail" :src="video.thumbnail" alt="" />
+                  <div v-else class="nfc-list-thumb-placeholder"></div>
+                  <div class="nfc-list-play-icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg>
+                  </div>
+                </div>
+                <div class="nfc-list-info">
+                  <div class="nfc-list-title">{{ video.title }}</div>
+                  <div class="nfc-list-meta">{{ formatNfcDate(video.created_at) }}{{ video.size_mb ? ` · ${video.size_mb.toFixed(1)}MB` : '' }}{{ video.duration ? ` · ${Math.round(video.duration)}s` : '' }}</div>
+                </div>
+              </div>
+              <div class="card-actions-bar">
+                <button class="card-action-btn card-share-btn" @click.stop="copyNfcUrl(video.url, idx)">{{ nfcCopiedIdx === idx ? '已复制' : '复制链接' }}</button>
+                <button class="card-action-btn card-delete-btn" @click.stop="removeNfcVideo(idx)">删除</button>
+              </div>
+            </div>
+          </template>
+
+          <!-- 春联 -->
           <template v-if="authStore.isLoggedIn && myActivities.length > 0">
+            <div v-if="nfcVideoList.length > 0" class="more-modes-section-label">春联</div>
             <div v-for="share in myActivities" :key="share.share_id" class="card-wrapper">
               <CollectionCard
                 :title="share.report_title"
@@ -1239,8 +1321,9 @@ watch(activeTab, (tab) => {
               </div>
             </div>
           </template>
-          <div v-else class="empty-placeholder-list">
-            <p class="tab-placeholder-text">暂无活动</p>
+
+          <div v-if="nfcVideoList.length === 0 && (!authStore.isLoggedIn || myActivities.length === 0)" class="empty-placeholder-list">
+            <p class="tab-placeholder-text">暂无内容</p>
           </div>
         </div>
 
@@ -1554,6 +1637,20 @@ watch(activeTab, (tab) => {
         </footer>
       </main>
 
+    </div>
+
+    <!-- NFC 视频播放弹窗 -->
+    <div v-if="nfcPlayingUrl" class="nfc-play-modal-overlay" @click.self="nfcPlayingUrl = null">
+      <div class="nfc-play-modal">
+        <button class="nfc-play-modal-close" @click="nfcPlayingUrl = null">✕</button>
+        <video
+          :src="nfcPlayingUrl"
+          controls
+          autoplay
+          playsinline
+          class="nfc-play-modal-video"
+        ></video>
+      </div>
     </div>
 
     <!-- 分享面板 (ShareModal) -->
