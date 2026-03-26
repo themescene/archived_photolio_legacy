@@ -1210,6 +1210,15 @@ watch(activeTab, (tab) => {
       <main v-if="currentView === 'HOME'" class="view-container home-view">
         <PageHeader />
 
+        <!-- ══ 主页 Tab 栏（移至顶部）══ -->
+        <div class="home-tabs" @touchstart="onTabTouchStart" @touchend="onTabTouchEnd">
+          <button :class="{ active: activeTab === 'personal' }" @click="activeTab = 'personal'">我的片语</button>
+          <button :class="{ active: activeTab === 'activity' }" @click="activeTab = 'activity'">更多玩法</button>
+          <button :class="{ active: activeTab === 'liked' }" @click="activeTab = 'liked'">我赞过的</button>
+          <button :class="{ active: activeTab === 'groups' }" @click="activeTab = 'groups'">群组·片语集</button>
+          <a href="/about.html" class="home-tabs-about">关于片语</a>
+        </div>
+
         <NewPianyuCard @new-pianyu="startNewPianyu" />
 
         <!-- ── 草稿恢复卡片（暂时禁用，媒体恢复尚不完善）── -->
@@ -1228,12 +1237,10 @@ watch(activeTab, (tab) => {
           @start-couplet="startCoupletGame"
         />
 
-        <!-- ══ 主页 Tab 栏 ══ -->
-        <div class="home-tabs" @touchstart="onTabTouchStart" @touchend="onTabTouchEnd">
-          <button :class="{ active: activeTab === 'personal' }" @click="activeTab = 'personal'">我的片语</button>
-          <button :class="{ active: activeTab === 'activity' }" @click="activeTab = 'activity'">更多玩法</button>
-          <button :class="{ active: activeTab === 'liked' }" @click="activeTab = 'liked'">我赞过的</button>
-          <button :class="{ active: activeTab === 'groups' }" @click="activeTab = 'groups'">群组·片语集</button>
+        <!-- ══ 片语集 区域标题（旧版风格）══ -->
+        <div class="section-divider-label">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          <span>片语集</span>
         </div>
 
         <!-- ── 我的片语 Tab ── -->

@@ -1333,6 +1333,23 @@
 .is-dark .home-tabs button.active::after { background: #fff; }
 .is-light .home-tabs button.active::after { background: #333; }
 
+/* 关于片语 链接，样式同 tab button，但不带下划线 */
+.home-tabs-about {
+  position: relative;
+  padding: 0.45rem 1rem;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+  opacity: 0.38;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: opacity 0.2s;
+}
+.home-tabs-about:hover { opacity: 0.7; }
+.is-dark .home-tabs-about { color: #fff; }
+.is-light .home-tabs-about { color: #333; }
+
 /* Tab 占位符 */
 .tab-content-placeholder {
   padding: 3rem 0 4rem;
