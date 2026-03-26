@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>关于片语 — 多人共创回忆录</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&family=Noto+Sans+SC:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --cream: #F7F3EE;
+    --warm-white: #FDFBF8;
+    --sand: #E8E0D4;
+    --caramel: #C4A882;
+    --deep-brown: #3D2E1F;
+    --medium-brown: #6B5744;
+    --soft-brown: #8B7A68;
+    --coral-accent: #D4836B;
+    --sage: #8B9A7E;
+    --text-primary: #2C2218;
+    --text-secondary: #6B5F52;
+    --text-light: #9B8E7F;
+    --divider: #E0D6C8;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html {
+    scroll-behavior: smooth;
+    font-size: 16px;
+  }
+
+  body {
+    font-family: 'Noto Sans SC', sans-serif;
+    background: var(--cream);
+    color: var(--text-primary);
+    line-height: 1.8;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ===== NAV ===== */
+  nav {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 100;
+    background: rgba(247, 243, 238, 0.92);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--divider);
+    transition: all 0.3s ease;
+  }
+
+  nav .nav-inner {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 16px 32px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .logo-text {
+    font-family: 'Noto Serif SC', serif;
+    font-weight: 700;
+    font-size: 1.25rem;
+    color: var(--deep-brown);
+    letter-spacing: 0.08em;
+  }
+
+  .logo-text span {
+    font-weight: 400;
+    font-size: 0.8rem;
+    color: var(--text-light);
+    margin-left: 12px;
+    letter-spacing: 0.02em;
+    font-family: 'Noto Sans SC', sans-serif;
+  }
+
+  .nav-links {
+    display: flex;
+    gap: 28px;
+    list-style: none;
+  }
+
+  .nav-links a {
+    text-decoration: none;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    font-weight: 400;
+    transition: color 0.2s;
+    letter-spacing: 0.02em;
+  }
+
+  .nav-links a:hover {
+    color: var(--deep-brown);
+  }
+
+  /* ===== HERO ===== */
+  .hero {
+    padding: 160px 32px 80px;
+    max-width: 800px;
+    margin: 0 auto;
+    text-align: center;
+  }
+
+  .hero-label {
+    font-size: 0.75rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--caramel);
+    font-weight: 500;
+    margin-bottom: 24px;
+    opacity: 0;
+    animation: fadeUp 0.8s ease 0.2s forwards;
+  }
+
+  .hero h1 {
+    font-family: 'Noto Serif SC', serif;
+    font-size: 2.6rem;
+    font-weight: 700;
+    color: var(--deep-brown);
+    line-height: 1.4;
+    margin-bottom: 24px;
+    opacity: 0;
+    animation: fadeUp 0.8s ease 0.4s forwards;
+  }
+
+  .hero-subtitle {
+    font-size: 1.05rem;
+    color: var(--text-secondary);
+    line-height: 1.9;
+    max-width: 560px;
+    margin: 0 auto;
+    font-weight: 300;
+    opacity: 0;
+    animation: fadeUp 0.8s ease 0.6s forwards;
+  }
+
+  /* ===== SECTION SHARED ===== */
+  section {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 0 32px;
+  }
+
+  .section-divider {
+    width: 40px;
+    height: 1px;
+    background: var(--caramel);
+    margin: 80px auto;
+  }
+
+  /* ===== WHAT WE DO ===== */
+  .what-we-do h2 {
+    font-family: 'Noto Serif SC', serif;
+    font-size: 1.6rem;
+    font-weight: 600;
+    color: var(--deep-brown);
+    margin-bottom: 32px;
+    text-align: center;
+  }
+
+  .what-we-do .description {
+    font-size: 1rem;
+    color: var(--text-secondary);
+    line-height: 2;
+    text-align: center;
+    max-width: 600px;
+    margin: 0 auto 48px;
+    font-weight: 300;
+  }
+
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 32px;
+    margin-top: 40px;
+  }
+
+  .step {
+    text-align: center;
+    padding: 32px 20px;
+    background: var(--warm-white);
+    border-radius: 12px;
+    border: 1px solid var(--divider);
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+  }
+
+  .step:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 32px rgba(61, 46, 31, 0.06);
+  }
+
+  .step-number {
+    font-family: 'Noto Serif SC', serif;
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--caramel);
+    margin-bottom: 12px;
+  }
+
+  .step h3 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--deep-brown);
+    margin-bottom: 8px;
+  }
+
+  .step p {
+    font-size: 0.82rem;
+    color: var(--text-light);
+    line-height: 1.7;
+    font-weight: 300;
+  }
+
+  /* ===== SCENARIOS ===== */
+  .scenarios h2 {
+    font-family: 'Noto Serif SC', serif;
+    font-size: 1.6rem;
+    font-weight: 600;
+    color: var(--deep-brown);
+    margin-bottom: 40px;
+    text-align: center;
+  }
+
+  .scenario-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 20px;
+  }
+
+  .scenario-card {
+    padding: 28px 24px;
+    background: var(--warm-white);
+    border-radius: 10px;
+    border: 1px solid var(--divider);
+    transition: all 0.3s ease;
+  }
+
+  .scenario-card:hover {
+    border-color: var(--caramel);
+  }
+
+  .scenario-card .emoji {
+    font-size: 1.5rem;
+    margin-bottom: 12px;
+    display: block;
+  }
+
+  .scenario-card h3 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--deep-brown);
+    margin-bottom: 6px;
+  }
+
+  .scenario-card p {
+    font-size: 0.82rem;
+    color: var(--text-light);
+    line-height: 1.6;
+    font-weight: 300;
+  }
+
+  /* ===== NFC FEATURE ===== */
+  .nfc-feature {
+    background: var(--warm-white);
+    border: 1px solid var(--divider);
+    border-radius: 16px;
+    padding: 56px 48px;
+    text-align: center;
+    margin-top: 0;
+  }
+
+  .nfc-feature .tag {
+    display: inline-block;
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    color: var(--caramel);
+    border: 1px solid var(--caramel);
+    padding: 4px 14px;
+    border-radius: 20px;
+    margin-bottom: 20px;
+    font-weight: 500;
+  }
+
+  .nfc-feature h2 {
+    font-family: 'Noto Serif SC', serif;
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: var(--deep-brown);
+    margin-bottom: 16px;
+  }
+
+  .nfc-feature p {
+    font-size: 0.95rem;
+    color: var(--text-secondary);
+    line-height: 1.9;
+    max-width: 500px;
+    margin: 0 auto;
+    font-weight: 300;
+  }
+
+  /* ===== TRUST SIGNALS ===== */
+  .trust h2 {
+    font-family: 'Noto Serif SC', serif;
+    font-size: 1.6rem;
+    font-weight: 600;
+    color: var(--deep-brown);
+    margin-bottom: 40px;
+    text-align: center;
+  }
+
+  .trust-items {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+  }
+
+  .trust-item {
+    text-align: center;
+    padding: 24px 16px;
+  }
+
+  .trust-icon {
+    width: 40px;
+    height: 40px;
+    margin: 0 auto 16px;
+    border-radius: 50%;
+    background: var(--sand);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+  }
+
+  .trust-item h3 {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--deep-brown);
+    margin-bottom: 6px;
+  }
+
+  .trust-item p {
+    font-size: 0.78rem;
+    color: var(--text-light);
+    line-height: 1.6;
+    font-weight: 300;
+  }
+
+  /* ===== CTA ===== */
+  .cta-section {
+    text-align: center;
+    padding: 80px 32px;
+    max-width: 800px;
+    margin: 0 auto;
+  }
+
+  .cta-section h2 {
+    font-family: 'Noto Serif SC', serif;
+    font-size: 1.8rem;
+    font-weight: 600;
+    color: var(--deep-brown);
+    margin-bottom: 16px;
+  }
+
+  .cta-section p {
+    font-size: 0.95rem;
+    color: var(--text-secondary);
+    margin-bottom: 32px;
+    font-weight: 300;
+  }
+
+  .cta-button {
+    display: inline-block;
+    padding: 14px 40px;
+    background: var(--deep-brown);
+    color: var(--cream);
+    font-size: 0.9rem;
+    font-weight: 500;
+    border-radius: 8px;
+    text-decoration: none;
+    letter-spacing: 0.05em;
+    transition: all 0.3s ease;
+    border: none;
+    cursor: pointer;
+  }
+
+  .cta-button:hover {
+    background: var(--medium-brown);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 24px rgba(61, 46, 31, 0.15);
+  }
+
+  .cta-secondary {
+    display: block;
+    margin-top: 16px;
+    font-size: 0.8rem;
+    color: var(--text-light);
+  }
+
+  .cta-secondary a {
+    color: var(--caramel);
+    text-decoration: none;
+  }
+
+  .cta-secondary a:hover {
+    text-decoration: underline;
+  }
+
+  /* ===== FOOTER ===== */
+  footer {
+    border-top: 1px solid var(--divider);
+    padding: 40px 32px;
+    max-width: 1000px;
+    margin: 0 auto;
+  }
+
+  .footer-inner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .footer-left {
+    font-size: 0.78rem;
+    color: var(--text-light);
+    font-weight: 300;
+  }
+
+  .footer-links {
+    display: flex;
+    gap: 24px;
+    list-style: none;
+  }
+
+  .footer-links a {
+    font-size: 0.78rem;
+    color: var(--text-light);
+    text-decoration: none;
+    transition: color 0.2s;
+  }
+
+  .footer-links a:hover {
+    color: var(--deep-brown);
+  }
+
+  /* ===== PRIVACY MODAL ===== */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(44, 34, 24, 0.5);
+    backdrop-filter: blur(4px);
+    z-index: 1000;
+    justify-content: center;
+    align-items: center;
+    padding: 32px;
+  }
+
+  .modal-overlay.active {
+    display: flex;
+  }
+
+  .modal {
+    background: var(--warm-white);
+    border-radius: 16px;
+    max-width: 640px;
+    width: 100%;
+    max-height: 80vh;
+    overflow-y: auto;
+    padding: 48px;
+    position: relative;
+    box-shadow: 0 24px 64px rgba(44, 34, 24, 0.15);
+  }
+
+  .modal-close {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    width: 32px;
+    height: 32px;
+    border: none;
+    background: var(--sand);
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    color: var(--text-secondary);
+    transition: background 0.2s;
+  }
+
+  .modal-close:hover {
+    background: var(--caramel);
+    color: white;
+  }
+
+  .modal h2 {
+    font-family: 'Noto Serif SC', serif;
+    font-size: 1.4rem;
+    font-weight: 600;
+    color: var(--deep-brown);
+    margin-bottom: 8px;
+  }
+
+  .modal .updated {
+    font-size: 0.75rem;
+    color: var(--text-light);
+    margin-bottom: 28px;
+  }
+
+  .modal h3 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--deep-brown);
+    margin-top: 24px;
+    margin-bottom: 8px;
+  }
+
+  .modal p, .modal li {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    line-height: 1.8;
+    font-weight: 300;
+  }
+
+  .modal ul {
+    padding-left: 20px;
+    margin-top: 8px;
+  }
+
+  .modal li {
+    margin-bottom: 4px;
+  }
+
+  /* ===== ANIMATIONS ===== */
+  @keyframes fadeUp {
+    from {
+      opacity: 0;
+      transform: translateY(20px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .fade-in {
+    opacity: 0;
+    transform: translateY(16px);
+    transition: opacity 0.6s ease, transform 0.6s ease;
+  }
+
+  .fade-in.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* ===== RESPONSIVE ===== */
+  @media (max-width: 768px) {
+    .hero { padding: 130px 24px 60px; }
+    .hero h1 { font-size: 1.8rem; }
+    .hero-subtitle { font-size: 0.92rem; }
+
+    section { padding: 0 24px; }
+
+    .steps { grid-template-columns: 1fr; gap: 16px; }
+    .scenario-grid { grid-template-columns: 1fr; }
+    .trust-items { grid-template-columns: 1fr; gap: 8px; }
+
+    .nfc-feature { padding: 40px 28px; }
+
+    .nav-links { display: none; }
+
+    .footer-inner { flex-direction: column; gap: 16px; text-align: center; }
+
+    .modal { padding: 32px 24px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-inner">
+    <div class="logo-text">片语 <span>Pianyu</span></div>
+    <ul class="nav-links">
+      <li><a href="#about">关于我们</a></li>
+      <li><a href="#how">使用方式</a></li>
+      <li><a href="#scenarios">适用场景</a></li>
+      <li><a href="#contact">联系我们</a></li>
+    </ul>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-label">多人共创回忆录</div>
+  <h1>每个人说一句话，<br>留住那天的样子</h1>
+  <p class="hero-subtitle">
+    片语帮你和朋友、同学、家人一起，把散落在各自手机里的照片和感受，变成一本可以翻、可以碰、可以反复回看的共同回忆。
+  </p>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- WHAT WE DO -->
+<section class="what-we-do fade-in" id="how">
+  <h2>三步，做一本你们的回忆</h2>
+  <p class="description">不需要统一收集照片，不需要找人排版。每个人用手机完成自己的部分，片语帮你把它们拼在一起。</p>
+  <div class="steps">
+    <div class="step">
+      <div class="step-number">01</div>
+      <h3>每人上传照片</h3>
+      <p>扫码进入，选一张最有感触的照片上传</p>
+    </div>
+    <div class="step">
+      <div class="step-number">02</div>
+      <h3>写一句当时的感受</h3>
+      <p>不需要长篇大论，一句真实的话就够了</p>
+    </div>
+    <div class="step">
+      <div class="step-number">03</div>
+      <h3>自动生成回忆册</h3>
+      <p>片语将所有人的内容整合排版，生成精美的回忆页面</p>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- NFC -->
+<section class="fade-in">
+  <div class="nfc-feature">
+    <div class="tag">实体纪念册</div>
+    <h2>手机碰一下，瞬间回到那天</h2>
+    <p>
+      我们可以将回忆录印制成精美的实体册子，内嵌 NFC 芯片。手机轻轻一碰，无需扫码、无需下载任何应用，即刻播放那天的视频与音乐。数字记忆与纸质温度，同时拥有。
+    </p>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- SCENARIOS -->
+<section class="scenarios fade-in" id="scenarios">
+  <h2>适用场景</h2>
+  <div class="scenario-grid">
+    <div class="scenario-card">
+      <span class="emoji">🎓</span>
+      <h3>毕业纪念</h3>
+      <p>全班每人写一句话，做成独一无二的毕业回忆册，比传统同学录更有温度</p>
+    </div>
+    <div class="scenario-card">
+      <span class="emoji">🏔</span>
+      <h3>团队活动</h3>
+      <p>户外拓展、社团活动、军训结束后，把大家的视角和感受汇聚成一份共同记录</p>
+    </div>
+    <div class="scenario-card">
+      <span class="emoji">🎂</span>
+      <h3>生日纪念</h3>
+      <p>朋友们各自写一段话，配上合照，做成一份收到就会感动的生日礼物</p>
+    </div>
+    <div class="scenario-card">
+      <span class="emoji">👨‍👩‍👧‍👦</span>
+      <h3>家庭聚会</h3>
+      <p>过年、寿宴、家庭旅行，让每一代人都留下自己的声音和记忆</p>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- TRUST -->
+<section class="trust fade-in" id="about">
+  <h2>我们的承诺</h2>
+  <div class="trust-items">
+    <div class="trust-item">
+      <div class="trust-icon">🔒</div>
+      <h3>隐私保护</h3>
+      <p>所有照片和文字仅用于生成回忆录，不会用于任何其他用途，不会分享给第三方</p>
+    </div>
+    <div class="trust-item">
+      <div class="trust-icon">🎨</div>
+      <h3>专业排版</h3>
+      <p>杂志级排版设计，每一份回忆录都经过精心打磨，拒绝模板化的敷衍成品</p>
+    </div>
+    <div class="trust-item">
+      <div class="trust-icon">🤝</div>
+      <h3>全程服务</h3>
+      <p>从素材收集到成品交付，专人对接，确保每一步都顺畅无忧</p>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="cta-section" id="contact">
+  <h2>想做一本你们的回忆？</h2>
+  <p>无论是毕业季、团队活动还是朋友聚会，我们都可以帮你实现</p>
+  <a href="https://pian-yu.com" class="cta-button">开始创建回忆</a>
+  <div class="cta-secondary">
+    或直接联系我们：<a href="mailto:hello@pian-yu.com">hello@pian-yu.com</a>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-inner">
+    <div class="footer-left">© 2026 片语 Pianyu. All rights reserved.</div>
+    <ul class="footer-links">
+      <li><a href="#" onclick="openPrivacy(); return false;">隐私协议</a></li>
+      <li><a href="#" onclick="openTerms(); return false;">用户协议</a></li>
+      <li><a href="mailto:hello@pian-yu.com">联系我们</a></li>
+    </ul>
+  </div>
+</footer>
+
+<!-- PRIVACY MODAL -->
+<div class="modal-overlay" id="privacyModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('privacyModal')">✕</button>
+    <h2>隐私保护协议</h2>
+    <p class="updated">最后更新：2026年3月</p>
+
+    <p>片语（Pianyu，下称"我们"）深知个人信息对您的重要性，我们将按照法律法规的规定，保护您的个人信息及隐私安全。</p>
+
+    <h3>一、我们收集的信息</h3>
+    <p>在您使用片语服务时，我们可能会收集以下信息：</p>
+    <ul>
+      <li>您上传的照片、视频及文字内容</li>
+      <li>您的微信昵称和头像（用于多人协作时的身份识别）</li>
+      <li>设备信息和访问日志（用于服务优化和故障排查）</li>
+    </ul>
+
+    <h3>二、信息的使用</h3>
+    <p>您上传的所有内容仅用于生成您的回忆录成品，我们不会将您的照片、视频或文字内容用于以下任何用途：</p>
+    <ul>
+      <li>AI模型训练</li>
+      <li>广告投放或商业推广</li>
+      <li>向任何第三方出售或分享</li>
+      <li>未经您许可的任何其他用途</li>
+    </ul>
+
+    <h3>三、信息的存储与保护</h3>
+    <p>我们采用行业标准的安全措施保护您的数据。您的内容存储在安全的云服务器上，仅授权人员可以访问，且仅在提供服务所必需时访问。</p>
+
+    <h3>四、信息的删除</h3>
+    <p>您可以随时要求我们删除您上传的所有内容。收到删除请求后，我们将在7个工作日内完成删除，且不可恢复。</p>
+
+    <h3>五、未成年人保护</h3>
+    <p>我们高度重视未成年人的隐私保护。如果您是未满18周岁的未成年人，请在监护人的指导下使用我们的服务。涉及未成年人照片的内容，我们将格外谨慎处理，严格遵守《未成年人保护法》相关规定。</p>
+
+    <h3>六、协议更新</h3>
+    <p>我们可能会不定期更新本协议。更新后的协议将在本页面公布，重大变更时我们会通过显著方式通知您。</p>
+
+    <h3>七、联系我们</h3>
+    <p>如您对本协议有任何疑问，请联系：hello@pian-yu.com</p>
+  </div>
+</div>
+
+<!-- TERMS MODAL -->
+<div class="modal-overlay" id="termsModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('termsModal')">✕</button>
+    <h2>用户服务协议</h2>
+    <p class="updated">最后更新：2026年3月</p>
+
+    <p>欢迎使用片语（Pianyu）提供的服务。使用我们的服务即表示您同意以下条款。</p>
+
+    <h3>一、服务内容</h3>
+    <p>片语提供多人共创回忆录的在线平台服务，包括但不限于：照片和文字的上传与整合、回忆录的自动排版与生成、实体纪念册的印制与NFC功能嵌入。</p>
+
+    <h3>二、用户责任</h3>
+    <ul>
+      <li>您应确保上传的内容不侵犯他人的肖像权、著作权等合法权益</li>
+      <li>多人共创时，您应确保已获得其他参与者的知情同意</li>
+      <li>您不得上传违反法律法规或公序良俗的内容</li>
+    </ul>
+
+    <h3>三、知识产权</h3>
+    <p>您上传的原始内容（照片、文字）的知识产权归您所有。片语生成的排版设计的知识产权归片语所有，但您享有永久的、非排他性的使用权。</p>
+
+    <h3>四、服务费用</h3>
+    <p>在线回忆录生成功能免费使用。实体纪念册印制、NFC嵌入等增值服务按照具体方案收费，具体价格以双方确认的订单为准。</p>
+
+    <h3>五、免责声明</h3>
+    <p>因不可抗力、第三方服务中断等非我们原因导致的服务中断或数据丢失，我们不承担赔偿责任，但会尽最大努力协助恢复。</p>
+
+    <h3>六、争议解决</h3>
+    <p>本协议适用中华人民共和国法律。如发生争议，双方应友好协商解决。</p>
+
+    <h3>七、联系方式</h3>
+    <p>如有疑问，请联系：hello@pian-yu.com</p>
+  </div>
+</div>
+
+<script>
+  // Scroll animation
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('visible');
+      }
+    });
+  }, { threshold: 0.15 });
+
+  document.querySelectorAll('.fade-in').forEach(el => observer.observe(el));
+
+  // Modal
+  function openPrivacy() {
+    document.getElementById('privacyModal').classList.add('active');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function openTerms() {
+    document.getElementById('termsModal').classList.add('active');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeModal(id) {
+    document.getElementById(id).classList.remove('active');
+    document.body.style.overflow = '';
+  }
+
+  // Close on overlay click
+  document.querySelectorAll('.modal-overlay').forEach(overlay => {
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) {
+        overlay.classList.remove('active');
+        document.body.style.overflow = '';
+      }
+    });
+  });
+
+  // Close on Escape
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      document.querySelectorAll('.modal-overlay.active').forEach(m => {
+        m.classList.remove('active');
+      });
+      document.body.style.overflow = '';
+    }
+  });
+</script>
+
+</body>
+</html>
