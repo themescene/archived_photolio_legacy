@@ -38,7 +38,7 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
     <div class="image-section" @click="openLb(currentImage)">
       <img :src="currentImage" class="card-img" alt="" loading="lazy" />
       <slot name="image-overlay" />
-      <div class="zoom-hint">🔍</div>
+      <div class="zoom-hint"><SvgIcon name="zoom" size="1.2em" /></div>
     </div>
 
     <!-- 文字区域 -->
@@ -65,7 +65,7 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
       @touchmove.prevent="lbTouchMove"
       @touchend="lbTouchEnd">
       <img :src="lbSrc" class="lb-img" :style="lbStyle" @click.stop @touchend.stop @dblclick="lbDblClick" />
-      <button class="lb-close" @click.stop="closeLb()">✕</button>
+      <button class="lb-close" @click.stop="closeLb()"><SvgIcon name="close" size="1.2em" /></button>
     </div>
   </Teleport>
 </template>

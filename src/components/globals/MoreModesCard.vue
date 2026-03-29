@@ -26,21 +26,21 @@ const expanded = ref(false)
 
     <div v-if="expanded" class="more-modes-list">
       <button class="mode-item" @click="emit('start-raw-mode')">
-        <span class="mode-icon">🖼</span>
+        <span class="mode-icon"><SvgIcon name="image" size="1.4rem" /></span>
         <div class="mode-info">
           <span class="mode-name">原图模式</span>
           <span class="mode-desc">保留完整画质，不压缩</span>
         </div>
       </button>
       <button class="mode-item" @click="emit('start-nfc-mode')">
-        <span class="mode-icon">📱</span>
+        <span class="mode-icon"><SvgIcon name="phone" size="1.4rem" /></span>
         <div class="mode-info">
           <span class="mode-name">NFC 视频</span>
           <span class="mode-desc">上传视频，获取直链，碰一碰播放</span>
         </div>
       </button>
       <button class="mode-item" @click="emit('start-couplet')">
-        <span class="mode-icon">🧧</span>
+        <span class="mode-icon"><SvgIcon name="red-envelope" size="1.4rem" /></span>
         <div class="mode-info">
           <span class="mode-name">对联默契挑战</span>
           <span class="mode-desc">和好友一起创作春联</span>
@@ -95,8 +95,8 @@ const expanded = ref(false)
 }
 
 .is-light .more-modes-list {
-  background: white;
-  border-color: rgba(0, 0, 0, 0.08);
+  background: #FDFBF8;
+  border-color: rgba(61, 46, 31, 0.08);
 }
 
 .mode-item {
@@ -121,7 +121,7 @@ const expanded = ref(false)
 }
 
 .is-light .mode-item:not(:last-child) {
-  border-bottom-color: rgba(0, 0, 0, 0.06);
+  border-bottom-color: rgba(61, 46, 31, 0.07);
 }
 
 .is-dark .mode-item:hover {
@@ -129,7 +129,7 @@ const expanded = ref(false)
 }
 
 .is-light .mode-item:hover {
-  background: rgba(0, 0, 0, 0.03);
+  background: rgba(61, 46, 31, 0.04);
 }
 
 .mode-icon {
@@ -150,15 +150,15 @@ const expanded = ref(false)
   font-weight: 600;
 }
 
-.is-dark .mode-name { color: #fff; }
-.is-light .mode-name { color: #1a1a1a; }
+.is-dark .mode-name { color: #F7F3EE; }
+.is-light .mode-name { color: #2C2218; }
 
 .mode-desc {
   font-size: 0.8rem;
   opacity: 0.5;
 }
 
-.is-light .mode-desc { color: #666; }
+.is-light .mode-desc { color: #6B5F52; }
 
 /* 展开时卡片底部圆角去掉 */
 .more-modes-wrapper .more-modes-card {

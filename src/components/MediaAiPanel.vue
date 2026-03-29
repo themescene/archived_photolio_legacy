@@ -250,7 +250,7 @@ watch(videoResultByIndex, (newVal) => {
               </div>
             </div>
             <div v-else class="map-video-placeholder">
-              <span class="map-video-icon">🎬</span>
+              <span class="map-video-icon"><SvgIcon name="video" size="2em" /></span>
               <span class="map-video-ready-text">视频已就绪</span>
             </div>
           </template>
@@ -286,7 +286,7 @@ watch(videoResultByIndex, (newVal) => {
           />
           <div v-else class="map-thumb-el map-thumb-video-placeholder">
             <span v-if="isVideoUploading" class="map-thumb-spinner"></span>
-            <span v-else>🎬</span>
+            <span v-else><SvgIcon name="video" size="1.2em" /></span>
           </div>
         </template>
         <img v-else :src="item.previewUrl" class="map-thumb-el" alt="" />

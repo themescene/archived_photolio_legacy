@@ -131,7 +131,7 @@ export interface Episode {
 
 // 目录章节（仅合并报告有此字段）
 export interface Chapter {
-  title: string          // 原始片语集标题
+  title: string          // 原始画匣子标题
   start_index: number    // 该章节第一个 episode 在 episodes[] 中的下标
   episode_count: number  // 该章节包含的 episode 数量
   cover_image?: string   // 封面图 URL（取原始报告第一个 episode 的第一张图）
@@ -177,7 +177,7 @@ export interface VersionSnapshot {
 export interface ShareInfo {
   share_id: string
   share_url: string
-  group_id?: string | null  // 所属群组 ID（若此片语属于某群组）
+  group_id?: string | null  // 所属群组 ID（若此画匣子属于某群组）
 }
 
 // 分享列表项（我的分享页面用）
@@ -188,7 +188,7 @@ export interface ShareListItem {
   share_url: string
   cover_image?: string // 封面缩略图URL（可选，用于卡片背景）
   subtitle?: string // 副标题（可选）
-  is_owner?: boolean // 是否为自己创建（false = 点赞/收藏的他人片语）
+  is_owner?: boolean // 是否为自己创建（false = 点赞/收藏的他人画匣子）
 }
 
 // 认证用户信息
@@ -278,19 +278,19 @@ export interface GenerateReportResponse {
   message?: string
 }
 
-// ==================== 群组·片语集 ====================
+// ==================== 群组·画匣子 ====================
 
 export type HomeTab = 'personal' | 'activity' | 'liked' | 'groups'
 
 export interface GroupInfo {
   group_id: string
-  group_name: string      // = 发起片语的 h1 标题
+  group_name: string      // = 发起画匣子的 h1 标题
   member_count: number
   max_members: number | null
   cover_url: string
   latest_created_at: string
   my_role: 'creator' | 'member'
-  is_solo?: boolean           // true = 仅自己的内容（私人片语集）
+  is_solo?: boolean           // true = 仅自己的内容（私人画匣子）
   has_personal_pinned?: boolean // true = 用户选过"两边都放"
 }
 

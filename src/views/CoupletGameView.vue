@@ -29,13 +29,13 @@ const authLoading = ref(false)
 const isLoggedIn = computed(() => authStore.isLoggedIn)
 
 // 自动保存完整春联（静默，不弹框）
-// 已登录 → 保存到片语集；未登录 → 先把文字数据写入 localStorage 供登录后关联
+// 已登录 → 保存到画匣子；未登录 → 先把文字数据写入 localStorage 供登录后关联
 const autoSaveCouplet = async () => {
   if (coupletStore.gameState.step !== 'REVEAL') return
   if (coupletStore.coupletShareUrl) return  // 已保存，跳过
 
   if (!isLoggedIn.value) {
-    // 未登录：先缓存到 localStorage（同片语的机制），首次完成时弹出登录提示
+    // 未登录：先缓存到 localStorage（同画匣子的机制），首次完成时弹出登录提示
     const { topCouplet, bottomCouplet, horizontal, tagsA } = coupletStore.gameState
     if (topCouplet && bottomCouplet) {
       const alreadyCached = !!localStorage.getItem('pending_couplet')
@@ -56,7 +56,7 @@ const autoSaveCouplet = async () => {
     await coupletStore.saveCompleteCoupletToShares()
   } catch (err) {
     console.error('[春联自动保存失败]', err)
-    // 静默失败，用户仍可手动点击"保存到片语集"
+    // 静默失败，用户仍可手动点击"保存到画匣子"
   }
 }
 
@@ -256,7 +256,7 @@ const clearPendingCouplet = () => {
   localStorage.removeItem('pending_couplet')
 }
 
-// 保存春联到片语集
+// 保存春联到画匣子
 const handleSaveCouplet = async () => {
   // 检查用户是否登录
   if (!isLoggedIn.value) {
@@ -276,19 +276,19 @@ const handleSaveCouplet = async () => {
 
   // 已保存过，直接展示链接
   if (coupletStore.coupletShareUrl) {
-    alert(`春联已保存到片语集！\n\n访问地址：\n${coupletStore.coupletShareUrl}`)
+    alert(`春联已保存到画匣子！\n\n访问地址：\n${coupletStore.coupletShareUrl}`)
     return
   }
 
   try {
     const saveResult = await coupletStore.saveCompleteCoupletToShares()
     if (saveResult) {
-      alert(`春联已保存到片语集！\n\n访问地址：\n${window.location.origin}${saveResult.shareUrl}`)
+      alert(`春联已保存到画匣子！\n\n访问地址：\n${window.location.origin}${saveResult.shareUrl}`)
     } else {
       alert('保存失败，请重试')
     }
   } catch (err: any) {
-    console.error('保存春联到片语集失败:', err)
+    console.error('保存春联到画匣子失败:', err)
     alert(err.message || '保存失败')
   }
 }
@@ -314,7 +314,7 @@ const handleQuickAuth = async () => {
       try {
         const pendingData = JSON.parse(pendingCouplet)
 
-        // 构造片语报告数据（图片由 gameId 对应的游戏数据提供，此处不嵌入）
+        // 构造画匣子报告数据（图片由 gameId 对应的游戏数据提供，此处不嵌入）
         const reportData = {
           report_title: "春节对联",
           total_duration: 0,
@@ -343,7 +343,7 @@ const handleQuickAuth = async () => {
           report_style: "独白" as const
         }
 
-        // 调用 API 保存片语
+        // 调用 API 保存画匣子
         const headers: Record<string, string> = { 'Content-Type': 'application/json' }
         const token = localStorage.getItem('auth_token')
         if (token) {
@@ -897,7 +897,7 @@ onUnmounted(() => {
           <!-- 操作按钮 -->
           <div class="action-buttons">
             <button @click="handleSaveCouplet" class="save-btn">
-              保存到片语集
+              保存到画匣子
             </button>
             <button @click="handleShareCouplet" class="my-shares-btn">
               分享春联
@@ -931,7 +931,7 @@ onUnmounted(() => {
     <div v-if="lbOpen" class="lightbox" @click="closeLb()" @wheel.prevent="lbWheel"
       @touchstart="lbTouchStart" @touchmove.prevent="lbTouchMove" @touchend="lbTouchEnd">
       <img :src="lbSrc" class="lb-img" :style="lbStyle" @click.stop @touchend.stop @dblclick="lbDblClick" />
-      <button class="lb-close" @click.stop="closeLb()">✕</button>
+      <button class="lb-close" @click.stop="closeLb()"><SvgIcon name="close" size="1.2em" /></button>
     </div>
   </Teleport>
 </div>

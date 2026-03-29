@@ -52,7 +52,7 @@ onUnmounted(() => {
 
 <template>
   <div class="page-header-group">
-    <h1 class="main-title">片语</h1>
+    <h1 class="main-title">画匣子</h1>
     <p class="sub-title-typewriter">
       {{ displayedText }}<span class="cursor-blink" :class="{ 'is-typing': isTyping }"></span>
     </p>

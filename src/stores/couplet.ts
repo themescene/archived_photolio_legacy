@@ -66,7 +66,7 @@ export const useCoupletStore = defineStore('couplet', () => {
   const error = ref("")
   const gameId = ref(generateUUID())
   const shareUrl = ref("")
-  const coupletShareUrl = ref("") // 片语分享链接（完成后的对联分享）
+  const coupletShareUrl = ref("") // 画匣子分享链接（完成后的对联分享）
 
   const gameState = ref<any>({
     id: gameId.value,
@@ -95,7 +95,7 @@ export const useCoupletStore = defineStore('couplet', () => {
     })
   }
 
-  // 将上联数据转换为片语报告格式
+  // 将上联数据转换为画匣子报告格式
   const topCoupletToReport = (topCouplet: string, tagsA: string[], imageA: string) => {
     return {
       report_title: "春联上联",
@@ -122,7 +122,7 @@ export const useCoupletStore = defineStore('couplet', () => {
     }
   }
 
-  // 将完整对联数据转换为片语报告格式
+  // 将完整对联数据转换为画匣子报告格式
   const completeCoupletToReport = (
     topCouplet: string,
     bottomCouplet: string,
@@ -160,7 +160,7 @@ export const useCoupletStore = defineStore('couplet', () => {
     }
   }
 
-  // 保存上联到片语集
+  // 保存上联到画匣子
   const saveTopCoupletToShares = async (topCouplet: string, tagsA: string[], imageA: string): Promise<{shareId: string, shareUrl: string} | null> => {
     try {
       const coverThumb = await makeCoverThumb(imageA)
@@ -180,7 +180,7 @@ export const useCoupletStore = defineStore('couplet', () => {
           session_id: Date.now().toString(),
           report: reportData,
           cover_thumbnail: coverThumb,
-          storage_key: gameId.value  // 使 share_id = gameId，便于从片语集直接跳回游戏页
+          storage_key: gameId.value  // 使 share_id = gameId，便于从画匣子直接跳回游戏页
         })
       })
 
@@ -196,12 +196,12 @@ export const useCoupletStore = defineStore('couplet', () => {
 
       return { shareId, shareUrl }
     } catch (error) {
-      console.error('保存上联到片语集失败:', error)
+      console.error('保存上联到画匣子失败:', error)
       return null
     }
   }
 
-  // 保存完整对联到片语集
+  // 保存完整对联到画匣子
   const saveCompleteCoupletToShares = async (): Promise<{shareId: string, shareUrl: string} | null> => {
     const { topCouplet, bottomCouplet, horizontal, imageA, imageB, tagsA } = gameState.value
 
@@ -257,7 +257,7 @@ export const useCoupletStore = defineStore('couplet', () => {
 
       return { shareId, shareUrl: gameUrl }
     } catch (error) {
-      console.error('保存对联到片语集失败:', error)
+      console.error('保存对联到画匣子失败:', error)
       throw error
     }
   }
@@ -332,7 +332,7 @@ export const useCoupletStore = defineStore('couplet', () => {
       return
     }
 
-    // 需求1: 用户A生成上联分享链接时，自动把上联保存到用户A的片语列表
+    // 需求1: 用户A生成上联分享链接时，自动把上联保存到用户A的画匣子列表
     // 如果用户已登录，直接保存；否则保存到pending状态
     const token = localStorage.getItem('auth_token')
     if (token) {
@@ -343,7 +343,7 @@ export const useCoupletStore = defineStore('couplet', () => {
         gameState.value.imageA || ''
       )
       if (saveResult) {
-        console.log('上联已自动保存到片语集:', saveResult.shareUrl)
+        console.log('上联已自动保存到画匣子:', saveResult.shareUrl)
       }
     } else {
       // 未登录，保存到localStorage供登录后使用（不存图片，避免 quota 超限）
@@ -353,7 +353,7 @@ export const useCoupletStore = defineStore('couplet', () => {
         timestamp: Date.now()
       }
       localStorage.setItem('pending_top_couplet', JSON.stringify(pendingTopCouplet))
-      console.log('上联已暂存，登录后将自动保存到片语集')
+      console.log('上联已暂存，登录后将自动保存到画匣子')
     }
   }
 

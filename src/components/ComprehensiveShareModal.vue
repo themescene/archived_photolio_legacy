@@ -175,14 +175,14 @@ onMounted(() => {
     <div class="modal-card">
       <div class="modal-header">
         <h3>分享设置</h3>
-        <button @click="emit('close')" class="close-btn">✕</button>
+        <button @click="emit('close')" class="close-btn"><SvgIcon name="close" size="1em" /></button>
       </div>
 
       <div class="modal-body">
         <!-- 报告加载提示 -->
         <div v-if="loading && !report" class="report-loading">
           <div class="spinner"></div>
-          <p>正在加载片语数据...</p>
+          <p>正在加载画匣子数据...</p>
         </div>
 
         <template v-else>
@@ -259,7 +259,7 @@ onMounted(() => {
         <!-- ========== 我的署名 ========== -->
         <div class="share-module" v-if="authStore.isLoggedIn">
           <h4 class="module-title">我的署名</h4>
-          <p class="module-hint">群组片语集模式下播放时显示此名称；留空则显示用户名</p>
+          <p class="module-hint">群组画匣子模式下播放时显示此名称；留空则显示用户名</p>
 
           <div class="author-row">
             <input
@@ -274,7 +274,7 @@ onMounted(() => {
           </div>
 
           <p v-if="authorNameError" class="error-msg">{{ authorNameError }}</p>
-          <p v-if="authorNameSuccess" class="success-msg">✓ 已更新</p>
+          <p v-if="authorNameSuccess" class="success-msg"><SvgIcon name="check" size="1em" /> 已更新</p>
         </div>
         </template>
       </div>

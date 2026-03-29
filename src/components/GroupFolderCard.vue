@@ -131,7 +131,7 @@ function onDelete(e: MouseEvent) {
     <!-- 内容区 -->
     <div class="card-content">
       <div class="card-text-group">
-        <span class="folder-icon">📁</span>
+        <span class="folder-icon"><SvgIcon name="folder" size="1.2em" /></span>
         <h3 class="card-title">{{ group.group_name }}</h3>
       </div>
     </div>
@@ -287,7 +287,7 @@ function onDelete(e: MouseEvent) {
   margin: 0;
 }
 
-/* ── 操作按钮栏（与"我的片语" card-actions-bar 风格一致） ── */
+/* ── 操作按钮栏（与"我的画匣子" card-actions-bar 风格一致） ── */
 .card-actions-bar {
   position: absolute;
   bottom: 12px;

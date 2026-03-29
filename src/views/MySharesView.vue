@@ -183,7 +183,7 @@ onMounted(() => {
   <div class="my-shares-page" :class="themeStore.isDark ? 'is-dark' : 'is-light'">
     <div class="page-header">
       <button @click="router.push('/')" class="back-link">← 返回首页</button>
-      <h1>片语集</h1>
+      <h1>画匣子</h1>
     </div>
 
     <!-- 未登录：显示登录/注册 -->
@@ -228,9 +228,9 @@ onMounted(() => {
         </div>
       </div>
 
-      <!-- 片语集标题栏 -->
+      <!-- 画匣子标题栏 -->
       <div class="shares-header" v-if="shares.length > 0">
-        <h2>片语集</h2>
+        <h2>画匣子</h2>
       </div>
 
       <div v-if="sharesLoading" class="shares-loading">加载中...</div>
@@ -263,8 +263,8 @@ onMounted(() => {
     <!-- 删除确认对话框 -->
     <div v-if="deleteConfirmId" class="modal-overlay" @click.self="cancelDelete">
       <div class="merge-dialog">
-        <h3>删除片语</h3>
-        <p class="merge-hint">确定要删除这条片语吗？此操作不可撤销。</p>
+        <h3>删除画匣子</h3>
+        <p class="merge-hint">确定要删除这条画匣子吗？此操作不可撤销。</p>
         <div class="merge-dialog-actions">
           <button @click="cancelDelete" class="merge-cancel-btn">取消</button>
           <button @click="executeDelete" class="delete-confirm-btn" :disabled="isDeleting">
@@ -497,7 +497,7 @@ onMounted(() => {
   border-radius: 10px;
 }
 
-/* 片语集标题栏 */
+/* 画匣子标题栏 */
 .shares-header {
   display: flex;
   justify-content: space-between;

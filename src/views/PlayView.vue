@@ -389,7 +389,7 @@ const autoSaveShare = async () => {
     const result = await reportStore.saveShare()
     shareInfo.value = result
     fullShareUrl.value = buildShareUrl(result.share_url)
-    // 加载群组上下文（若此片语属于某群组）
+    // 加载群组上下文（若此画匣子属于某群组）
     const gid = result.group_id || null
     if (gid) {
       groupId.value = gid
@@ -504,7 +504,7 @@ onMounted(() => {
             :class="{ loading: reportStore.isProcessing }"
             :disabled="reportStore.isProcessing">
             <span v-if="!reportStore.isProcessing" class="play-icon">▶</span>
-            <span v-else class="loading-spinner">⏳</span>
+            <span v-else class="loading-spinner"></span>
             <span>{{ reportStore.isProcessing ? '正在整理回忆中...' : '开启回忆之旅' }}</span>
           </button>
           <div class="share-section" v-if="shareInfo">
@@ -713,7 +713,7 @@ onMounted(() => {
               </svg>
             </button>
           </template>
-          <!-- 单片语模式：episode 导航 -->
+          <!-- 单画匣子模式：episode 导航 -->
           <template v-else>
             <button v-if="totalEpisodes > 1"
               @click="previousEpisode"
@@ -784,7 +784,7 @@ onMounted(() => {
       <div v-if="showLoginPrompt" class="login-prompt-overlay">
         <div class="login-prompt-card">
           <p class="login-prompt-title">登录以保存回忆</p>
-          <p class="login-prompt-sub">{{ linkCopiedForPrompt ? '分享链接已复制到剪切板，' : '' }}登录后可永久保存到片语集</p>
+          <p class="login-prompt-sub">{{ linkCopiedForPrompt ? '分享链接已复制到剪切板，' : '' }}登录后可永久保存到画匣子</p>
           <div class="login-prompt-actions">
             <button @click="goLoginFromPrompt" class="prompt-btn prompt-btn-primary">去登录</button>
             <button @click="continueWatchFromPrompt" class="prompt-btn prompt-btn-secondary">继续观看</button>
@@ -827,7 +827,7 @@ onMounted(() => {
         <div class="chapter-panel">
           <div class="chapter-panel-header">
             <h3>目录</h3>
-            <button @click="showChapterPanel = false" class="chapter-close-btn">✕</button>
+            <button @click="showChapterPanel = false" class="chapter-close-btn"><SvgIcon name="close" size="1.1em" /></button>
           </div>
           <!-- 群组模式：展示 groupMemories -->
           <div v-if="isGroupMode" class="chapter-list">

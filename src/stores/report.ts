@@ -40,14 +40,14 @@ export const useReportStore = defineStore('report', () => {
   // 模板偏好（null = 自动，由 AI 决定）
   const preferredTemplate = ref<TemplateType | null>(null)
 
-  // 待加入的群组（通过邀请链接进入后设置，保存片语时携带）
+  // 待加入的群组（通过邀请链接进入后设置，保存画匣子时携带）
   const pendingGroupId = ref<string | null>(null)
   const pendingGroupName = ref<string | null>(null)
 
-  // 作者自定义署名（留空则后端使用用户名；群组片语集模式下显示，个人模式不显示）
+  // 作者自定义署名（留空则后端使用用户名；群组画匣子模式下显示，个人模式不显示）
   const authorDisplayName = ref<string>('')
 
-  // 是否同时固定显示在"我的片语" Tab（group 成员选择"两边都放"时为 true）
+  // 是否同时固定显示在"我的画匣子" Tab（group 成员选择"两边都放"时为 true）
   const personalPinned = ref<boolean>(false)
 
   // 原图模式（图片不压缩、视频高码率）
@@ -668,7 +668,7 @@ export const useReportStore = defineStore('report', () => {
     pendingGroupId,      // 待加入群组 ID（邀请链接加入后设置）
     pendingGroupName,    // 待加入群组名称
     authorDisplayName,   // 自定义署名（留空=用户名，群组模式下显示）
-    personalPinned,      // 是否同时显示在"我的片语" Tab
+    personalPinned,      // 是否同时显示在"我的画匣子" Tab
     originalQuality,     // 原图模式（图片不压缩、视频高码率）
     autoPlayAudio,       // 语音自动播放（默认 true）
     nfcFullscreen,       // NFC 展播模式（默认 false）

@@ -37,7 +37,7 @@ const fetchMemories = async () => {
     const json = await res.json()
     memories.value = json.data?.memories || []
   } catch (e) {
-    console.warn('获取群组片语失败', e)
+    console.warn('获取群组画匣子失败', e)
     errorMsg.value = '加载失败，请刷新重试'
   } finally {
     loading.value = false
@@ -115,12 +115,12 @@ onMounted(fetchMemories)
       </div>
     </div>
 
-    <!-- 片语列表 -->
+    <!-- 画匣子列表 -->
     <main class="group-content">
       <div v-if="loading" class="loading-hint">加载中...</div>
       <div v-else-if="errorMsg" class="error-hint">{{ errorMsg }}</div>
       <div v-else-if="memories.length === 0" class="empty-hint">
-        群组暂无片语
+        群组暂无画匣子
       </div>
       <div v-else class="memories-list">
         <div

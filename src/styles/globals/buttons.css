@@ -13,7 +13,7 @@
 }
 .nav-right { display: flex; gap: 0.75rem; }
 
-/* ── 新建片语卡片 ── */
+/* ── 新建画匣子卡片 ── */
 .action-card-btn {
   width: 100%;
   padding: 1.5rem 1.25rem;
@@ -26,22 +26,22 @@
   transition: transform 0.2s;
   text-align: left;
 }
-.is-dark .action-card-btn { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.1); color: white; }
-.is-light .action-card-btn { background: white; border-color: rgba(0,0,0,0.08); box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+.is-dark .action-card-btn { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.1); color: #F7F3EE; }
+.is-light .action-card-btn { background: #FDFBF8; border-color: rgba(61,46,31,0.08); box-shadow: 0 4px 12px rgba(61,46,31,0.06); }
 
 .card-title {
   font-size: 1.25rem;
   font-weight: 700;
   margin-bottom: 0.25rem;
 }
-.is-dark .new-pianyu-card .card-title { color: #ffffff; }
-.is-light .new-pianyu-card .card-title { color: #1a1a1a; }
+.is-dark .new-pianyu-card .card-title { color: #F7F3EE; }
+.is-light .new-pianyu-card .card-title { color: #2C2218; }
 
 .card-desc {
   font-size: 0.9rem;
   opacity: 0.5;
 }
-.is-light .new-pianyu-card .card-desc { color: #666; }
+.is-light .new-pianyu-card .card-desc { color: #6B5F52; }
 
 .card-icon-plus {
   font-size: 1.5rem;
@@ -55,7 +55,7 @@
   flex-shrink: 0;
 }
 .is-dark .card-icon-plus { background: rgb(189, 189, 189); color: rgb(63, 63, 63); }
-.is-light .card-icon-plus { background: #333333; color: white; }
+.is-light .card-icon-plus { background: #3D2E1F; color: #F7F3EE; }
 
 /* ── view-container（用于 upload-view 和 compose-view） ── */
 .view-container {
@@ -63,8 +63,8 @@
   flex-direction: column;
   width: 100%;
 }
-.is-light .view-container { color: #333333; }
-.is-dark .view-container { color: #ffffff; }
+.is-light .view-container { color: #2C2218; }
+.is-dark .view-container { color: #F7F3EE; }
 
 /* ── 图片上传区 ── */
 .upload-dropzone {
@@ -78,8 +78,8 @@
   border-radius: 24px;
   margin-top: 2rem;
 }
-.is-dark .upload-dropzone { color: #ffffff; }
-.is-light .upload-dropzone { color: #333333; }
+.is-dark .upload-dropzone { color: #F7F3EE; }
+.is-light .upload-dropzone { color: #2C2218; }
 .upload-dropzone p { font-size: 1rem; font-weight: 500; }
 
 .icon-circle {

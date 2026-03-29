@@ -362,7 +362,7 @@ const handleQuickAuth = async () => {
   }
 }
 
-// 收藏到片语集（加入 editors，使分享出现在自己的列表里）
+// 收藏到画匣子（加入 editors，使分享出现在自己的列表里）
 const isSavingToCollection = ref(false)
 const savedToCollection = ref(false)
 const saveToCollectionError = ref('')
@@ -410,7 +410,7 @@ const fetchPerms = async () => {
   } catch { /* ignore */ }
 }
 
-/** 通过邀请码加入群组（D4：调用 join-group API，引导新建片语） */
+/** 通过邀请码加入群组（D4：调用 join-group API，引导新建画匣子） */
 const consumeInviteCode = async () => {
   if (!props.inviteCode) return
   if (!authStore.isLoggedIn) {
@@ -429,13 +429,13 @@ const consumeInviteCode = async () => {
     )
     const j = await res.json()
     if (j.status === 'success') {
-      // 自邀请：同账号打开自己的邀请链接，不创建新片语
+      // 自邀请：同账号打开自己的邀请链接，不创建新画匣子
       if (j.data.is_self) {
-        inviteJoinMsg.value = '这是你自己的片语哦'
+        inviteJoinMsg.value = '这是你自己的画匣子哦'
         return
       }
       const gid: string = j.data.group_id
-      const gname: string = j.data.group_name || '片语集'
+      const gname: string = j.data.group_name || '画匣子'
       reportStore.pendingGroupId = gid
       reportStore.pendingGroupName = gname
       joinedGroupName.value = gname
@@ -551,7 +551,7 @@ onMounted(async () => {
     <Transition name="fade">
       <div v-if="joinGroupSuccess" class="join-group-banner">
         <div class="join-group-banner-text">
-          <span class="join-group-icon">✨</span>
+          <span class="join-group-icon"><SvgIcon name="sparkle" size="1.2em" /></span>
           已加入「{{ joinedGroupName }}」
         </div>
         <button class="join-group-create-btn" @click="goCreateMemory">
@@ -566,7 +566,7 @@ onMounted(async () => {
     <!-- 加载中 -->
     <div v-if="isLoading" class="loading-page">
       <div class="loading-content">
-        <div class="loading-spinner">⏳</div>
+        <div class="loading-spinner"></div>
         <p>正在加载回忆...</p>
       </div>
     </div>
@@ -574,7 +574,7 @@ onMounted(async () => {
     <!-- 错误页 -->
     <div v-else-if="loadError" class="error-page">
       <div class="error-content">
-        <div class="error-icon">😢</div>
+        <div class="error-icon"><SvgIcon name="sad" size="3em" /></div>
         <h2>{{ loadError }}</h2>
         <p class="error-hint">链接可能已失效或输入有误</p>
         <a href="/" class="create-own-btn">创建你自己的年度回忆</a>
@@ -779,7 +779,7 @@ onMounted(async () => {
           <div class="chapter-panel">
             <div class="chapter-panel-header">
               <h3>目录</h3>
-              <button @click="showChapterPanel = false" class="chapter-close-btn">✕</button>
+              <button @click="showChapterPanel = false" class="chapter-close-btn"><SvgIcon name="close" size="1.1em" /></button>
             </div>
             <!-- 群组模式：展示 groupMemories -->
             <div v-if="isGroupMode" class="chapter-list">
@@ -888,7 +888,7 @@ onMounted(async () => {
     <Transition name="fade">
       <div v-if="showAuthModal" class="auth-modal-overlay" @click.self="showAuthModal = false">
         <div class="auth-modal-card">
-          <p class="auth-modal-title">登录后加入群组·写你的片语</p>
+          <p class="auth-modal-title">登录后加入群组·写你的画匣子</p>
           <div class="auth-modal-tabs">
             <button :class="{ active: !authIsRegister }" @click="authIsRegister = false; authError = ''">登录</button>
             <button :class="{ active: authIsRegister }" @click="authIsRegister = true; authError = ''">注册</button>

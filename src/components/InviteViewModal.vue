@@ -57,7 +57,7 @@ const copyLink = async () => {
     <div class="modal-card">
       <div class="modal-header">
         <h3>邀 TA 查看</h3>
-        <button @click="emit('close')" class="close-btn">✕</button>
+        <button @click="emit('close')" class="close-btn"><SvgIcon name="close" size="1em" /></button>
       </div>
 
       <div class="modal-body">

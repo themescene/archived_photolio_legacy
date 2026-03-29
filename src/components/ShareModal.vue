@@ -183,7 +183,7 @@ const handleStorageScopeChange = async (scope: StorageScope) => {
 
   if (scope === 'personal_only') {
     // 需要确认：脱离群组不可逆
-    if (!confirm('确认将此片语设为私立？脱离群组后无法自动恢复。')) {
+    if (!confirm('确认将此画匣子设为私立？脱离群组后无法自动恢复。')) {
       // 恢复到之前的值
       editStorageScope.value = editPersonalPinned.value ? 'group_and_personal' : 'group_only'
       return
@@ -951,8 +951,8 @@ onUnmounted(async () => {
 
         <!-- 头部 -->
         <div class="sm-header">
-          <span class="sm-header-title">{{ shareTitle || '片语' }}</span>
-          <button class="sm-close" @click="handleClose">✕</button>
+          <span class="sm-header-title">{{ shareTitle || '画匣子' }}</span>
+          <button class="sm-close" @click="handleClose"><SvgIcon name="close" size="1.1em" /></button>
         </div>
 
         <!-- Tab 栏 -->
@@ -1002,7 +1002,7 @@ onUnmounted(async () => {
                   </button>
                 </div>
                 <p v-if="maxMembersError" class="sm-error">{{ maxMembersError }}</p>
-                <p v-if="maxMembersSuccess" class="sm-success">✓ 已更新</p>
+                <p v-if="maxMembersSuccess" class="sm-success"><SvgIcon name="check" size="1em" /> 已更新</p>
               </div>
             </div>
 
@@ -1030,11 +1030,11 @@ onUnmounted(async () => {
                 <input class="sm-link-input" readonly :value="inviteLink" @focus="($event.target as HTMLInputElement).select()" />
                 <button class="sm-copy-btn" @click="copyInviteLinkText">复制</button>
               </div>
-              <p class="sm-hint warn">⚠️ 请将此链接分享给信任的人</p>
+              <p class="sm-hint warn"><SvgIcon name="warning" size="1em" /> 请将此链接分享给信任的人</p>
 
               <!-- 重新生成链接（小按钮，不突出） -->
               <button class="sm-text-btn" style="margin-top: 0.5rem; font-size: 0.8rem;" @click="generateInviteLink">
-                🔄 重新生成邀请链接
+                <SvgIcon name="refresh" size="1em" /> 重新生成邀请链接
               </button>
             </template>
           </div>
@@ -1064,7 +1064,7 @@ onUnmounted(async () => {
           <!-- 我的署名 -->
           <div v-if="authStore.isLoggedIn && groupInfoLoaded" class="sm-section sm-author-section">
             <div class="sm-section-label">我的署名</div>
-            <p class="sm-hint">群组片语集模式下播放时显示此名称；留空则显示用户名</p>
+            <p class="sm-hint">群组画匣子模式下播放时显示此名称；留空则显示用户名</p>
             <div class="sm-author-row">
               <input
                 class="sm-input sm-author-input"
@@ -1077,7 +1077,7 @@ onUnmounted(async () => {
               </button>
             </div>
             <p v-if="authorNameError" class="sm-error">{{ authorNameError }}</p>
-            <p v-if="authorNameSuccess" class="sm-success">✓ 已更新</p>
+            <p v-if="authorNameSuccess" class="sm-success"><SvgIcon name="check" size="1em" /> 已更新</p>
           </div>
 
           <p v-if="shareExportError" class="sm-error" style="margin-top:12px">导出失败：{{ shareExportError }}</p>
@@ -1087,7 +1087,7 @@ onUnmounted(async () => {
         <div v-else-if="activeTab === 'edit'" class="sm-body">
           <!-- 未登录 -->
           <div v-if="!authStore.isLoggedIn" class="sm-notice">
-            <p>请先登录后才能编辑此片语</p>
+            <p>请先登录后才能编辑此画匣子</p>
           </div>
 
           <!-- 权限加载中 -->
@@ -1097,17 +1097,17 @@ onUnmounted(async () => {
 
           <!-- 无编辑权限 -->
           <div v-else-if="editPerms && !editPerms.can_edit" class="sm-notice">
-            <p>你没有编辑此片语的权限。<br>联系作者获取邀请链接后登录即可编辑。</p>
+            <p>你没有编辑此画匣子的权限。<br>联系作者获取邀请链接后登录即可编辑。</p>
           </div>
 
           <!-- 被其他人锁定 -->
           <div v-else-if="lockBlocked" class="sm-notice">
-            <p>🔒 当前有其他人正在编辑，请稍后再试</p>
+            <p><SvgIcon name="lock" size="1em" /> 当前有其他人正在编辑，请稍后再试</p>
           </div>
 
           <!-- 编辑表单 -->
           <template v-else-if="fullReport">
-            <!-- 标题（片语标题与主标题合并） -->
+            <!-- 标题（画匣子标题与主标题合并） -->
             <div class="sm-field">
               <label class="sm-label">标题</label>
               <input class="sm-input" v-model="editTitle" placeholder="标题（3-12字）" maxlength="60" />
@@ -1117,7 +1117,7 @@ onUnmounted(async () => {
             <div v-if="shareGroupId && groupInfoLoaded && isCurrentEpEditable" class="sm-field">
               <label class="sm-label">我的署名</label>
               <input class="sm-input" v-model="authorDisplayName" placeholder="留空则显示用户名" maxlength="30" />
-              <p class="sm-hint" style="margin-top:4px">群组播放时显示此名称；保存片语时生效</p>
+              <p class="sm-hint" style="margin-top:4px">群组播放时显示此名称；保存画匣子时生效</p>
             </div>
 
             <!-- 储存范围（有 group_id 时显示下拉） -->
@@ -1130,10 +1130,10 @@ onUnmounted(async () => {
                 @change="handleStorageScopeChange(($event.target as HTMLSelectElement).value as any)"
               >
                 <option value="group_only">仅群组</option>
-                <option value="group_and_personal">我的片语 + 群组</option>
+                <option value="group_and_personal">我的画匣子 + 群组</option>
                 <option value="personal_only">脱离群组，设为私立</option>
               </select>
-              <p v-if="editStorageScope === 'group_and_personal'" class="sm-hint" style="margin-top:4px">此片语同时出现在「我的片语」和群组中，内容共享</p>
+              <p v-if="editStorageScope === 'group_and_personal'" class="sm-hint" style="margin-top:4px">此画匣子同时出现在「我的画匣子」和群组中，内容共享</p>
               <p v-if="leavingGroup" class="sm-hint" style="margin-top:4px;color:#f0a500">正在脱离群组...</p>
               <p v-if="leaveGroupError" class="sm-error" style="margin-top:4px">{{ leaveGroupError }}</p>
             </div>
@@ -1155,7 +1155,7 @@ onUnmounted(async () => {
                   <span v-if="(ep as any).author_display_name" class="sm-ep-author">· {{ (ep as any).author_display_name }}</span>
                 </button>
               </div>
-              <p v-if="asrLoading" class="sm-hint" style="color:#f0a500">⚠️ 语音转写中，章节切换已锁定</p>
+              <p v-if="asrLoading" class="sm-hint" style="color:#f0a500"><SvgIcon name="warning" size="1em" /> 语音转写中，章节切换已锁定</p>
             </div>
 
             <!-- 当前 episode 可编辑：显示完整表单 -->
@@ -1189,7 +1189,7 @@ onUnmounted(async () => {
                 ></textarea>
                 <!-- AI 引导问题（上传图片后出现，点击可追加到正文） -->
                 <div v-if="editImageQuestions.length" class="sm-questions">
-                  <p class="sm-questions-hint">💡 图片带来的回忆提示（点击追加到正文）</p>
+                  <p class="sm-questions-hint"><SvgIcon name="lightbulb" size="1em" /> 图片带来的回忆提示（点击追加到正文）</p>
                   <button
                     v-for="(q, i) in editImageQuestions"
                     :key="i"
@@ -1256,7 +1256,7 @@ onUnmounted(async () => {
                         </div>
                       </template>
                       <img v-else :src="img.image_url" class="sm-img-thumb" />
-                      <button class="sm-img-del" @click="removeEditImage(idx)" title="删除">✕</button>
+                      <button class="sm-img-del" @click="removeEditImage(idx)" title="删除"><SvgIcon name="close" size="0.9em" /></button>
                     </div>
                   </template>
                 </div>
@@ -1279,7 +1279,7 @@ onUnmounted(async () => {
 
               <!-- 错误 / 成功 -->
               <p v-if="editError" class="sm-error">{{ editError }}</p>
-              <p v-if="editSuccess" class="sm-success">✓ 已保存</p>
+              <p v-if="editSuccess" class="sm-success"><SvgIcon name="check" size="1em" /> 已保存</p>
 
               <!-- 保存按钮 -->
               <button
@@ -1292,7 +1292,7 @@ onUnmounted(async () => {
             <!-- 当前 episode 不可编辑（他人的段落）：只读提示 -->
             <template v-else>
               <div class="sm-notice" style="padding:1rem 0">
-                <p>🔒 这是他人的回忆段落，无法修改。</p>
+                <p><SvgIcon name="lock" size="1em" /> 这是他人的回忆段落，无法修改。</p>
               </div>
             </template>
           </template>

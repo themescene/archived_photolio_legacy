@@ -82,7 +82,7 @@ const openSharePanel = (share: ShareListItem, e: Event) => {
   showSharePanel.value = true
 }
 
-// ==================== 群组·片语集 ====================
+// ==================== 群组·画匣子 ====================
 const myGroups = ref<GroupInfo[]>([])
 const loadingGroups = ref(false)
 
@@ -115,7 +115,7 @@ const onGroupShare = (groupId: string) => {
   showSharePanel.value = true
 }
 
-// 群组删除（删除当前用户在该群组中自己的片语）
+// 群组删除（删除当前用户在该群组中自己的画匣子）
 const deleteConfirmGroupId = ref<string | null>(null)
 const isGroupCreator = ref(false)
 
@@ -150,7 +150,7 @@ const executeDeleteMyGroupShare = async () => {
   }
 }
 
-// ==================== 片语集 ====================
+// ==================== 画匣子 ====================
 const myShares = ref<ShareListItem[]>([])
 const loadingShares = ref(false)
 
@@ -160,7 +160,7 @@ const isCoupletShare = (s: ShareListItem) =>
 const myActivities = computed(() => myShares.value.filter(isCoupletShare))
 const myPersonalShares = computed(() => myShares.value.filter(s => !isCoupletShare(s)))
 
-// "我的片语" Tab 合并列表：个人片语 + 私人片语集 + 选了"两边都放"的群组，按时间混排
+// "我的画匣子" Tab 合并列表：个人画匣子 + 私人画匣子 + 选了"两边都放"的群组，按时间混排
 type PersonalItem = { type: 'share'; data: ShareListItem; time: string } | { type: 'folder'; data: GroupInfo; time: string }
 const personalItems = computed<PersonalItem[]>(() => {
   const items: PersonalItem[] = []
@@ -176,7 +176,7 @@ const personalItems = computed<PersonalItem[]>(() => {
   return items
 })
 
-// 点赞过的（他人片语）
+// 点赞过的（他人画匣子）
 const likedShares = ref<ShareListItem[]>([])
 const loadingLiked = ref(false)
 const fetchLikedShares = async () => {
@@ -242,7 +242,7 @@ const formatNfcDate = (iso: string) => {
   } catch { return '' }
 }
 
-// 删除片语
+// 删除画匣子
 const deleteConfirmId = ref<string | null>(null)
 const isDeleting = ref(false)
 
@@ -706,7 +706,7 @@ const startImmediateASR = async (audioFile: File) => {
 // ── 文风下拉菜单开关 ──
 const styleDropdownOpen = ref(false)
 
-// ── 片语设置面板 ──
+// ── 画匣子设置面板 ──
 const settingsPanelOpen = ref(false)
 const originalQualityUsage = ref<{ used_today: number; limit: number } | null>(null)
 
@@ -1212,11 +1212,11 @@ watch(activeTab, (tab) => {
 
         <!-- ══ 主页 Tab 栏（移至顶部）══ -->
         <div class="home-tabs" @touchstart="onTabTouchStart" @touchend="onTabTouchEnd">
-          <button :class="{ active: activeTab === 'personal' }" @click="activeTab = 'personal'">我的片语</button>
+          <button :class="{ active: activeTab === 'personal' }" @click="activeTab = 'personal'">我的画匣子</button>
           <button :class="{ active: activeTab === 'activity' }" @click="activeTab = 'activity'">更多玩法</button>
           <button :class="{ active: activeTab === 'liked' }" @click="activeTab = 'liked'">我赞过的</button>
-          <button :class="{ active: activeTab === 'groups' }" @click="activeTab = 'groups'">群组·片语集</button>
-          <a href="/about.html" class="home-tabs-about">关于片语</a>
+          <button :class="{ active: activeTab === 'groups' }" @click="activeTab = 'groups'">群组·画匣子</button>
+          <a href="/about.html" class="home-tabs-about">关于画匣子</a>
         </div>
 
         <NewPianyuCard @new-pianyu="startNewPianyu" />
@@ -1237,13 +1237,13 @@ watch(activeTab, (tab) => {
           @start-couplet="startCoupletGame"
         />
 
-        <!-- ══ 片语集 区域标题（旧版风格）══ -->
+        <!-- ══ 画匣子 区域标题（旧版风格）══ -->
         <div class="section-divider-label">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
-          <span>片语集</span>
+          <span>画匣子</span>
         </div>
 
-        <!-- ── 我的片语 Tab ── -->
+        <!-- ── 我的画匣子 Tab ── -->
         <div v-show="activeTab === 'personal'" class="shares-list-flow">
           <!-- 未登录时，显示刚生成的回忆预览 -->
           <div v-if="!authStore.isLoggedIn && reportStore.reportData"
@@ -1256,7 +1256,7 @@ watch(activeTab, (tab) => {
             </div>
           </div>
 
-          <!-- 片语 + 私人片语集 按时间混排 -->
+          <!-- 画匣子 + 私人画匣子 按时间混排 -->
           <template v-if="authStore.isLoggedIn && personalItems.length > 0">
             <template v-for="item in personalItems" :key="item.type === 'share' ? item.data.share_id : 'col-' + item.data.group_id">
               <GroupFolderCard
@@ -1359,7 +1359,7 @@ watch(activeTab, (tab) => {
           </div>
         </div>
 
-        <!-- ── 群组·片语集 Tab ── -->
+        <!-- ── 群组·画匣子 Tab ── -->
         <div v-show="activeTab === 'groups'" class="shares-list-flow">
           <template v-if="authStore.isLoggedIn && myGroups.length > 0">
             <GroupFolderCard
@@ -1381,8 +1381,8 @@ watch(activeTab, (tab) => {
       </main>
 
       <div v-if="currentView === 'UPLOAD' && reportStore.pendingGroupId" class="pending-group-notice">
-        <span class="pending-group-icon">👥</span>
-        正在为「{{ reportStore.pendingGroupName || '片语集' }}」创建你的片语
+        <span class="pending-group-icon"><SvgIcon name="group" size="1.2em" /></span>
+        正在为「{{ reportStore.pendingGroupName || '画匣子' }}」创建你的画匣子
         <input
           v-model="reportStore.authorDisplayName"
           class="author-name-input"
@@ -1401,7 +1401,7 @@ watch(activeTab, (tab) => {
             class="upload-pill"
             :class="{ active: reportStore.originalQuality }"
             @click="reportStore.originalQuality = !reportStore.originalQuality; if (reportStore.originalQuality) fetchOriginalQualityUsage()"
-          >🖼 原图模式</button>
+          ><SvgIcon name="image" size="1em" /> 原图模式</button>
         </div>
         <span v-if="reportStore.originalQuality && originalQualityUsage" class="upload-settings-usage">
           今日剩余 {{ originalQualityUsage.limit - originalQualityUsage.used_today }}/{{ originalQualityUsage.limit }} 次
@@ -1441,7 +1441,7 @@ watch(activeTab, (tab) => {
                 <span class="rec-status-text">转写中</span>
               </template>
               <template v-else-if="recordingCompleted">
-                <span class="rec-done-text">✓ 完成</span>
+                <span class="rec-done-text"><SvgIcon name="check" size="1em" /> 完成</span>
                 <button class="rec-action-btn rec-rerecord" @click="startRecording">+ 追加录音</button>
               </template>
               <template v-else-if="textContent">
@@ -1520,13 +1520,13 @@ watch(activeTab, (tab) => {
                   class="settings-gear-btn"
                   :class="{ 'has-changes': reportStore.originalQuality || !reportStore.autoPlayAudio }"
                   @click="settingsPanelOpen = !settingsPanelOpen; if (settingsPanelOpen) fetchOriginalQualityUsage()"
-                  title="片语设置"
-                >⚙</button>
+                  title="画匣子设置"
+                ><SvgIcon name="gear" size="1.1em" /></button>
 
                 <!-- 设置面板 popover -->
                 <div v-if="settingsPanelOpen" class="settings-backdrop" @click="settingsPanelOpen = false"></div>
                 <div v-if="settingsPanelOpen" class="settings-panel">
-                  <div class="settings-panel-title">片语设置</div>
+                  <div class="settings-panel-title">画匣子设置</div>
 
                   <!-- 原图模式 -->
                   <label class="settings-toggle-row">
@@ -1576,12 +1576,12 @@ watch(activeTab, (tab) => {
         <div class="folder-picker-section">
           <span class="style-section-label">保存到</span>
           <div class="folder-picker-row">
-            <!-- 仅我的片语（无群组时默认，有 pendingGroup 时可选） -->
+            <!-- 仅我的画匣子（无群组时默认，有 pendingGroup 时可选） -->
             <button
               class="folder-pill"
               :class="{ active: !reportStore.pendingGroupId || folderMode === 'personal' }"
               @click="folderMode = 'personal'; reportStore.pendingGroupId = null; reportStore.personalPinned = false"
-            >我的片语</button>
+            >我的画匣子</button>
             <!-- 仅群组（有 pendingGroup 时显示） -->
             <button
               v-if="pendingGroupForPicker"
@@ -1625,7 +1625,7 @@ watch(activeTab, (tab) => {
         <footer class="compose-footer-actions">
           <div v-if="isVideoUploading" class="video-uploading-hint">
             <div class="video-upload-status-row">
-              <span>{{ videoUploadProgress !== null ? `⬆️ 视频上传中 ${videoUploadProgress}%` : '⚙️ 视频转码中...' }}</span>
+              <span><SvgIcon :name="videoUploadProgress !== null ? 'upload' : 'gear'" size="1em" /> {{ videoUploadProgress !== null ? `视频上传中 ${videoUploadProgress}%` : '视频转码中...' }}</span>
               <span class="upload-no-close">请勿关闭页面</span>
             </div>
             <div v-if="videoUploadProgress !== null" class="video-upload-progress-track">
@@ -1649,7 +1649,7 @@ watch(activeTab, (tab) => {
     <!-- NFC 视频播放弹窗 -->
     <div v-if="nfcPlayingUrl" class="nfc-play-modal-overlay" @click.self="nfcPlayingUrl = null">
       <div class="nfc-play-modal">
-        <button class="nfc-play-modal-close" @click="nfcPlayingUrl = null">✕</button>
+        <button class="nfc-play-modal-close" @click="nfcPlayingUrl = null"><SvgIcon name="close" size="1.2em" /></button>
         <video
           :src="nfcPlayingUrl"
           controls
@@ -1669,11 +1669,11 @@ watch(activeTab, (tab) => {
       @updated="fetchShares"
     />
 
-    <!-- 删除片语确认对话框 -->
+    <!-- 删除画匣子确认对话框 -->
     <div v-if="deleteConfirmId" class="delete-modal-overlay" @click.self="cancelDeleteShare">
       <div class="delete-dialog">
-        <h3>删除片语</h3>
-        <p>确定要删除这条片语吗？此操作不可撤销。</p>
+        <h3>删除画匣子</h3>
+        <p>确定要删除这条画匣子吗？此操作不可撤销。</p>
         <div class="delete-dialog-actions">
           <button @click="cancelDeleteShare" class="delete-cancel-btn">取消</button>
           <button @click="executeDeleteShare" class="delete-confirm-btn" :disabled="isDeleting">
@@ -1683,12 +1683,12 @@ watch(activeTab, (tab) => {
       </div>
     </div>
 
-    <!-- 删除群组片语确认对话框 -->
+    <!-- 删除群组画匣子确认对话框 -->
     <div v-if="deleteConfirmGroupId" class="delete-modal-overlay" @click.self="cancelDeleteGroup">
       <div class="delete-dialog">
-        <h3>{{ isGroupCreator ? '解散群组' : '删除我的片语' }}</h3>
-        <p v-if="isGroupCreator">确定要删除并解散这个群组吗？群组里你自己的片语将被删除，此操作不可撤销。</p>
-        <p v-else>确定要删除你在这个群组中的片语吗？仅删除你自己的部分，群组其他成员的片语不受影响。此操作不可撤销。</p>
+        <h3>{{ isGroupCreator ? '解散群组' : '删除我的画匣子' }}</h3>
+        <p v-if="isGroupCreator">确定要删除并解散这个群组吗？群组里你自己的画匣子将被删除，此操作不可撤销。</p>
+        <p v-else>确定要删除你在这个群组中的画匣子吗？仅删除你自己的部分，群组其他成员的画匣子不受影响。此操作不可撤销。</p>
         <div class="delete-dialog-actions">
           <button @click="cancelDeleteGroup" class="delete-cancel-btn">取消</button>
           <button @click="executeDeleteMyGroupShare" class="delete-confirm-btn" :disabled="isDeleting">

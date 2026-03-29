@@ -200,7 +200,7 @@ defineExpose({ openPanel })
         class="dropdown-link"
         @click.stop="showUserMenu = false; router.push('/my-shares')"
         @touchend.stop.prevent="showUserMenu = false; router.push('/my-shares')"
-      >片语集</button>
+      >画匣子</button>
       <button @click="authStore.logout()" class="dropdown-link logout-text">退出登录</button>
     </div>
   </div>
@@ -257,7 +257,7 @@ defineExpose({ openPanel })
         <div class="wechat-qr-wrapper">
           <img :src="devwechatImg" alt="开发者微信二维码" class="wechat-qr-img" />
         </div>
-        <p class="auth-hint auth-hint-small">扫码后请说明：「片语账号找回」</p>
+        <p class="auth-hint auth-hint-small">扫码后请说明：「画匣子账号找回」</p>
       </template>
 
     </div>
@@ -268,7 +268,7 @@ defineExpose({ openPanel })
     <div class="auth-panel profile-modal" :class="themeStore.isDark ? 'is-dark' : 'is-light'">
       <div class="auth-header-row">
         <span class="auth-panel-title">个人资料</span>
-        <button class="auth-back-btn" @click="showProfileModal = false">✕</button>
+        <button class="auth-back-btn" @click="showProfileModal = false"><SvgIcon name="close" size="1em" /></button>
       </div>
 
       <!-- 当前头像预览 -->
@@ -303,7 +303,7 @@ defineExpose({ openPanel })
       <!-- 默认署名 -->
       <div class="profile-divider"></div>
       <p class="auth-hint profile-hint-label">默认署名</p>
-      <p class="auth-hint" style="font-size:0.75rem;margin-top:-0.4rem;">评论和片语时默认显示的名字，优先级高于用户名</p>
+      <p class="auth-hint" style="font-size:0.75rem;margin-top:-0.4rem;">评论和画匣子时默认显示的名字，优先级高于用户名</p>
       <template v-if="!editingDisplayName">
         <div class="display-name-row">
           <span class="display-name-value">{{ authStore.user?.default_display_name || '（未设置，使用用户名）' }}</span>
