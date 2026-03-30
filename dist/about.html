@@ -355,15 +355,26 @@
     display: block;
   }
 
-  .trust-image {
-    text-align: center;
-    margin-bottom: 36px;
+  .trust-images {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 20px;
   }
-  .trust-image img {
-    width: 360px;
-    max-width: 100%;
+  .trust-images img {
+    width: 100%;
+    height: 240px;
+    object-fit: cover;
     border-radius: 10px;
     box-shadow: 0 8px 24px rgba(61, 46, 31, 0.08);
+  }
+  .trust-caption {
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--text-light);
+    margin-bottom: 36px;
+    font-weight: 300;
+    letter-spacing: 0.02em;
   }
 
   .cta-products {
@@ -412,7 +423,8 @@
     .hero-image img { border-radius: 12px; }
     .nfc-images { grid-template-columns: 1fr; }
     .nfc-img-main, .nfc-img-side { height: 200px; }
-    .trust-image img { width: 280px; }
+    .trust-images { grid-template-columns: 1fr; }
+    .trust-images img { height: 200px; }
     .cta-products { max-width: 100%; }
   }
 </style>
@@ -494,7 +506,7 @@
     </p>
     <div class="nfc-images">
       <img class="nfc-img nfc-img-main" src="about/A series of carefully designed pages.jpg" alt="扇形展开的纪念册内页，每页都有独特的杂志级排版设计">
-      <img class="nfc-img nfc-img-side" src="about/backpage of a lite version of product.jpg" alt="手持翻阅纪念册，展示真实阅读体验">
+      <img class="nfc-img nfc-img-side" src="about/The open book lies on the wooden tabletop.jpg" alt="纪念册在木桌上展开，展示波士顿旅行主题的跨页内容">
     </div>
   </div>
 </section>
@@ -508,7 +520,7 @@
     创建一份回忆，把链接发给你想一起记住这段经历的人，邀请他们一同编辑。每个人上传自己拍的照片、视频，写下自己当时的感受——那些平时不会说出口的话，在这里有了一个落笔的地方。你会看到同一天在别人眼里是什么样的，听到你原本不会知道的心声。画匣子把每个人的内容汇在一起，排版成一份完整的回忆录。
   </p>
   <div class="cocreate-image">
-    <img src="about/The open book lies on the wooden tabletop.jpg" alt="纪念册在木桌上展开，展示波士顿旅行主题的跨页内容，汇聚不同人的视角与故事">
+    <img src="about/backpage of a lite version of product.jpg" alt="手持翻阅纪念册，展示丰富的内页内容与真实阅读体验">
   </div>
   <div class="scenario-grid">
     <!-- 毕业纪念 -->
@@ -568,9 +580,11 @@
 <!-- ====== 5. TRUST ====== -->
 <section class="container fade-in" id="trust">
   <h2 class="section-title">我们的承诺</h2>
-  <div class="trust-image">
+  <div class="trust-images">
     <img src="about/Hardcover with a ring binding.jpg" alt="D形金属扣精装装订特写，展示高品质的制作工艺与细节">
+    <img src="about/different levels heavy and lite versions of price of books and packages.jpg" alt="精装硬壳版与轻装版纪念册并排展示，提供多种规格选择">
   </div>
+  <p class="trust-caption">可选精装硬壳 / 金属扣活页 / 铜版纸宣传册，支持定制</p>
   <div class="trust-items">
     <div class="trust-item">
       <div class="trust-icon">
@@ -602,11 +616,6 @@
   <p>创建一份回忆，把链接分享出去，剩下的交给画匣子。</p>
   <a href="https://pian-yu.com" class="cta-button">立即体验</a>
 
-  <div class="cta-products">
-    <img src="about/different levels heavy and lite versions of price of books and packages.jpg" alt="精装硬壳版与轻装版纪念册并排展示，提供多种规格选择">
-    <p class="product-caption">可选精装硬壳 / 金属扣活页 / 铜版纸宣传册，支持定制</p>
-  </div>
-
   <div class="contact-row">
     <!-- WeChat -->
     <button class="contact-icon-btn" onclick="openWechat()">
@@ -616,21 +625,21 @@
       <span class="icon-label">微信</span>
     </button>
     <!-- QQ -->
-    <a class="contact-icon-btn" href="https://wpa.qq.com/msgrd?v=3&uin=YOUR_QQ_NUMBER&site=qq&menu=yes" target="_blank" rel="noopener">
+    <a class="contact-icon-btn" href="https://wpa.qq.com/msgrd?v=3&uin=2549300089&site=qq&menu=yes" target="_blank" rel="noopener">
       <div class="icon-circle">
         <svg viewBox="0 0 1024 1024"><path d="M824.8 613.2c-16-51.4-34.4-94.6-62.7-165.3C766.5 262.2 689.3 112 511.5 112 331.7 112 256.2 265.2 261 447.9c-28.4 70.8-46.7 113.7-62.7 165.3-34 109.5-23 154.8-14.6 155.8 18 2.2 70.1-82.4 70.1-82.4 0 49 25.2 112.9 79.8 159-26.4 8.1-85.7 29.9-71.6 53.8 11.4 19.3 196.2 12.3 249.5 6.3 53.3 6 238.1 13 249.5-6.3 14.1-23.8-45.3-45.7-71.6-53.8 54.6-46.2 79.8-110.1 79.8-159 0 0 52.1 84.6 70.1 82.4 8.5-1.1 19.5-46.4-14.5-155.8z"/></svg>
       </div>
       <span class="icon-label">QQ</span>
     </a>
     <!-- Feishu -->
-    <a class="contact-icon-btn" href="YOUR_FEISHU_LINK" target="_blank" rel="noopener">
+    <a class="contact-icon-btn" href="https://www.feishu.cn/invitation/page/add_contact/?token=2b4q0fc6-1c91-411a-aa8a-b5d1b53e796e&amp;unique_id=GMZl1Z3G9vYCASVhWlGZGg==" target="_blank" rel="noopener">
       <div class="icon-circle">
         <svg viewBox="0 0 1024 1024"><path d="M512 0c282.76736 0 512 229.23264 512 512s-229.23264 512-512 512S0 794.76736 0 512 229.23264 0 512 0zM224.03072 421.59104l-0.03072 7.08096 0.4096 186.0096-0.23552 37.09952 0.26624 15.8976 0.29184 5.43232 0.41984 3.74272 0.08192 0.4608c0.0512 0.29184 0.11264 0.54784 0.17408 0.77824 1.1776 4.42368 3.72224 8.2432 7.64416 11.79136 3.47648 3.14368 7.74144 5.91872 14.21824 9.48736 31.46752 17.26976 61.6448 29.952 92.3904 38.62016 31.83616 8.97536 64.68608 13.77792 100.12672 14.54592 36.62336 0.7936 70.79936-3.02592 104.2176-11.50464 32-8.12032 63.69792-20.61312 97.18272-38.02624 24.92928-12.96896 52.0704-33.23392 76.96896-57.216l8.82688-8.76032 8.48896-8.94464 3.44576-3.88096-1.95584 1.1264-7.22432 3.67616-2.62656 1.24416c-28.04736 12.99456-57.18528 16.68096-89.65632 12.78464l-9.90208-1.37216-9.82528-1.7408-2.4832-0.512-2.5088-0.53248-10.3936-2.4576-2.71872-0.70144-2.77504-0.73728-11.80672-3.35872-2.09408-0.62464c-1.408-0.41984-2.8416-0.85504-4.31104-1.3056l-21.78048-6.95296-10.61888-3.5328-31.03744-11.21792-15.2576-5.7344-13.03552-5.07904-6.9632-2.85696-7.40864-3.34336-0.70144-0.35328a22.59968 22.59968 0 0 1-2.09408-1.19296l-10.0352-5.01248-26.25536-12.30336-16.32768-8.07424-5.85728-3.05152c-29.27616-15.44192-58.2144-33.7152-86.9888-54.71744-27.76576-20.26496-55.21408-42.94656-82.79552-68.16256l-13.80864-12.82048-3.64032-3.69664z m553.72288-7.5008l-10.3936 0.21504-3.97824 0.2048a230.64576 230.64576 0 0 0-46.27456 7.36768 215.62368 215.62368 0 0 0-40.13568 15.24736 229.7856 229.7856 0 0 0-37.248 23.31136l-6.50752 5.11488-1.5872 1.28-1.57696 1.3056-6.36928 5.43232-6.72768 6.0416-7.45472 6.96832-34.86208 33.85344-2.32448 2.21184c-16.8704 15.9744-29.45536 26.55232-43.93472 36.51584l-5.71904 3.84-15.09376 9.76896-2.17088 1.36704c-2.85184 1.792-5.5552 3.45088-8.11008 4.98176l-7.53152 4.34176 11.02336 4.3776 32.4352 12.1088 20.10112 7.1424 22.68672 7.38816 12.85632 3.95264 11.45856 3.26656 2.688 0.7168c2.65728 0.70656 5.2224 1.35168 7.72608 1.9456l9.72288 2.12992 2.36544 0.4608 2.34496 0.4352 9.35424 1.4848 2.3552 0.3072 2.37056 0.30208c30.6432 3.68128 57.8304 0.02048 83.98336-12.66176 33.47968-16.24064 49.3056-32.82944 71.41376-73.24672l7.2192-13.58336 11.38176-22.23104 4.99712-9.61536 1.536-2.93376c15.29344-28.96896 26.82368-46.68416 42.68032-63.05792l1.54624-1.5872-3.71712-1.42848-4.5568-1.63328-9.50784-3.1488-8.13056-2.42176-3.66592-0.96256a229.76512 229.76512 0 0 0-46.30016-6.656l-10.368-0.22016zM332.4672 272.64l9.1136 6.56384 12.90752 9.48224 5.1712 3.88096a809.55392 809.55392 0 0 1 42.68544 34.47808 730.65984 730.65984 0 0 1 55.808 53.9648c16.384 17.55136 30.5664 33.78176 43.63776 50.0224 10.24 12.71808 19.968 25.64096 29.50656 39.22432l11.19232 16.44032 18.08384 28.75904 11.2896-10.47552 17.11616-16.39424 9.8304-9.22112 12.94336-11.84256 3.00032-2.6624a403.51744 403.51744 0 0 1 25.61536-20.9408c7.12704-5.33504 15.616-10.56768 25.02656-15.50848a268.47744 268.47744 0 0 1 20.0192-9.4208l11.42272-4.51584 6.1952-2.05312-0.1536-0.91136-0.33792-1.37728c-1.42336-5.63712-3.82464-12.7744-7.00416-20.92032l-4.55168-11.1104-1.05472-2.4576c-7.1168-16.3584-15.64672-33.2544-22.03648-43.776l-12.83584-19.85536-7.08096-10.35264-1.2032-1.6896c-9.5488-13.27104-17.11616-21.36064-23.57248-24.32-4.35712-2.00192-8.14592-2.7648-14.73024-2.93888h-7.64416l-5.51936 0.08192-260.74624-0.03584-2.09408-0.11776z"/></svg>
       </div>
       <span class="icon-label">飞书</span>
     </a>
     <!-- Xiaohongshu -->
-    <a class="contact-icon-btn" href="YOUR_XIAOHONGSHU_LINK" target="_blank" rel="noopener">
+    <a class="contact-icon-btn" href="https://www.xiaohongshu.com/user/profile/11532310412" target="_blank" rel="noopener">
       <div class="icon-circle">
         <svg viewBox="0 0 1024 1024"><path d="M787.456 442.368h-18.944v41.984h27.136V450.56c0-4.608-3.584-8.192-8.192-8.192z"/><path d="M512 0C229.376 0 0.512 229.376 0.512 512S229.376 1024 512 1024s511.488-228.864 511.488-512c0-282.624-228.864-512-511.488-512z m342.528 414.72c0-14.336 11.776-26.112 26.112-26.112s26.112 11.776 26.112 26.112-11.776 26.112-26.112 26.112h-26.112V414.72zM394.24 460.8l44.032-88.576h51.712l-36.864 70.656c-1.536 3.584 0.512 7.168 4.608 7.168h3.072l3.072-6.144h51.712l-44.544 87.04c-1.536 3.584 0.512 7.168 4.608 7.168h29.696l-23.552 43.008H421.888c-25.6-1.024-9.728-32.256-9.728-32.256l27.136-55.808h-35.84C378.368 492.032 394.24 460.8 394.24 460.8z m-248.32 162.816l-29.696-54.272s17.408-54.272 12.8-125.952H184.32s0.512 163.328-38.4 180.224z m126.976-11.776s-1.536 40.448-36.864 40.448h-17.408s-34.304-3.584-34.304-44.032h34.816V371.712h53.76v240.128z m34.816-168.448h54.784c-4.608 71.68 12.8 125.952 12.8 125.952l-29.696 54.272c-38.4-16.896-37.888-180.224-37.888-180.224z m79.872 208.896c-9.216 0-13.312-6.144-13.312-6.144l26.624-51.2c4.608 4.608 10.752 3.584 10.752 3.584h70.144l-28.16 53.76H387.584z m275.968-0.512H481.792l25.6-51.712h51.2V443.392h-34.304V388.608h121.856v54.784h-33.792v156.672h51.712v51.712z m198.656 0h-13.824c-25.088 0-45.056-19.968-45.056-45.056h50.176v-56.32c0-7.168-5.632-12.8-12.8-12.8h-72.192v114.176h-52.736V537.6h-52.736V483.84h52.736v-41.984h-33.28V388.608h33.28v-16.896h52.736v16.896h20.48c33.28 0 59.904 26.624 59.904 59.904v35.328h6.144c28.672 0 51.712 23.04 51.712 51.712v71.168c0.512 25.088-19.456 45.056-44.544 45.056z"/></svg>
       </div>
@@ -656,12 +665,9 @@
     <button class="modal-close" onclick="closeModal('wechatModal')"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
     <h2>添加微信</h2>
     <div class="wechat-modal-content">
-      <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 4px;">复制微信号，在微信中搜索添加</p>
-      <div class="wechat-id">
-        <span class="id-text" id="wechatIdText">YOUR_WECHAT_ID</span>
-        <button class="copy-btn" onclick="copyWechat()">复制</button>
-      </div>
-      <p class="wechat-hint">添加时请备注「回忆册咨询」</p>
+      <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 16px;">微信扫码添加，或长按识别二维码</p>
+      <img src="about/devwechat.png" alt="微信二维码" style="width: 220px; border-radius: 8px; margin: 0 auto; display: block;">
+      <p class="wechat-hint" style="margin-top: 16px;">添加时请备注「回忆册咨询」</p>
     </div>
   </div>
 </div>
