@@ -318,6 +318,72 @@
   .modal ul { padding-left: 20px; margin-top: 8px; }
   .modal li { margin-bottom: 4px; }
 
+  /* ===== PRODUCT IMAGES ===== */
+  .hero-image {
+    margin-top: 48px;
+    opacity: 0; animation: fadeUp 0.8s ease 0.8s forwards;
+  }
+  .hero-image img {
+    width: 100%;
+    border-radius: 16px;
+    box-shadow: 0 16px 48px rgba(61, 46, 31, 0.12);
+  }
+
+  .nfc-images {
+    display: grid;
+    grid-template-columns: 3fr 2fr;
+    gap: 16px;
+    margin-top: 36px;
+  }
+  .nfc-img {
+    width: 100%;
+    object-fit: cover;
+    border-radius: 10px;
+    border: 1px solid var(--divider);
+  }
+  .nfc-img-main { height: 260px; }
+  .nfc-img-side { height: 260px; }
+
+  .cocreate-image {
+    margin-bottom: 40px;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 8px 32px rgba(61, 46, 31, 0.08);
+  }
+  .cocreate-image img {
+    width: 100%;
+    display: block;
+  }
+
+  .trust-image {
+    text-align: center;
+    margin-bottom: 36px;
+  }
+  .trust-image img {
+    width: 360px;
+    max-width: 100%;
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(61, 46, 31, 0.08);
+  }
+
+  .cta-products {
+    margin: 44px auto 0;
+    max-width: 480px;
+    text-align: center;
+  }
+  .cta-products img {
+    width: 100%;
+    border-radius: 12px;
+    box-shadow: 0 8px 32px rgba(61, 46, 31, 0.1);
+  }
+  .cta-products .product-caption {
+    font-size: 0.8rem;
+    color: var(--text-light);
+    margin-top: 16px;
+    font-weight: 300;
+    letter-spacing: 0.02em;
+  }
+
   /* ===== ANIMATIONS ===== */
   @keyframes fadeUp {
     from { opacity: 0; transform: translateY(20px); }
@@ -343,6 +409,11 @@
     .modal { padding: 32px 24px; }
     .contact-row { gap: 20px; }
     .section-divider { margin: 60px auto; }
+    .hero-image img { border-radius: 12px; }
+    .nfc-images { grid-template-columns: 1fr; }
+    .nfc-img-main, .nfc-img-side { height: 200px; }
+    .trust-image img { width: 280px; }
+    .cta-products { max-width: 100%; }
   }
 </style>
 </head>
@@ -376,6 +447,9 @@
   <p class="hero-subtitle">
     画匣子帮你和朋友、同学、家人一起，把散落在各自手机里的照片和感受，变成一本可以翻、可以碰、可以反复回看的共同回忆。
   </p>
+  <div class="hero-image">
+    <img src="about/main product on white table.jpg" alt="打开的画匣子实体纪念册，展示精美的内页排版设计">
+  </div>
 </section>
 
 <div class="section-divider"></div>
@@ -418,6 +492,10 @@
     <p style="margin-top: 16px;">
       画匣子提供服务，将你的回忆录印制成实体纪念册，内嵌NFC芯片。翻开是一本精美的册子，手机轻轻一碰，照片背后的声音和故事就活了过来。
     </p>
+    <div class="nfc-images">
+      <img class="nfc-img nfc-img-main" src="about/A series of carefully designed pages.jpg" alt="扇形展开的纪念册内页，每页都有独特的杂志级排版设计">
+      <img class="nfc-img nfc-img-side" src="about/backpage of a lite version of product.jpg" alt="手持翻阅纪念册，展示真实阅读体验">
+    </div>
   </div>
 </section>
 
@@ -429,6 +507,9 @@
   <p class="cocreate-intro">
     创建一份回忆，把链接发给你想一起记住这段经历的人，邀请他们一同编辑。每个人上传自己拍的照片、视频，写下自己当时的感受——那些平时不会说出口的话，在这里有了一个落笔的地方。你会看到同一天在别人眼里是什么样的，听到你原本不会知道的心声。画匣子把每个人的内容汇在一起，排版成一份完整的回忆录。
   </p>
+  <div class="cocreate-image">
+    <img src="about/The open book lies on the wooden tabletop.jpg" alt="纪念册在木桌上展开，展示波士顿旅行主题的跨页内容，汇聚不同人的视角与故事">
+  </div>
   <div class="scenario-grid">
     <!-- 毕业纪念 -->
     <div class="scenario-card">
@@ -487,6 +568,9 @@
 <!-- ====== 5. TRUST ====== -->
 <section class="container fade-in" id="trust">
   <h2 class="section-title">我们的承诺</h2>
+  <div class="trust-image">
+    <img src="about/Hardcover with a ring binding.jpg" alt="D形金属扣精装装订特写，展示高品质的制作工艺与细节">
+  </div>
   <div class="trust-items">
     <div class="trust-item">
       <div class="trust-icon">
@@ -517,6 +601,11 @@
   <h2>现在就开始，只需要一分钟</h2>
   <p>创建一份回忆，把链接分享出去，剩下的交给画匣子。</p>
   <a href="https://pian-yu.com" class="cta-button">立即体验</a>
+
+  <div class="cta-products">
+    <img src="about/different levels heavy and lite versions of price of books and packages.jpg" alt="精装硬壳版与轻装版纪念册并排展示，提供多种规格选择">
+    <p class="product-caption">可选精装硬壳 / 金属扣活页 / 铜版纸宣传册，支持定制</p>
+  </div>
 
   <div class="contact-row">
     <!-- WeChat -->

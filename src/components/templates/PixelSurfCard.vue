@@ -42,7 +42,7 @@ const year = new Date().getFullYear()
         <p v-if="body" class="body-text">{{ body }}</p>
       </div>
       <div class="card-footer">
-        <span class="brand">画匣子 · 年度回忆</span>
+        <span class="brand">画匣子 · 共同回忆</span>
       </div>
       <slot name="controls" />
     </div>

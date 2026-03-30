@@ -74,7 +74,7 @@ function showImagePreview(dataUrl: string): void {
   const img = document.createElement('img')
   img.style.cssText = 'width:100%;display:block;'
   img.src = dataUrl
-  img.alt = '年度回忆长图'
+  img.alt = '共同回忆长图'
 
   scrollContainer.appendChild(img)
   overlay.appendChild(topBar)

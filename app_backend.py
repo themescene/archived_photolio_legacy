@@ -645,7 +645,7 @@ def internal_error(error):
 # ============================================
 if __name__ == '__main__':
     print("=" * 60)
-    print(">> 年度回忆生成器 API 服务启动")
+    print(">> 共同回忆生成器 API 服务启动")
     print("=" * 60)
     print("\n可用接口:")
     print("  - POST /api/process-round      轮次素材预处理")

@@ -474,7 +474,7 @@ export const useReportStore = defineStore('report', () => {
     })
 
     const mockData: AnnualReportData = {
-      report_title: '我的2025年度回忆',
+      report_title: '我的2025共同回忆',
       total_duration: episodes.reduce((sum, ep) => sum + ep.audio_duration, 0),
       episodes
     }

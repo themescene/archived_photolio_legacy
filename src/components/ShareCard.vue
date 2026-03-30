@@ -32,8 +32,8 @@ const THEMES: Record<TemplateType, ThemeConfig> = {
 }
 
 const INVITE_TEXTS: Record<'view' | 'edit', [string, string]> = {
-  view: ['扫码查看我的年度回忆', '愿我们都不负这一年时光。'],
-  edit: ['邀你共创年度回忆，扫码加入编辑', '一起记录这一年，属于我们的故事。'],
+  view: ['扫码查看我的共同回忆', '愿我们都不负这一年时光。'],
+  edit: ['邀你共创共同回忆，扫码加入编辑', '一起记录这一年，属于我们的故事。'],
 }
 
 const inviteLines = computed(() => INVITE_TEXTS[props.inviteType])
@@ -75,7 +75,7 @@ const inviteLines = computed(() => INVITE_TEXTS[props.inviteType])
       <div class="bottom-left">
         <p class="invite-line">{{ inviteLines[0] }}</p>
         <p class="invite-line">{{ inviteLines[1] }}</p>
-        <p class="branding">画匣子 · 年度回忆</p>
+        <p class="branding">画匣子 · 共同回忆</p>
       </div>
       <div class="bottom-right">
         <img :src="qrDataUrl" width="128" height="128" crossorigin="anonymous" alt="QR Code" />

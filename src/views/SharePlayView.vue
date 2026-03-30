@@ -577,7 +577,7 @@ onMounted(async () => {
         <div class="error-icon"><SvgIcon name="sad" size="3em" /></div>
         <h2>{{ loadError }}</h2>
         <p class="error-hint">链接可能已失效或输入有误</p>
-        <a href="/" class="create-own-btn">创建你自己的年度回忆</a>
+        <a href="/" class="create-own-btn">创建你自己的共同回忆</a>
       </div>
     </div>
 
@@ -588,7 +588,7 @@ onMounted(async () => {
           :style="{ backgroundImage: coverBg ? `url(${coverBg})` : undefined }">
           <div class="cover-overlay"></div>
           <div class="cover-content">
-            <h1 class="cover-title">{{ reportData?.report_title || '年度回忆' }}</h1>
+            <h1 class="cover-title">{{ reportData?.report_title || '共同回忆' }}</h1>
             <p class="cover-subtitle">
               {{ totalEpisodes }} 个精彩瞬间
             </p>
@@ -596,7 +596,7 @@ onMounted(async () => {
               <span class="play-icon">▶</span>
               <span>开启回忆之旅</span>
             </button>
-            <a href="/" class="create-link">也来创建你的年度回忆?</a>
+            <a href="/" class="create-link">也来创建你的共同回忆?</a>
           </div>
         </div>
       </Transition>
