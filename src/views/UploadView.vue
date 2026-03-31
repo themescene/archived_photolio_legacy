@@ -95,7 +95,7 @@ const fetchGroups = async () => {
     })
     if (!res.ok) throw new Error('获取群组失败')
     const json = await res.json()
-    myGroups.value = json.data?.groups || []
+    myGroups.value = (json.data?.groups || []).filter((g: GroupInfo) => g.group_id !== '__nfc__')
   } catch (e) {
     console.warn('获取群组列表失败', e)
   } finally {
@@ -157,8 +157,11 @@ const loadingShares = ref(false)
 // 对联记录过滤（标题含"春联"或"对联"的视为活动记录）
 const isCoupletShare = (s: ShareListItem) =>
   !!(s.report_title?.includes('春联') || s.report_title?.includes('对联'))
+// NFC 记录过滤（NFC视频/音频/文件不在画匣子中显示）
+const isNfcShare = (s: ShareListItem) =>
+  !!(s.report_title?.startsWith('NFC视频:') || s.report_title?.startsWith('NFC音频:') || s.report_title?.startsWith('NFC文件:'))
 const myActivities = computed(() => myShares.value.filter(isCoupletShare))
-const myPersonalShares = computed(() => myShares.value.filter(s => !isCoupletShare(s)))
+const myPersonalShares = computed(() => myShares.value.filter(s => !isCoupletShare(s) && !isNfcShare(s)))
 
 // "我的画匣子" Tab 合并列表：个人画匣子 + 私人画匣子 + 选了"两边都放"的群组，按时间混排
 type PersonalItem = { type: 'share'; data: ShareListItem; time: string } | { type: 'folder'; data: GroupInfo; time: string }
@@ -191,7 +194,7 @@ const fetchLikedShares = async () => {
   }
 }
 
-// ==================== NFC 视频（localStorage） ====================
+// ==================== NFC 记录（localStorage + 服务器同步） ====================
 interface NfcVideoRecord {
   url: string
   title: string
@@ -199,24 +202,96 @@ interface NfcVideoRecord {
   size_mb: number
   duration: number | null
   thumbnail?: string
+  type?: 'video' | 'audio' | 'file'
 }
 
 const NFC_STORAGE_KEY = 'pianyu_nfc_videos'
+const NFC_DELETED_KEY = 'pianyu_nfc_deleted'
 const nfcVideoList = ref<NfcVideoRecord[]>([])
 const nfcCopiedIdx = ref<number | null>(null)
 const nfcPlayingUrl = ref<string | null>(null)
+const nfcPlayingType = ref<string>('video')
+
+const _getNfcDeleted = (): string[] => {
+  try { return JSON.parse(localStorage.getItem(NFC_DELETED_KEY) || '[]') } catch { return [] }
+}
 
 const loadNfcVideos = () => {
   try {
     const raw = localStorage.getItem(NFC_STORAGE_KEY)
     nfcVideoList.value = raw ? JSON.parse(raw) : []
   } catch { /* silent */ }
+  // 异步从服务器同步 NFC 记录
+  loadNfcFromServer()
+}
+
+const NFC_PREFIXES_MAP: Record<string, 'video' | 'audio' | 'file'> = {
+  'NFC视频:': 'video', 'NFC音频:': 'audio', 'NFC文件:': 'file',
+}
+
+const loadNfcFromServer = async () => {
+  try {
+    const token = localStorage.getItem('auth_token')
+    if (!token) return
+    const res = await fetch(`${API_BASE}/user/shares`, {
+      headers: { 'Authorization': `Bearer ${token}` }
+    })
+    if (!res.ok) return
+    const json = await res.json()
+    const shares = json.data?.shares || []
+    const deleted = _getNfcDeleted()
+    const serverRecords: NfcVideoRecord[] = []
+
+    for (const s of shares) {
+      const prefix = Object.keys(NFC_PREFIXES_MAP).find(p => s.report_title?.startsWith(p))
+      if (!prefix) continue
+      try {
+        const dr = await fetch(`${API_BASE}/share/${s.share_id}`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        })
+        if (!dr.ok) continue
+        const detail = await dr.json()
+        const ep = detail.data?.report?.episodes?.[0]
+        if (!ep) continue
+        const img = ep.images?.[0]
+        const itemType = NFC_PREFIXES_MAP[prefix]
+        let itemUrl = ''
+        let itemThumb: string | undefined
+        if (itemType === 'audio') {
+          itemUrl = ep.audio_url || ''
+        } else {
+          itemUrl = typeof img === 'string' ? img : img?.image_url || ''
+          if (itemType === 'video') itemThumb = typeof img === 'object' ? img?.thumbnail_url : undefined
+        }
+        if (!itemUrl) continue
+        if (deleted.includes(itemUrl)) continue
+        if (nfcVideoList.value.some(h => h.url === itemUrl)) continue
+        serverRecords.push({
+          url: itemUrl, title: ep.copywriting?.h2 || s.report_title.replace(prefix + ' ', ''),
+          created_at: s.created_at, size_mb: 0, duration: null, thumbnail: itemThumb, type: itemType,
+        })
+      } catch { /* skip */ }
+    }
+    if (serverRecords.length > 0) {
+      nfcVideoList.value.push(...serverRecords)
+      nfcVideoList.value.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+      if (nfcVideoList.value.length > 20) nfcVideoList.value.length = 20
+      try { localStorage.setItem(NFC_STORAGE_KEY, JSON.stringify(nfcVideoList.value)) } catch {}
+    }
+  } catch { /* silent */ }
 }
 
 const removeNfcVideo = (idx: number) => {
+  const removed = nfcVideoList.value[idx]
   nfcVideoList.value.splice(idx, 1)
   try {
     localStorage.setItem(NFC_STORAGE_KEY, JSON.stringify(nfcVideoList.value))
+    // 加入黑名单防止服务器同步重新添加
+    if (removed?.url) {
+      const deleted = _getNfcDeleted()
+      deleted.push(removed.url)
+      localStorage.setItem(NFC_DELETED_KEY, JSON.stringify(deleted.slice(-50)))
+    }
   } catch { /* silent */ }
 }
 
@@ -1288,16 +1363,21 @@ watch(activeTab, (tab) => {
 
         <!-- ── 更多玩法 Tab ── -->
         <div v-show="activeTab === 'activity'" class="shares-list-flow">
-          <!-- NFC 视频 -->
+          <!-- NFC -->
           <template v-if="nfcVideoList.length > 0">
-            <div class="more-modes-section-label">NFC 视频</div>
+            <div class="more-modes-section-label">NFC</div>
             <div v-for="(video, idx) in nfcVideoList" :key="video.url + idx" class="card-wrapper">
-              <div class="nfc-list-card" :class="themeStore.isDark ? 'is-dark' : 'is-light'" @click="nfcPlayingUrl = video.url">
+              <div class="nfc-list-card" :class="themeStore.isDark ? 'is-dark' : 'is-light'" @click="nfcPlayingUrl = video.url; nfcPlayingType = video.type || 'video'">
                 <div class="nfc-list-thumb">
                   <img v-if="video.thumbnail" :src="video.thumbnail" alt="" />
-                  <div v-else class="nfc-list-thumb-placeholder"></div>
-                  <div class="nfc-list-play-icon">
+                  <div v-else class="nfc-list-thumb-placeholder">
+                    <span class="nfc-list-type-label">{{ video.type === 'audio' ? '音频' : video.type === 'file' ? '文件' : '视频' }}</span>
+                  </div>
+                  <div v-if="video.type !== 'file'" class="nfc-list-play-icon">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg>
+                  </div>
+                  <div v-else class="nfc-list-play-icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                   </div>
                 </div>
                 <div class="nfc-list-info">
@@ -1646,17 +1726,25 @@ watch(activeTab, (tab) => {
 
     </div>
 
-    <!-- NFC 视频播放弹窗 -->
+    <!-- NFC 播放弹窗 -->
     <div v-if="nfcPlayingUrl" class="nfc-play-modal-overlay" @click.self="nfcPlayingUrl = null">
       <div class="nfc-play-modal">
         <button class="nfc-play-modal-close" @click="nfcPlayingUrl = null"><SvgIcon name="close" size="1.2em" /></button>
         <video
+          v-if="nfcPlayingType === 'video'"
           :src="nfcPlayingUrl"
-          controls
-          autoplay
-          playsinline
+          controls autoplay playsinline
           class="nfc-play-modal-video"
         ></video>
+        <audio
+          v-else-if="nfcPlayingType === 'audio'"
+          :src="nfcPlayingUrl"
+          controls autoplay
+          style="width: 100%;"
+        ></audio>
+        <div v-else style="text-align: center; padding: 2rem;">
+          <a :href="nfcPlayingUrl" target="_blank" rel="noopener" style="color: #4361ee; font-weight: 600; text-decoration: none;">下载文件</a>
+        </div>
       </div>
     </div>
 

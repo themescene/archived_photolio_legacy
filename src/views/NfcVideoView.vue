@@ -10,6 +10,10 @@ const themeStore = useThemeStore()
 // ── 微信检测 ──
 const isWeChat = /MicroMessenger/i.test(navigator.userAgent)
 
+// ── 模式切换 ──
+type NfcMode = 'video' | 'audio' | 'file'
+const activeMode = ref<NfcMode>('video')
+
 // ── 上传状态 ──
 const uploadProgress = ref<number | null>(null)
 const isUploading = ref(false)
@@ -17,23 +21,24 @@ const isTranscoding = ref(false)
 const errorMsg = ref('')
 
 // ── 结果 ──
-const videoUrl = ref('')
+const resultUrl = ref('')
 const thumbnailUrl = ref('')
 const compressionInfo = ref('')
 const copied = ref(false)
 
 // ── 历史记录 ──
-interface NfcVideoRecord {
+interface NfcRecord {
   url: string
   title: string
   created_at: string
   size_mb: number
   duration: number | null
   thumbnail?: string
+  type?: 'video' | 'audio' | 'file'
 }
 
 const STORAGE_KEY = 'pianyu_nfc_videos'
-const historyList = ref<NfcVideoRecord[]>([])
+const historyList = ref<NfcRecord[]>([])
 
 const loadHistory = () => {
   try {
@@ -48,44 +53,206 @@ const saveHistory = () => {
   } catch { /* silent */ }
 }
 
+const NFC_DELETED_KEY = 'pianyu_nfc_deleted'
+const _getNfcDeleted = (): string[] => {
+  try { return JSON.parse(localStorage.getItem(NFC_DELETED_KEY) || '[]') } catch { return [] }
+}
+
 const removeHistory = (idx: number) => {
+  const removed = historyList.value[idx]
   historyList.value.splice(idx, 1)
   saveHistory()
+  // 加入删除黑名单，防止服务器同步重新添加
+  if (removed?.url) {
+    const deleted = _getNfcDeleted()
+    deleted.push(removed.url)
+    try { localStorage.setItem(NFC_DELETED_KEY, JSON.stringify(deleted.slice(-50))) } catch {}
+  }
 }
 
-// ── 文件选择 + 上传 ──
+// ── 服务器同步（画匣子）──
+const NFC_PREFIXES = ['NFC视频:', 'NFC音频:', 'NFC文件:'] as const
+const prefixForType = (t: string) => t === 'audio' ? 'NFC音频' : t === 'file' ? 'NFC文件' : 'NFC视频'
+
+const saveToServer = async (record: NfcRecord) => {
+  try {
+    const token = localStorage.getItem('auth_token')
+    if (!token) return
+
+    const prefix = prefixForType(record.type || 'video')
+    const mediaType = record.type === 'audio' ? 'audio' : record.type === 'file' ? 'file' : 'video'
+
+    const reportData = {
+      report_title: `${prefix}: ${record.title}`,
+      total_duration: record.duration || 0,
+      episodes: [{
+        episode_id: 0,
+        round_index: 0,
+        template_id: `nfc_${mediaType}`,
+        audio_url: mediaType === 'audio' ? record.url : '',
+        audio_start_time: 0,
+        audio_duration: record.duration || 0,
+        images: mediaType !== 'audio' ? [{
+          media_type: mediaType,
+          image_url: record.url,
+          thumbnail_url: record.thumbnail || '',
+        }] : [],
+        image_transition: { type: 'static' as const, interval: 0 },
+        copywriting: {
+          h1: prefix,
+          h2: record.title,
+          body: `大小: ${record.size_mb.toFixed(1)}MB${record.duration ? ` · 时长: ${Math.round(record.duration)}s` : ''}`
+        }
+      }],
+      report_style: '独白' as const
+    }
+
+    await fetch('/api/save-share', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify({
+        session_id: `nfc_${Date.now()}`,
+        report: reportData,
+        cover_thumbnail: record.thumbnail || '',
+        nfc_fullscreen: true,
+        group_id: '__nfc__',
+      })
+    })
+  } catch { /* silent */ }
+}
+
+const loadServerHistory = async () => {
+  try {
+    const token = localStorage.getItem('auth_token')
+    if (!token) return
+
+    const res = await fetch('/api/user/shares', {
+      headers: { 'Authorization': `Bearer ${token}` }
+    })
+    if (!res.ok) return
+
+    const json = await res.json()
+    const shares = json.data?.shares || []
+
+    const deleted = _getNfcDeleted()
+    const serverRecords: NfcRecord[] = []
+    for (const s of shares) {
+      const matchedPrefix = NFC_PREFIXES.find(p => s.report_title?.startsWith(p))
+      if (!matchedPrefix) continue
+
+      try {
+        const detailRes = await fetch(`/api/share/${s.share_id}`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        })
+        if (!detailRes.ok) continue
+        const detail = await detailRes.json()
+        const ep = detail.data?.report?.episodes?.[0]
+        if (!ep) continue
+
+        // 提取 URL：视频/文件在 images[0]，音频在 audio_url
+        const img = ep.images?.[0]
+        let itemUrl = ''
+        let itemThumb: string | undefined
+        let itemType: 'video' | 'audio' | 'file' = 'video'
+
+        if (matchedPrefix === 'NFC音频:') {
+          itemUrl = ep.audio_url || ''
+          itemType = 'audio'
+        } else if (matchedPrefix === 'NFC文件:') {
+          itemUrl = typeof img === 'string' ? img : img?.image_url || ''
+          itemType = 'file'
+        } else {
+          itemUrl = typeof img === 'string' ? img : img?.image_url || ''
+          itemThumb = typeof img === 'object' ? img?.thumbnail_url : undefined
+          itemType = 'video'
+        }
+        if (!itemUrl) continue
+        if (deleted.includes(itemUrl)) continue
+
+        const exists = historyList.value.some(h => h.url === itemUrl)
+        if (exists) continue
+
+        serverRecords.push({
+          url: itemUrl,
+          title: ep.copywriting?.h2 || s.report_title.replace(matchedPrefix + ' ', ''),
+          created_at: s.created_at,
+          size_mb: 0,
+          duration: null,
+          thumbnail: itemThumb,
+          type: itemType,
+        })
+      } catch { /* skip */ }
+    }
+
+    if (serverRecords.length > 0) {
+      historyList.value.push(...serverRecords)
+      historyList.value.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+      if (historyList.value.length > 20) historyList.value.length = 20
+      saveHistory()
+    }
+  } catch { /* silent */ }
+}
+
+// ── 文件选择 ──
 const fileInput = ref<HTMLInputElement | null>(null)
+const triggerFileSelect = () => { fileInput.value?.click() }
 
-const triggerFileSelect = () => {
-  fileInput.value?.click()
-}
+const VIDEO_MAX_BYTES = 500 * 1024 * 1024
+const AUDIO_MAX_BYTES = 50 * 1024 * 1024
+const FILE_MAX_BYTES = 200 * 1024 * 1024
 
-const VIDEO_MAX_BYTES = 500 * 1024 * 1024 // 500MB
+const acceptForMode = computed(() => {
+  if (activeMode.value === 'audio') return 'audio/*'
+  if (activeMode.value === 'file') return '*/*'
+  return 'video/*'
+})
+
+const maxBytesForMode = computed(() => {
+  if (activeMode.value === 'audio') return AUDIO_MAX_BYTES
+  if (activeMode.value === 'file') return FILE_MAX_BYTES
+  return VIDEO_MAX_BYTES
+})
 
 const handleFileSelect = async (e: Event) => {
   const input = e.target as HTMLInputElement
   const file = input.files?.[0]
   if (!file) return
-  input.value = '' // reset for re-selection
+  input.value = ''
 
-  if (!file.type.startsWith('video/')) {
+  // 类型校验
+  if (activeMode.value === 'video' && !file.type.startsWith('video/')) {
     errorMsg.value = '请选择视频文件'
     return
   }
-  if (file.size > VIDEO_MAX_BYTES) {
-    errorMsg.value = `视频不能超过 ${VIDEO_MAX_BYTES / 1024 / 1024}MB`
+  if (activeMode.value === 'audio' && !file.type.startsWith('audio/')) {
+    errorMsg.value = '请选择音频文件'
+    return
+  }
+
+  if (file.size > maxBytesForMode.value) {
+    errorMsg.value = `文件不能超过 ${maxBytesForMode.value / 1024 / 1024}MB`
     return
   }
 
   errorMsg.value = ''
-  videoUrl.value = ''
+  resultUrl.value = ''
   thumbnailUrl.value = ''
   compressionInfo.value = ''
   copied.value = false
 
-  await uploadVideo(file)
+  if (activeMode.value === 'video') {
+    await uploadVideo(file)
+  } else if (activeMode.value === 'audio') {
+    await uploadAudio(file)
+  } else {
+    await uploadFile(file)
+  }
 }
 
+// ── 视频上传 ──
 const uploadVideo = async (file: File) => {
   isUploading.value = true
   uploadProgress.value = 0
@@ -94,19 +261,7 @@ const uploadVideo = async (file: File) => {
     const form = new FormData()
     form.append('video', file)
 
-    // XHR upload with progress (2 min timeout)
-    const { text } = await new Promise<{ status: number; text: string }>((resolve, reject) => {
-      const xhr = new XMLHttpRequest()
-      xhr.timeout = 120000
-      xhr.upload.addEventListener('progress', (e) => {
-        if (e.lengthComputable) uploadProgress.value = Math.round((e.loaded / e.total) * 100)
-      })
-      xhr.addEventListener('load', () => resolve({ status: xhr.status, text: xhr.responseText }))
-      xhr.addEventListener('error', () => reject(new Error('网络错误，请检查网络连接')))
-      xhr.addEventListener('timeout', () => reject(new Error('上传超时，请检查网络或文件大小')))
-      xhr.open('POST', `${VIDEO_API_BASE}/upload-video`)
-      xhr.send(form)
-    })
+    const { text } = await xhrUpload(`${VIDEO_API_BASE}/upload-video`, form)
 
     uploadProgress.value = null
     const j = JSON.parse(text)
@@ -116,7 +271,6 @@ const uploadVideo = async (file: File) => {
       return
     }
 
-    // Poll transcoding status
     isTranscoding.value = true
     const jobId: string = j.data.job_id
     const origSizeMb = file.size / (1024 * 1024)
@@ -132,10 +286,9 @@ const uploadVideo = async (file: File) => {
         const sj = await sr.json()
         consecutiveErrors = 0
         if (sj.data?.status === 'done') {
-          videoUrl.value = sj.data.video_url
+          resultUrl.value = sj.data.video_url
           thumbnailUrl.value = sj.data.thumbnail_url || ''
 
-          // Build compression info
           if (sj.data.original_size_mb && sj.data.output_size_mb) {
             const ratio = (sj.data.original_size_mb / sj.data.output_size_mb).toFixed(1)
             compressionInfo.value = `${sj.data.original_size_mb}MB → ${sj.data.output_size_mb}MB (${ratio}x压缩) ${sj.data.resolution || ''} ${sj.data.bitrate_kbps ? sj.data.bitrate_kbps + 'kbps' : ''}`
@@ -143,17 +296,16 @@ const uploadVideo = async (file: File) => {
             compressionInfo.value = `${origSizeMb.toFixed(1)}MB → 转码完成`
           }
 
-          // Save to history
-          historyList.value.unshift({
+          const newRecord: NfcRecord = {
             url: sj.data.video_url,
             title: file.name,
             created_at: new Date().toISOString(),
             size_mb: sj.data.output_size_mb || origSizeMb,
             duration: sj.data.duration || null,
             thumbnail: sj.data.thumbnail_url || undefined,
-          })
-          if (historyList.value.length > 20) historyList.value.pop()
-          saveHistory()
+            type: 'video',
+          }
+          addToHistory(newRecord)
           break
         } else if (sj.data?.status === 'error') {
           errorMsg.value = sj.data.message || '视频转码失败'
@@ -168,7 +320,7 @@ const uploadVideo = async (file: File) => {
       }
     }
 
-    if (!videoUrl.value && !errorMsg.value) {
+    if (!resultUrl.value && !errorMsg.value) {
       errorMsg.value = '视频转码超时，请重试'
     }
   } catch (err: unknown) {
@@ -180,13 +332,111 @@ const uploadVideo = async (file: File) => {
   }
 }
 
+// ── 音频上传 ──
+const uploadAudio = async (file: File) => {
+  isUploading.value = true
+  uploadProgress.value = 0
+
+  try {
+    const form = new FormData()
+    form.append('audio', file)
+
+    const { text } = await xhrUpload(`${VIDEO_API_BASE}/upload-nfc-audio`, form)
+
+    uploadProgress.value = null
+    const j = JSON.parse(text)
+    if (j.status !== 'success' || !j.data?.audio_url) {
+      errorMsg.value = j.message || '音频上传失败'
+      return
+    }
+
+    resultUrl.value = j.data.audio_url
+    compressionInfo.value = `${j.data.size_mb}MB${j.data.duration ? ` · ${Math.round(j.data.duration)}s` : ''}`
+
+    const newRecord: NfcRecord = {
+      url: j.data.audio_url,
+      title: file.name,
+      created_at: new Date().toISOString(),
+      size_mb: j.data.size_mb || file.size / (1024 * 1024),
+      duration: j.data.duration || null,
+      type: 'audio',
+    }
+    addToHistory(newRecord)
+  } catch (err: unknown) {
+    errorMsg.value = err instanceof Error ? err.message : '上传失败'
+  } finally {
+    isUploading.value = false
+    uploadProgress.value = null
+  }
+}
+
+// ── 文件上传 ──
+const uploadFile = async (file: File) => {
+  isUploading.value = true
+  uploadProgress.value = 0
+
+  try {
+    const form = new FormData()
+    form.append('file', file)
+
+    const { text } = await xhrUpload(`${VIDEO_API_BASE}/upload-nfc-file`, form)
+
+    uploadProgress.value = null
+    const j = JSON.parse(text)
+    if (j.status !== 'success' || !j.data?.file_url) {
+      errorMsg.value = j.message || '文件上传失败'
+      return
+    }
+
+    resultUrl.value = j.data.file_url
+    compressionInfo.value = `${j.data.size_mb}MB`
+
+    const newRecord: NfcRecord = {
+      url: j.data.file_url,
+      title: file.name,
+      created_at: new Date().toISOString(),
+      size_mb: j.data.size_mb || file.size / (1024 * 1024),
+      duration: null,
+      type: 'file',
+    }
+    addToHistory(newRecord)
+  } catch (err: unknown) {
+    errorMsg.value = err instanceof Error ? err.message : '上传失败'
+  } finally {
+    isUploading.value = false
+    uploadProgress.value = null
+  }
+}
+
+// ── 公共 XHR 上传（带进度）──
+const xhrUpload = (url: string, form: FormData) =>
+  new Promise<{ status: number; text: string }>((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.timeout = 120000
+    xhr.upload.addEventListener('progress', (e) => {
+      if (e.lengthComputable) uploadProgress.value = Math.round((e.loaded / e.total) * 100)
+    })
+    xhr.addEventListener('load', () => resolve({ status: xhr.status, text: xhr.responseText }))
+    xhr.addEventListener('error', () => reject(new Error('网络错误，请检查网络连接')))
+    xhr.addEventListener('timeout', () => reject(new Error('上传超时，请检查网络或文件大小')))
+    xhr.open('POST', url)
+    xhr.send(form)
+  })
+
+// ── 添加历史记录 + 同步 ──
+const addToHistory = (record: NfcRecord) => {
+  historyList.value.unshift(record)
+  if (historyList.value.length > 20) historyList.value.pop()
+  saveHistory()
+  saveToServer(record)
+}
+
 const copyUrl = async (url: string) => {
   try {
     await navigator.clipboard.writeText(url)
     copied.value = true
     setTimeout(() => { copied.value = false }, 2000)
   } catch {
-    // Fallback
     const input = document.createElement('input')
     input.value = url
     document.body.appendChild(input)
@@ -202,15 +452,32 @@ const formatDate = (iso: string) => {
   try {
     const d = new Date(iso)
     return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`
-  } catch {
-    return ''
-  }
+  } catch { return '' }
+}
+
+const typeLabel = (t?: string) => t === 'audio' ? '音频' : t === 'file' ? '文件' : '视频'
+
+// ── 历史记录内联播放 ──
+const playingIdx = ref<number | null>(null)
+const togglePlay = (idx: number) => {
+  playingIdx.value = playingIdx.value === idx ? null : idx
 }
 
 const isBusy = computed(() => isUploading.value || isTranscoding.value)
 
+const switchMode = (mode: NfcMode) => {
+  if (isBusy.value) return
+  activeMode.value = mode
+  errorMsg.value = ''
+  resultUrl.value = ''
+  thumbnailUrl.value = ''
+  compressionInfo.value = ''
+  copied.value = false
+}
+
 onMounted(() => {
   loadHistory()
+  loadServerHistory()
 })
 </script>
 
@@ -220,7 +487,7 @@ onMounted(() => {
     <div v-if="isWeChat" class="nfc-wechat-block">
       <div class="nfc-wechat-icon">&#x1F6AB;</div>
       <h2>请在浏览器中打开</h2>
-      <p>NFC 视频功能不支持微信内使用</p>
+      <p>NFC 功能不支持微信内使用</p>
       <p class="nfc-wechat-hint">点击右上角 "..." → "在浏览器中打开"</p>
     </div>
 
@@ -230,24 +497,41 @@ onMounted(() => {
         <button class="nfc-back-btn" @click="router.push('/')">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
         </button>
-        <h1 class="nfc-title">NFC 视频</h1>
+        <h1 class="nfc-title">NFC</h1>
       </header>
+
+      <!-- Mode Tabs -->
+      <div class="nfc-mode-tabs">
+        <button
+          v-for="m in (['video', 'audio', 'file'] as NfcMode[])" :key="m"
+          class="nfc-mode-tab"
+          :class="{ active: activeMode === m }"
+          :disabled="isBusy && activeMode !== m"
+          @click="switchMode(m)"
+        >
+          {{ m === 'video' ? '视频' : m === 'audio' ? '音频' : '文件' }}
+        </button>
+      </div>
 
       <main class="nfc-main">
         <!-- Upload Section -->
         <section class="nfc-upload-section">
-          <p class="nfc-desc">上传视频，获取直链。将链接写入 NFC 标签，碰一碰直接播放。</p>
+          <p class="nfc-desc">
+            <template v-if="activeMode === 'video'">上传视频，获取直链。将链接写入 NFC 标签，碰一碰直接播放。上限 500MB。</template>
+            <template v-else-if="activeMode === 'audio'">上传音频，获取直链。碰一碰自动播放音乐/录音。上限 50MB。</template>
+            <template v-else>上传任意文件，获取直链。碰一碰直接下载。上限 200MB。</template>
+          </p>
 
           <input
             ref="fileInput"
             type="file"
-            accept="video/*"
+            :accept="acceptForMode"
             style="display: none"
             @change="handleFileSelect"
           />
 
           <button class="nfc-upload-btn" :disabled="isBusy" @click="triggerFileSelect">
-            {{ isBusy ? '处理中...' : '选择视频' }}
+            {{ isBusy ? '处理中...' : activeMode === 'video' ? '选择视频' : activeMode === 'audio' ? '选择音频' : '选择文件' }}
           </button>
 
           <!-- Upload Progress -->
@@ -258,7 +542,7 @@ onMounted(() => {
             </div>
           </div>
 
-          <!-- Transcoding -->
+          <!-- Transcoding (video only) -->
           <div v-if="isTranscoding" class="nfc-transcoding">
             <div class="nfc-spinner"></div>
             <span>视频转码中，请勿关闭页面...</span>
@@ -268,56 +552,97 @@ onMounted(() => {
           <div v-if="errorMsg" class="nfc-error">{{ errorMsg }}</div>
 
           <!-- Result -->
-          <div v-if="videoUrl" class="nfc-result">
-            <div class="nfc-result-header">转码完成</div>
+          <div v-if="resultUrl" class="nfc-result">
+            <div class="nfc-result-header">上传完成</div>
 
             <!-- Video Preview -->
             <video
-              v-if="videoUrl"
-              :src="videoUrl"
+              v-if="activeMode === 'video'"
+              :src="resultUrl"
               :poster="thumbnailUrl || undefined"
               controls
+              autoplay
               playsinline
               class="nfc-preview-video"
             ></video>
 
-            <!-- Compression Info -->
+            <!-- Audio Preview -->
+            <audio
+              v-else-if="activeMode === 'audio'"
+              :src="resultUrl"
+              controls
+              autoplay
+              class="nfc-preview-audio"
+            ></audio>
+
+            <!-- File Info -->
+            <div v-else class="nfc-file-info">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+              <span>文件已上传</span>
+            </div>
+
+            <!-- Info -->
             <div v-if="compressionInfo" class="nfc-compression">{{ compressionInfo }}</div>
 
             <!-- URL + Copy -->
             <div class="nfc-url-box">
-              <input class="nfc-url-input" :value="videoUrl" readonly @click="($event.target as HTMLInputElement).select()" />
-              <button class="nfc-copy-btn" @click="copyUrl(videoUrl)">
+              <input class="nfc-url-input" :value="resultUrl" readonly @click="($event.target as HTMLInputElement).select()" />
+              <button class="nfc-copy-btn" @click="copyUrl(resultUrl)">
                 {{ copied ? '已复制' : '复制链接' }}
               </button>
             </div>
 
-            <p class="nfc-hint">将此链接写入 NFC 标签，手机碰一碰即可在浏览器中直接播放视频。</p>
+            <p class="nfc-hint">将此链接写入 NFC 标签，手机碰一碰即可{{ activeMode === 'video' ? '播放视频' : activeMode === 'audio' ? '播放音频' : '下载文件' }}。</p>
           </div>
         </section>
 
         <!-- History -->
         <section v-if="historyList.length > 0" class="nfc-history-section">
           <h3 class="nfc-history-title">上传记录</h3>
-          <div v-for="(item, idx) in historyList" :key="item.url + idx" class="nfc-history-item">
-            <div class="nfc-history-thumb" v-if="item.thumbnail">
-              <img :src="item.thumbnail" alt="" />
-            </div>
-            <div class="nfc-history-info">
-              <div class="nfc-history-name">{{ item.title }}</div>
-              <div class="nfc-history-meta">
-                {{ formatDate(item.created_at) }}
-                {{ item.size_mb ? ` · ${item.size_mb.toFixed(1)}MB` : '' }}
-                {{ item.duration ? ` · ${Math.round(item.duration)}s` : '' }}
+          <div v-for="(item, idx) in historyList" :key="item.url + idx" class="nfc-history-card">
+            <div class="nfc-history-item" @click="togglePlay(idx)">
+              <div class="nfc-history-thumb" v-if="item.thumbnail">
+                <img :src="item.thumbnail" alt="" />
+              </div>
+              <div v-else class="nfc-history-type-badge">{{ typeLabel(item.type) }}</div>
+              <div class="nfc-history-info">
+                <div class="nfc-history-name">{{ item.title }}</div>
+                <div class="nfc-history-meta">
+                  {{ formatDate(item.created_at) }}
+                  {{ item.size_mb ? ` · ${item.size_mb.toFixed(1)}MB` : '' }}
+                  {{ item.duration ? ` · ${Math.round(item.duration)}s` : '' }}
+                </div>
+              </div>
+              <div class="nfc-history-actions" @click.stop>
+                <button class="nfc-history-copy" @click="copyUrl(item.url)" title="复制链接">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                </button>
+                <button class="nfc-history-del" @click="removeHistory(idx)" title="删除记录">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
               </div>
             </div>
-            <div class="nfc-history-actions">
-              <button class="nfc-history-copy" @click="copyUrl(item.url)" title="复制链接">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-              </button>
-              <button class="nfc-history-del" @click="removeHistory(idx)" title="删除记录">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-              </button>
+            <!-- Inline player -->
+            <div v-if="playingIdx === idx" class="nfc-history-player">
+              <video
+                v-if="!item.type || item.type === 'video'"
+                :src="item.url"
+                :poster="item.thumbnail || undefined"
+                controls autoplay playsinline
+                class="nfc-history-video"
+              ></video>
+              <audio
+                v-else-if="item.type === 'audio'"
+                :src="item.url"
+                controls autoplay
+                class="nfc-history-audio"
+              ></audio>
+              <div v-else class="nfc-history-file-dl">
+                <a :href="item.url" target="_blank" rel="noopener" class="nfc-dl-link">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  下载文件
+                </a>
+              </div>
             </div>
           </div>
         </section>
@@ -340,7 +665,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 1rem 0;
+  padding: 1rem 0 0.5rem;
 }
 .nfc-back-btn {
   background: none; border: none; cursor: pointer;
@@ -354,6 +679,24 @@ onMounted(() => {
 .nfc-title {
   font-size: 1.3rem; font-weight: 700; margin: 0;
 }
+
+/* Mode Tabs */
+.nfc-mode-tabs {
+  display: flex; gap: 0.5rem; margin: 0.5rem 0 1rem;
+  max-width: 480px; margin-left: auto; margin-right: auto;
+}
+.nfc-mode-tab {
+  flex: 1; padding: 0.55rem 0; border: 1.5px solid; border-radius: 8px;
+  font-size: 0.88rem; font-weight: 600; cursor: pointer; transition: all 0.15s;
+  background: transparent;
+}
+.is-dark .nfc-mode-tab { border-color: rgba(255,255,255,0.15); color: rgba(255,255,255,0.5); }
+.is-dark .nfc-mode-tab.active { border-color: #4361ee; color: #4361ee; background: rgba(67,97,238,0.1); }
+.is-dark .nfc-mode-tab:hover:not(:disabled):not(.active) { border-color: rgba(255,255,255,0.3); color: rgba(255,255,255,0.8); }
+.is-light .nfc-mode-tab { border-color: rgba(0,0,0,0.12); color: rgba(0,0,0,0.4); }
+.is-light .nfc-mode-tab.active { border-color: #4361ee; color: #4361ee; background: rgba(67,97,238,0.06); }
+.is-light .nfc-mode-tab:hover:not(:disabled):not(.active) { border-color: rgba(0,0,0,0.25); color: rgba(0,0,0,0.7); }
+.nfc-mode-tab:disabled { opacity: 0.4; cursor: not-allowed; }
 
 /* Main */
 .nfc-main { max-width: 480px; margin: 0 auto; }
@@ -420,6 +763,16 @@ onMounted(() => {
 }
 .is-dark .nfc-preview-video { background: #000; }
 .is-light .nfc-preview-video { background: #f0f0f0; }
+.nfc-preview-audio {
+  width: 100%; margin-bottom: 0.8rem;
+}
+.nfc-file-info {
+  display: flex; align-items: center; gap: 0.6rem;
+  margin-bottom: 0.8rem; padding: 1rem; border-radius: 8px;
+  font-size: 0.9rem; font-weight: 500;
+}
+.is-dark .nfc-file-info { background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.7); }
+.is-light .nfc-file-info { background: rgba(0,0,0,0.03); color: rgba(0,0,0,0.6); }
 .nfc-compression {
   font-size: 0.78rem; opacity: 0.6; margin-bottom: 0.8rem; word-break: break-all;
 }
@@ -457,16 +810,27 @@ onMounted(() => {
 .nfc-history-title {
   font-size: 1rem; font-weight: 600; margin: 0 0 0.8rem; opacity: 0.8;
 }
+.nfc-history-card {
+  border-bottom: 1px solid;
+}
+.is-dark .nfc-history-card { border-bottom-color: rgba(255,255,255,0.06); }
+.is-light .nfc-history-card { border-bottom-color: rgba(0,0,0,0.06); }
 .nfc-history-item {
   display: flex; align-items: center; gap: 0.7rem;
-  padding: 0.6rem 0; border-bottom: 1px solid;
+  padding: 0.6rem 0; cursor: pointer;
 }
-.is-dark .nfc-history-item { border-bottom-color: rgba(255,255,255,0.06); }
-.is-light .nfc-history-item { border-bottom-color: rgba(0,0,0,0.06); }
+.nfc-history-item:hover { opacity: 0.85; }
 .nfc-history-thumb {
   width: 48px; height: 36px; border-radius: 4px; overflow: hidden; flex-shrink: 0;
 }
 .nfc-history-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.nfc-history-type-badge {
+  width: 48px; height: 36px; border-radius: 4px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.7rem; font-weight: 600;
+}
+.is-dark .nfc-history-type-badge { background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.5); }
+.is-light .nfc-history-type-badge { background: rgba(0,0,0,0.05); color: rgba(0,0,0,0.4); }
 .nfc-history-info { flex: 1; min-width: 0; }
 .nfc-history-name {
   font-size: 0.85rem; font-weight: 500;
@@ -484,4 +848,27 @@ onMounted(() => {
 .is-light .nfc-history-copy, .is-light .nfc-history-del { color: rgba(0,0,0,0.4); }
 .is-light .nfc-history-copy:hover { color: #4361ee; background: rgba(67,97,238,0.06); }
 .is-light .nfc-history-del:hover { color: #ef4444; background: rgba(239,68,68,0.06); }
+
+/* Inline player */
+.nfc-history-player {
+  padding: 0.5rem 0 0.8rem;
+}
+.nfc-history-video {
+  width: 100%; max-height: 220px; border-radius: 8px; object-fit: contain;
+}
+.is-dark .nfc-history-video { background: #000; }
+.is-light .nfc-history-video { background: #f0f0f0; }
+.nfc-history-audio {
+  width: 100%;
+}
+.nfc-history-file-dl {
+  padding: 0.5rem 0;
+}
+.nfc-dl-link {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  padding: 0.5rem 1rem; border-radius: 8px;
+  font-size: 0.88rem; font-weight: 500; text-decoration: none;
+  background: #4361ee; color: white; transition: background 0.15s;
+}
+.nfc-dl-link:hover { background: #3451de; }
 </style>

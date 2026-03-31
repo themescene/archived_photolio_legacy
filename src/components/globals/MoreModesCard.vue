@@ -35,8 +35,8 @@ const expanded = ref(false)
       <button class="mode-item" @click="emit('start-nfc-mode')">
         <span class="mode-icon"><SvgIcon name="phone" size="1.4rem" /></span>
         <div class="mode-info">
-          <span class="mode-name">NFC 视频</span>
-          <span class="mode-desc">上传视频，获取直链，碰一碰播放</span>
+          <span class="mode-name">NFC</span>
+          <span class="mode-desc">视频/音频/文件直链，碰一碰播放</span>
         </div>
       </button>
       <button class="mode-item" @click="emit('start-couplet')">
