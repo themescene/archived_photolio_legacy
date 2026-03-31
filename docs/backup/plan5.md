@@ -509,7 +509,7 @@ src/
     - 未登录时不显示
   - 风险：**低中**（在现有 Tab 中插入新区域，需注意布局不被破坏）
 
-- [ ] **S2** · 预置链接复制时的完整 URL 拼接
+- [x] **S2** · 预置链接复制时的完整 URL 拼接 ✓ done
   - 文件（修改）：`src/views/UploadView.vue` 或 `src/constants/api.ts`
   - 改动：
     1. 复制链接时拼接完整 URL：`{window.location.origin}/p/{presetId}`
@@ -590,7 +590,9 @@ P1/P2 可并行，R1 可与 Q 阶段并行，其余按序执行。
 
 - S1 — "更多玩法" Tab 新增预置链接管理区（预置链接卡片列表 + 生成/批量生成/复制/删除/查看；CSS 新增 preset-list-card / preset-status-dot / preset-create-bar 等样式；登录后才可见）
 
-**下一步**：S2 — 预置链接复制时的完整 URL 拼接（已在 S1 中实现 window.location.origin + /p/presetId，S2 可直接验证/关闭）
+- S2 — 预置链接复制时的完整 URL 拼接（已在 S1 中实现：`window.location.origin + /p/presetId`，`navigator.clipboard.writeText()`，按钮文字"已复制"反馈，S2 验证通过关闭）
+
+**下一步**：全部任务已完成（P1→P2→P3→Q1→Q2→Q3→R1→R2→R3→S1→S2 全部 done）
 
 ---
 
