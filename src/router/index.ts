@@ -61,6 +61,12 @@ const router = createRouter({
       name: 'nfcVideo',
       component: () => import('../views/NfcVideoView.vue'),
     },
+    {
+      path: '/p/:presetId',
+      name: 'preset',
+      component: () => import('../views/PresetView.vue'),
+      props: true,
+    },
   ],
 })
 

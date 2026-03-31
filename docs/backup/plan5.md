@@ -416,7 +416,7 @@ src/
 
 ### R 阶段：前端 — 预置链接跳转与填充
 
-- [ ] **R1** · 新增 PresetLink 类型定义 + 路由注册
+- [x] **R1** · 新增 PresetLink 类型定义 + 路由注册 ✓ done
   - 文件（修改）：`src/types/index.ts`
   - 改动：
     1. 新增类型：
@@ -584,7 +584,9 @@ P1/P2 可并行，R1 可与 Q 阶段并行，其余按序执行。
 - Q2 — 创建 PresetController API 路由（`preset_controller.py`，6 个接口：POST /presets、GET /preset/<id>、POST /preset/<id>/bind、GET /presets/mine、DELETE /preset/<id>、PUT /preset/<id>/label）
 - Q3 — 注册到依赖注入容器（`container.py` 新增 preset_link_repo + preset_link_service + preset_bp；`config.py` 新增 PRESETS_FOLDER + init_folders）
 
-**下一步**：R1 — 新增 PresetLink 类型定义 + 路由注册（前端）
+- R1 — 新增 PresetLink 类型定义（`src/types/index.ts` 追加 `PresetLink` interface）+ 路由注册（`src/router/index.ts` 新增 `/p/:presetId` → `PresetView`）
+
+**下一步**：R2 — 创建 PresetView.vue 跳转组件
 
 ---
 

@@ -302,3 +302,14 @@ export interface GroupMemory {
   cover_url: string
   chapter_index: number   // 在群组中的排序位（1-based）
 }
+
+// ==================== 预置链接 ====================
+
+export interface PresetLink {
+  preset_id: string
+  creator_user_id: string
+  created_at: string
+  bound_share_id: string | null
+  status: 'empty' | 'filled'
+  label: string | null
+}
