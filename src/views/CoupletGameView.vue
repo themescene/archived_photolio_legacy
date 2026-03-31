@@ -5,6 +5,23 @@ import { useCoupletStore } from '@/stores/couplet'
 import { useThemeStore } from '@/stores/theme'
 import { useAuthStore } from '@/stores/auth'
 import { useLightbox } from '@/composables/useLightbox'
+import { API_BASE } from '@/constants/api'
+
+// preset 绑定辅助函数
+const bindActivePreset = async (shareId: string) => {
+  const pendingPreset = localStorage.getItem('pianyu_active_preset')
+  if (!pendingPreset || !shareId) return
+  try {
+    await fetch(`${API_BASE}/preset/${pendingPreset}/bind`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ share_id: shareId })
+    })
+    localStorage.removeItem('pianyu_active_preset')
+  } catch (e) {
+    console.warn('preset bind 失败，对联已保存', e)
+  }
+}
 
 const router = useRouter()
 const route = useRoute()
@@ -283,6 +300,7 @@ const handleSaveCouplet = async () => {
   try {
     const saveResult = await coupletStore.saveCompleteCoupletToShares()
     if (saveResult) {
+      await bindActivePreset(saveResult.shareId)
       alert(`春联已保存到画匣子！\n\n访问地址：\n${window.location.origin}${saveResult.shareUrl}`)
     } else {
       alert('保存失败，请重试')
@@ -363,6 +381,8 @@ const handleQuickAuth = async () => {
         if (response.ok) {
           const result = await response.json()
           console.log('对联保存成功:', result)
+          const savedShareId = result.data?.share_id || ''
+          if (savedShareId) await bindActivePreset(savedShareId)
           const gameUrl = pendingData.gameId
             ? `/couplet-game/${pendingData.gameId}`
             : (result.data?.share_url || '')

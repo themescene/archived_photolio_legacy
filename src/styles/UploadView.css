@@ -1661,6 +1661,96 @@
   text-align: center;
 }
 
+/* ── preset 全屏落地页 ── */
+.preset-landing-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
+  gap: 1.2rem;
+}
+.preset-landing-hint {
+  font-size: 0.9rem;
+  opacity: 0.5;
+}
+.preset-landing-btn {
+  padding: 1rem 2.5rem;
+  border-radius: 14px;
+  border: none;
+  font-size: 1.15rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+.is-light .preset-landing-btn {
+  background: #3D2E1F;
+  color: #F7F3EE;
+}
+.is-dark .preset-landing-btn {
+  background: rgba(247,243,238,0.12);
+  color: #F7F3EE;
+}
+.preset-landing-btn:hover { opacity: 0.8; }
+
+/* ── UPLOAD 页更多玩法 ── */
+.upload-more-modes-wrapper {
+  margin: 0 1rem 1rem;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.upload-more-modes-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  border: none;
+  border-radius: 14px;
+  background: transparent;
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 500;
+  opacity: 0.6;
+  transition: opacity 0.15s;
+}
+.upload-more-modes-toggle:hover { opacity: 0.9; }
+.is-light .upload-more-modes-toggle { color: #3D2E1F; }
+.is-dark .upload-more-modes-toggle { color: #F7F3EE; }
+.upload-more-modes-arrow {
+  transition: transform 0.2s ease;
+}
+.upload-more-modes-arrow.open { transform: rotate(180deg); }
+.upload-more-modes-list {
+  border-top: 1px solid;
+  border-radius: 0 0 14px 14px;
+}
+.is-light .upload-more-modes-list { border-color: rgba(61,46,31,0.08); background: #FDFBF8; }
+.is-dark .upload-more-modes-list { border-color: rgba(255,255,255,0.08); background: rgba(255,255,255,0.04); }
+.upload-mode-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 1rem;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+.upload-mode-item:not(:last-child) { border-bottom: 1px solid; }
+.is-light .upload-mode-item:not(:last-child) { border-bottom-color: rgba(61,46,31,0.07); }
+.is-dark .upload-mode-item:not(:last-child) { border-bottom-color: rgba(255,255,255,0.06); }
+.is-light .upload-mode-item:hover { background: rgba(61,46,31,0.04); }
+.is-dark .upload-mode-item:hover { background: rgba(255,255,255,0.05); }
+.upload-mode-icon { flex-shrink: 0; width: 28px; text-align: center; }
+.upload-mode-info { display: flex; flex-direction: column; gap: 2px; }
+.upload-mode-name { font-size: 0.9rem; font-weight: 600; }
+.is-light .upload-mode-name { color: #2C2218; }
+.is-dark .upload-mode-name { color: #F7F3EE; }
+.upload-mode-desc { font-size: 0.78rem; opacity: 0.5; }
+.is-light .upload-mode-desc { color: #6B5F52; }
+
 /* ── NFC 视频播放弹窗 ── */
 .nfc-play-modal-overlay {
   position: fixed;

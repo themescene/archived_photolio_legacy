@@ -25,7 +25,6 @@ import PageHeader from '@/components/globals/PageHeader.vue'
 import Buttons from '@/components/globals/Buttons.vue'
 import NewPianyuCard from '@/components/globals/NewPianyuCard.vue'
 import UploadDropzone from '@/components/globals/UploadDropzone.vue'
-import MoreModesCard from '@/components/globals/MoreModesCard.vue'
 import Notification from '@/components/globals/Notification.vue'
 import MediaAiPanel from '@/components/MediaAiPanel.vue'
 
@@ -327,6 +326,7 @@ const presetLoading = ref(false)
 const presetCopiedId = ref<string | null>(null)
 const presetBatchCount = ref(3)
 const presetShowBatchInput = ref(false)
+const showUploadMoreModes = ref(false)
 
 const loadPresets = async () => {
   if (!authStore.isLoggedIn) return
@@ -396,6 +396,24 @@ const deletePreset = async (presetId: string) => {
 
 const viewPresetContent = (shareId: string) => {
   router.push(`/share/${shareId}`)
+}
+
+const unbindPreset = async (presetId: string) => {
+  if (!authStore.isLoggedIn) return
+  if (!window.confirm('解绑后此链接将重置为空壳，原内容仍可通过直链访问。确认替换？')) return
+  try {
+    await fetch(`${API_BASE}/preset/${presetId}/unbind`, {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${authStore.token}` }
+    })
+    const target = presetList.value.find(p => p.preset_id === presetId)
+    if (target) {
+      target.status = 'empty'
+      target.bound_share_id = null
+      try { localStorage.setItem(PRESET_LIST_KEY, JSON.stringify(presetList.value)) } catch { /* silent */ }
+    }
+    router.push(`/?preset=${presetId}`)
+  } catch { /* silent */ }
 }
 
 // 删除画匣子
@@ -1221,11 +1239,6 @@ const startCoupletGame = () => {
   router.push('/couplet-game')
 }
 
-const startRawMode = () => {
-  startNewPianyu()
-  reportStore.originalQuality = true
-}
-
 const startNfcMode = () => {
   router.push('/nfc-video')
 }
@@ -1375,6 +1388,16 @@ watch(activeTab, (tab) => {
       </Buttons>
 
       <main v-if="currentView === 'HOME'" class="view-container home-view">
+
+        <!-- ══ preset 模式：全屏只留「新建画匣子」══ -->
+        <template v-if="activePresetId">
+          <div class="preset-landing-screen">
+            <p class="preset-landing-hint">碰一碰，留下你的画匣子</p>
+            <button class="preset-landing-btn" @click="startNewPianyu">新建画匣子</button>
+          </div>
+        </template>
+
+        <template v-else>
         <PageHeader />
 
         <!-- ══ 主页 Tab 栏（移至顶部）══ -->
@@ -1397,12 +1420,6 @@ watch(activeTab, (tab) => {
             <div class="pending-hint">{{ formatDraftTime(savedDraft.timestamp) }} · 本地缓存，更换设备或清空浏览器数据后将消失</div>
           </div>
         </div> -->
-
-        <MoreModesCard
-          @start-raw-mode="startRawMode"
-          @start-nfc-mode="startNfcMode"
-          @start-couplet="startCoupletGame"
-        />
 
         <!-- ══ 画匣子 区域标题（旧版风格）══ -->
         <div class="section-divider-label">
@@ -1528,6 +1545,7 @@ watch(activeTab, (tab) => {
                   {{ presetCopiedId === preset.preset_id ? '已复制' : '复制链接' }}
                 </button>
                 <button v-if="preset.status === 'filled'" class="card-action-btn card-share-btn" @click.stop="viewPresetContent(preset.bound_share_id!)">查看</button>
+                <button v-if="preset.status === 'filled'" class="card-action-btn card-delete-btn" @click.stop="unbindPreset(preset.preset_id)">替换</button>
                 <button v-if="preset.status === 'empty'" class="card-action-btn card-delete-btn" @click.stop="deletePreset(preset.preset_id)">删除</button>
               </div>
             </div>
@@ -1583,6 +1601,8 @@ watch(activeTab, (tab) => {
             <p class="tab-placeholder-text">暂无群组</p>
           </div>
         </div>
+
+        </template><!-- end v-else (non-preset HOME) -->
       </main>
 
       <div v-if="currentView === 'UPLOAD' && reportStore.pendingGroupId" class="pending-group-notice">
@@ -1611,6 +1631,30 @@ watch(activeTab, (tab) => {
         <span v-if="reportStore.originalQuality && originalQualityUsage" class="upload-settings-usage">
           今日剩余 {{ originalQualityUsage.limit - originalQualityUsage.used_today }}/{{ originalQualityUsage.limit }} 次
         </span>
+      </div>
+
+      <!-- 上传页：更多玩法 -->
+      <div v-if="currentView === 'UPLOAD'" class="upload-more-modes-wrapper" :class="themeStore.isDark ? 'is-dark' : 'is-light'">
+        <button class="upload-more-modes-toggle" @click="showUploadMoreModes = !showUploadMoreModes">
+          <span>更多玩法</span>
+          <svg class="upload-more-modes-arrow" :class="{ open: showUploadMoreModes }" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 8 10 12 14 8"/></svg>
+        </button>
+        <div v-if="showUploadMoreModes" class="upload-more-modes-list">
+          <button class="upload-mode-item" @click="startNfcMode">
+            <span class="upload-mode-icon"><SvgIcon name="phone" size="1.3rem" /></span>
+            <div class="upload-mode-info">
+              <span class="upload-mode-name">NFC 视频/音频/文件</span>
+              <span class="upload-mode-desc">直链资源，碰一碰即播放</span>
+            </div>
+          </button>
+          <button class="upload-mode-item" @click="startCoupletGame">
+            <span class="upload-mode-icon"><SvgIcon name="red-envelope" size="1.3rem" /></span>
+            <div class="upload-mode-info">
+              <span class="upload-mode-name">对联默契挑战</span>
+              <span class="upload-mode-desc">和好友一起创作春联</span>
+            </div>
+          </button>
+        </div>
       </div>
 
       <main v-if="currentView === 'COMPOSE'" class="view-container compose-view">
