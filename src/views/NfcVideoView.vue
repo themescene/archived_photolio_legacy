@@ -74,13 +74,11 @@ const removeHistory = (idx: number) => {
 const NFC_PREFIXES = ['NFC视频:', 'NFC音频:', 'NFC文件:'] as const
 const prefixForType = (t: string) => t === 'audio' ? 'NFC音频' : t === 'file' ? 'NFC文件' : 'NFC视频'
 
-// 保存到服务器，返回 share_id（用于 preset 绑定）
-// 已登录时保存到 __nfc__ 群组；匿名 + 有 preset 时创建匿名 share 用于绑定
-const saveToServer = async (record: NfcRecord): Promise<string | null> => {
+// 保存到服务器（仅登录用户，用于 NFC 历史记录管理，与 preset 逻辑分离）
+const saveToServer = async (record: NfcRecord) => {
   try {
     const token = localStorage.getItem('auth_token')
-    const pendingPreset = localStorage.getItem('pianyu_active_preset')
-    if (!token && !pendingPreset) return null  // 非登录且无 preset，跳过服务器保存
+    if (!token) return
 
     const prefix = prefixForType(record.type || 'video')
     const mediaType = record.type === 'audio' ? 'audio' : record.type === 'file' ? 'file' : 'video'
@@ -110,24 +108,21 @@ const saveToServer = async (record: NfcRecord): Promise<string | null> => {
       report_style: '独白' as const
     }
 
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-    if (token) headers['Authorization'] = `Bearer ${token}`
-
-    const res = await fetch(`${API_BASE}/save-share`, {
+    await fetch(`${API_BASE}/save-share`, {
       method: 'POST',
-      headers,
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
       body: JSON.stringify({
-        session_id: `nfc_${Date.now()}_${Math.random().toString(36).slice(2)}`,
+        session_id: `nfc_${Date.now()}`,
         report: reportData,
         cover_thumbnail: record.thumbnail || '',
         nfc_fullscreen: true,
-        group_id: token ? '__nfc__' : null,  // 只有登录用户才归入 nfc 群组
+        group_id: '__nfc__',
       })
     })
-    const j = await res.json()
-    if (j.status === 'success' && j.data?.share_id) return j.data.share_id
-    return null
-  } catch { return null }
+  } catch { /* silent */ }
 }
 
 const loadServerHistory = async () => {
@@ -434,21 +429,25 @@ const addToHistory = async (record: NfcRecord) => {
   historyList.value.unshift(record)
   if (historyList.value.length > 20) historyList.value.pop()
   saveHistory()
+  saveToServer(record)  // 登录用户保存到 __nfc__ 历史（fire-and-forget）
 
-  const shareId = await saveToServer(record)
-
-  // preset 模式：绑定 share → preset
+  // preset 模式：直接绑定 raw URL，不经过画匣子
   const pendingPreset = localStorage.getItem('pianyu_active_preset')
-  if (pendingPreset && shareId) {
+  if (pendingPreset && record.url) {
+    const nfcMediaType = record.type || 'video'
     try {
       await fetch(`${API_BASE}/preset/${pendingPreset}/bind`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ share_id: shareId })
+        body: JSON.stringify({
+          bound_type: 'nfc',
+          bound_url: record.url,
+          nfc_media_type: nfcMediaType
+        })
       })
       localStorage.removeItem('pianyu_active_preset')
     } catch (e) {
-      console.warn('preset bind 失败，NFC share 已保存', e)
+      console.warn('preset bind 失败', e)
     }
   }
 }

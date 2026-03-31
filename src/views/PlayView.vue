@@ -395,7 +395,7 @@ const autoSaveShare = async () => {
       fetch(`${API_BASE}/preset/${pendingPreset}/bind`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ share_id: result.share_id })
+        body: JSON.stringify({ share_id: result.share_id, bound_type: 'share' })
       }).then(() => {
         localStorage.removeItem('pianyu_active_preset')
       }).catch((e) => {

@@ -312,4 +312,7 @@ export interface PresetLink {
   bound_share_id: string | null
   status: 'empty' | 'filled'
   label: string | null
+  bound_type: 'share' | 'nfc' | 'couplet' | null
+  bound_url: string | null
+  nfc_media_type: 'video' | 'audio' | 'file' | null
 }

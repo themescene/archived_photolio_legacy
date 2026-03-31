@@ -15,7 +15,7 @@ const bindActivePreset = async (shareId: string) => {
     await fetch(`${API_BASE}/preset/${pendingPreset}/bind`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ share_id: shareId })
+      body: JSON.stringify({ share_id: shareId, bound_type: 'couplet' })
     })
     localStorage.removeItem('pianyu_active_preset')
   } catch (e) {

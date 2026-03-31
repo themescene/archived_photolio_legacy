@@ -30,7 +30,19 @@ onMounted(async () => {
     if (data.status === 'empty') {
       router.replace({ name: 'upload', query: { preset: presetId } })
     } else if (data.status === 'filled') {
-      router.replace({ name: 'share', params: { shareId: data.bound_share_id } })
+      const bt = data.bound_type
+      if (bt === 'nfc' && data.bound_url) {
+        // NFC 直链：直接跳到媒体 URL（视频/音频/文件）
+        window.location.href = data.bound_url
+      } else if (bt === 'couplet' && data.bound_share_id) {
+        // 春联游戏
+        router.replace({ name: 'coupletGameWithId', params: { gameId: data.bound_share_id } })
+      } else if (data.bound_share_id) {
+        // 画匣子 share（兼容旧数据 bound_type=null）
+        router.replace({ name: 'share', params: { shareId: data.bound_share_id } })
+      } else {
+        error.value = '链接数据异常'
+      }
     } else {
       error.value = '链接状态异常'
     }
