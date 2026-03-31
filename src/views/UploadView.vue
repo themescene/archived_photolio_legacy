@@ -326,7 +326,7 @@ const presetLoading = ref(false)
 const presetCopiedId = ref<string | null>(null)
 const presetBatchCount = ref(3)
 const presetShowBatchInput = ref(false)
-const showUploadMoreModes = ref(false)
+const showUploadMoreModes = ref(true)
 
 const loadPresets = async () => {
   if (!authStore.isLoggedIn) return
@@ -1645,15 +1645,15 @@ watch(activeTab, (tab) => {
           <button class="upload-mode-item" @click="startNfcMode">
             <span class="upload-mode-icon"><SvgIcon name="phone" size="1.3rem" /></span>
             <div class="upload-mode-info">
-              <span class="upload-mode-name">NFC 视频/音频/文件</span>
-              <span class="upload-mode-desc">直链资源，碰一碰即播放</span>
+              <span class="upload-mode-name">NFC 视频 / 音频 / 文件</span>
+              <span class="upload-mode-desc">上传文件获得专属直链，NFC 贴纸碰一碰即播放</span>
             </div>
           </button>
           <button class="upload-mode-item" @click="startCoupletGame">
             <span class="upload-mode-icon"><SvgIcon name="red-envelope" size="1.3rem" /></span>
             <div class="upload-mode-info">
               <span class="upload-mode-name">对联默契挑战</span>
-              <span class="upload-mode-desc">和好友一起创作春联</span>
+              <span class="upload-mode-desc">和好友各填半联，AI 生成你们的专属春联</span>
             </div>
           </button>
         </div>

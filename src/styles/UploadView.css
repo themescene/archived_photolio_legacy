@@ -1725,8 +1725,8 @@
   border-top: 1px solid;
   border-radius: 0 0 14px 14px;
 }
-.is-light .upload-more-modes-list { border-color: rgba(61,46,31,0.08); background: #FDFBF8; }
-.is-dark .upload-more-modes-list { border-color: rgba(255,255,255,0.08); background: rgba(255,255,255,0.04); }
+.is-light .upload-more-modes-list { border-color: rgba(61,46,31,0.08); }
+.is-dark .upload-more-modes-list { border-color: rgba(255,255,255,0.08); }
 .upload-mode-item {
   width: 100%;
   display: flex;
