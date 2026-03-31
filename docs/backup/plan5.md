@@ -342,7 +342,7 @@ src/
 
 ### Q 阶段：后端 — 预置链接业务层与 API
 
-- [ ] **Q1** · 创建 PresetLinkService 业务服务
+- [x] **Q1** · 创建 PresetLinkService 业务服务 ✓ done
   - 文件（新建）：`arbackend/src/business/services/preset_link_service.py`
   - 依赖注入：`IPresetLinkRepository`
   - 改动：
@@ -580,8 +580,9 @@ P1/P2 可并行，R1 可与 Q 阶段并行，其余按序执行。
 - P1 — 创建 PresetLinkEntity 实体（`preset_link_entity.py`，含 `to_dict()` / `from_dict()` 序列化，所有字段向后兼容）
 - P2 — 创建 IPresetLinkRepository 接口（`i_preset_link_repository.py`，5 个抽象方法：create / find_by_id / update / find_by_creator / delete）
 - P3 — 创建 FilePresetLinkRepository 文件存储实现（`file_preset_link_repository.py`，完整 CRUD + 8 位随机 ID 生成 + 碰撞检测）
+- Q1 — 创建 PresetLinkService 业务服务（`preset_link_service.py`，7 个方法：create_preset / create_presets_batch / get_preset / bind_share / get_creator_presets / delete_preset / update_label）
 
-**下一步**：Q1 — 创建 PresetLinkService 业务服务
+**下一步**：Q2 — 创建 PresetController API 路由
 
 ---
 
