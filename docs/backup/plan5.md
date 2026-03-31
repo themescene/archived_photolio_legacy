@@ -443,7 +443,7 @@ src/
   - 验证：TypeScript 编译无错误
   - 风险：**极低**
 
-- [ ] **R2** · 创建 PresetView.vue 跳转组件
+- [x] **R2** · 创建 PresetView.vue 跳转组件 ✓ done
   - 文件（新建）：`src/views/PresetView.vue`
   - 改动：
     1. 极轻量组件（< 80 行）
@@ -585,8 +585,9 @@ P1/P2 可并行，R1 可与 Q 阶段并行，其余按序执行。
 - Q3 — 注册到依赖注入容器（`container.py` 新增 preset_link_repo + preset_link_service + preset_bp；`config.py` 新增 PRESETS_FOLDER + init_folders）
 
 - R1 — 新增 PresetLink 类型定义（`src/types/index.ts` 追加 `PresetLink` interface）+ 路由注册（`src/router/index.ts` 新增 `/p/:presetId` → `PresetView`）
+- R2 — 创建 PresetView.vue 跳转组件（`GET /api/preset/{id}` → empty 跳上传 / filled 跳分享 / 错误显示提示，< 80 行）
 
-**下一步**：R2 — 创建 PresetView.vue 跳转组件
+**下一步**：R3 — UploadView 接入 preset 模式
 
 ---
 
