@@ -365,7 +365,7 @@ src/
   - 验证：各方法逻辑正确，权限校验到位
   - 风险：**低**
 
-- [ ] **Q2** · 创建 PresetController API 路由
+- [x] **Q2** · 创建 PresetController API 路由 ✓ done
   - 文件（新建）：`arbackend/src/presentation/controllers/preset_controller.py`
   - 改动：
     1. Blueprint `preset_bp`，url_prefix `/api`
@@ -581,8 +581,9 @@ P1/P2 可并行，R1 可与 Q 阶段并行，其余按序执行。
 - P2 — 创建 IPresetLinkRepository 接口（`i_preset_link_repository.py`，5 个抽象方法：create / find_by_id / update / find_by_creator / delete）
 - P3 — 创建 FilePresetLinkRepository 文件存储实现（`file_preset_link_repository.py`，完整 CRUD + 8 位随机 ID 生成 + 碰撞检测）
 - Q1 — 创建 PresetLinkService 业务服务（`preset_link_service.py`，7 个方法：create_preset / create_presets_batch / get_preset / bind_share / get_creator_presets / delete_preset / update_label）
+- Q2 — 创建 PresetController API 路由（`preset_controller.py`，6 个接口：POST /presets、GET /preset/<id>、POST /preset/<id>/bind、GET /presets/mine、DELETE /preset/<id>、PUT /preset/<id>/label）
 
-**下一步**：Q2 — 创建 PresetController API 路由
+**下一步**：Q3 — 注册到依赖注入容器
 
 ---
 
