@@ -1322,13 +1322,15 @@ onMounted(() => {
     currentView.value = 'UPLOAD'
   }
 
-  // preset 模式：从 URL 参数或 localStorage 恢复 preset_id
+  // preset 模式：仅从 URL ?preset= 参数读取并写入 localStorage
+  // NfcVideoView / PlayView 直接读 localStorage，无需此处恢复
+  // 若 URL 无 preset 但 localStorage 有残值（上次未完成流程），清除掉
   const presetFromQuery = route.query.preset as string | undefined
-  const presetFromStorage = localStorage.getItem('pianyu_active_preset')
-  const resolvedPreset = presetFromQuery || presetFromStorage || null
-  if (resolvedPreset) {
-    activePresetId.value = resolvedPreset
-    localStorage.setItem('pianyu_active_preset', resolvedPreset)
+  if (presetFromQuery) {
+    activePresetId.value = presetFromQuery
+    localStorage.setItem('pianyu_active_preset', presetFromQuery)
+  } else {
+    localStorage.removeItem('pianyu_active_preset')
   }
 
   // 从播放页跳回来要求登录，自动打开登录面板（已登录则跳过，防止刷新后重复弹出）
@@ -1389,8 +1391,8 @@ watch(activeTab, (tab) => {
 
       <main v-if="currentView === 'HOME'" class="view-container home-view">
 
-        <!-- ══ preset 模式：全屏只留「新建画匣子」══ -->
-        <template v-if="activePresetId">
+        <!-- ══ preset 模式：全屏只留「新建画匣子」（仅 URL 含 ?preset= 时触发，localStorage 残值不影响）══ -->
+        <template v-if="route.query.preset">
           <div class="preset-landing-screen">
             <p class="preset-landing-hint">碰一碰，留下你的画匣子</p>
             <button class="preset-landing-btn" @click="startNewPianyu">新建画匣子</button>
