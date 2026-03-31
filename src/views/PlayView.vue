@@ -389,6 +389,19 @@ const autoSaveShare = async () => {
     const result = await reportStore.saveShare()
     shareInfo.value = result
     fullShareUrl.value = buildShareUrl(result.share_url)
+    // preset 模式：保存后自动绑定 preset → share（不阻断主流程）
+    const pendingPreset = localStorage.getItem('pianyu_active_preset')
+    if (pendingPreset) {
+      fetch(`${API_BASE}/preset/${pendingPreset}/bind`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ share_id: result.share_id })
+      }).then(() => {
+        localStorage.removeItem('pianyu_active_preset')
+      }).catch((e) => {
+        console.warn('preset bind 失败，share 已保存成功', e)
+      })
+    }
     // 加载群组上下文（若此画匣子属于某群组）
     const gid = result.group_id || null
     if (gid) {

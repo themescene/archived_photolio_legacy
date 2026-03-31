@@ -461,7 +461,7 @@ src/
     - 不存在的 preset → 显示错误
   - 风险：**极低**
 
-- [ ] **R3** · UploadView 接入 preset 模式
+- [x] **R3** · UploadView 接入 preset 模式 ✓ done
   - 文件（修改）：`src/views/UploadView.vue`
   - 改动：
     1. 新增 `ref`: `activePresetId = ref<string | null>(null)`
@@ -586,8 +586,9 @@ P1/P2 可并行，R1 可与 Q 阶段并行，其余按序执行。
 
 - R1 — 新增 PresetLink 类型定义（`src/types/index.ts` 追加 `PresetLink` interface）+ 路由注册（`src/router/index.ts` 新增 `/p/:presetId` → `PresetView`）
 - R2 — 创建 PresetView.vue 跳转组件（`GET /api/preset/{id}` → empty 跳上传 / filled 跳分享 / 错误显示提示，< 80 行）
+- R3 — preset 模式接入（UploadView `onMounted` 检测 `?preset=` → localStorage；PlayView `autoSaveShare` 成功后读 localStorage → POST bind → 清除）
 
-**下一步**：R3 — UploadView 接入 preset 模式
+**下一步**：S1 — "更多玩法" Tab 新增预置链接管理区
 
 ---
 

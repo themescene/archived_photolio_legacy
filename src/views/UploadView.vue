@@ -72,6 +72,9 @@ let bgTimer: number | null = null
 const authControlRef = ref<InstanceType<typeof AuthControl> | null>(null)
 const isSavingMemory = ref(false) // 登录后"正在保存您的回忆"遮罩（由 AuthControl emit 触发）
 
+// ==================== 预置链接 ====================
+const activePresetId = ref<string | null>(null)
+
 // ==================== 分享面板 ====================
 const showSharePanel = ref(false)
 const sharePanelItem = ref<ShareListItem | null>(null)
@@ -1227,6 +1230,16 @@ onMounted(() => {
   if (route.query.action === 'upload') {
     currentView.value = 'UPLOAD'
   }
+
+  // preset 模式：从 URL 参数或 localStorage 恢复 preset_id
+  const presetFromQuery = route.query.preset as string | undefined
+  const presetFromStorage = localStorage.getItem('pianyu_active_preset')
+  const resolvedPreset = presetFromQuery || presetFromStorage || null
+  if (resolvedPreset) {
+    activePresetId.value = resolvedPreset
+    localStorage.setItem('pianyu_active_preset', resolvedPreset)
+  }
+
   // 从播放页跳回来要求登录，自动打开登录面板（已登录则跳过，防止刷新后重复弹出）
   if (route.query.action === 'login') {
     if (!authStore.isLoggedIn) {
