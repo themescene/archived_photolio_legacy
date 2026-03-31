@@ -488,7 +488,7 @@ src/
 
 ### S 阶段：前端 — 商家管理 UI
 
-- [ ] **S1** · "更多玩法" Tab 新增预置链接管理区
+- [x] **S1** · "更多玩法" Tab 新增预置链接管理区 ✓ done
   - 文件（修改）：`src/views/UploadView.vue`
   - 改动：
     1. 在"更多玩法" Tab 的 NFC 记录和对联活动下方，新增"预置链接"区域
@@ -588,7 +588,9 @@ P1/P2 可并行，R1 可与 Q 阶段并行，其余按序执行。
 - R2 — 创建 PresetView.vue 跳转组件（`GET /api/preset/{id}` → empty 跳上传 / filled 跳分享 / 错误显示提示，< 80 行）
 - R3 — preset 模式接入（UploadView `onMounted` 检测 `?preset=` → localStorage；PlayView `autoSaveShare` 成功后读 localStorage → POST bind → 清除）
 
-**下一步**：S1 — "更多玩法" Tab 新增预置链接管理区
+- S1 — "更多玩法" Tab 新增预置链接管理区（预置链接卡片列表 + 生成/批量生成/复制/删除/查看；CSS 新增 preset-list-card / preset-status-dot / preset-create-bar 等样式；登录后才可见）
+
+**下一步**：S2 — 预置链接复制时的完整 URL 拼接（已在 S1 中实现 window.location.origin + /p/presetId，S2 可直接验证/关闭）
 
 ---
 

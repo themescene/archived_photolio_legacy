@@ -5,7 +5,7 @@ import { useReportStore } from '@/stores/report'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
 import { useCoupletStore } from '@/stores/couplet'
-import type { ImageAnalysis, ShareListItem, HomeTab, GroupInfo } from '@/types'
+import type { ImageAnalysis, ShareListItem, HomeTab, GroupInfo, PresetLink } from '@/types'
 import { TEMPLATES, STYLE_LABELS } from '@/constants/editor'
 import type { StyleKey, TemplateId } from '@/constants/editor'
 import { useThumbnailCache } from '@/composables/useThumbnailCache'
@@ -318,6 +318,84 @@ const formatNfcDate = (iso: string) => {
     const d = new Date(iso)
     return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`
   } catch { return '' }
+}
+
+// ==================== 预置链接管理 ====================
+const PRESET_LIST_KEY = 'pianyu_preset_list'
+const presetList = ref<PresetLink[]>([])
+const presetLoading = ref(false)
+const presetCopiedId = ref<string | null>(null)
+const presetBatchCount = ref(3)
+const presetShowBatchInput = ref(false)
+
+const loadPresets = async () => {
+  if (!authStore.isLoggedIn) return
+  presetLoading.value = true
+  try {
+    const res = await fetch(`${API_BASE}/presets/mine`, {
+      headers: { 'Authorization': `Bearer ${authStore.token}` }
+    })
+    if (!res.ok) return
+    const json = await res.json()
+    presetList.value = (json.data?.presets || []).sort(
+      (a: PresetLink, b: PresetLink) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    )
+    try { localStorage.setItem(PRESET_LIST_KEY, JSON.stringify(presetList.value)) } catch { /* silent */ }
+  } catch { /* silent */ } finally {
+    presetLoading.value = false
+  }
+}
+
+const createPresets = async (count: number) => {
+  if (!authStore.isLoggedIn) return
+  try {
+    const res = await fetch(`${API_BASE}/presets`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${authStore.token}`
+      },
+      body: JSON.stringify({ count })
+    })
+    if (!res.ok) return
+    const json = await res.json()
+    const newPresets: PresetLink[] = json.data?.presets || []
+    presetList.value.unshift(...newPresets)
+    try { localStorage.setItem(PRESET_LIST_KEY, JSON.stringify(presetList.value)) } catch { /* silent */ }
+  } catch { /* silent */ }
+}
+
+const copyPresetUrl = async (presetId: string) => {
+  const url = `${window.location.origin}/p/${presetId}`
+  try {
+    await navigator.clipboard.writeText(url)
+  } catch {
+    const el = document.createElement('input')
+    el.value = url
+    document.body.appendChild(el)
+    el.select()
+    document.execCommand('copy')
+    document.body.removeChild(el)
+  }
+  presetCopiedId.value = presetId
+  setTimeout(() => { presetCopiedId.value = null }, 2000)
+}
+
+const deletePreset = async (presetId: string) => {
+  if (!authStore.isLoggedIn) return
+  try {
+    const res = await fetch(`${API_BASE}/preset/${presetId}`, {
+      method: 'DELETE',
+      headers: { 'Authorization': `Bearer ${authStore.token}` }
+    })
+    if (!res.ok) return
+    presetList.value = presetList.value.filter(p => p.preset_id !== presetId)
+    try { localStorage.setItem(PRESET_LIST_KEY, JSON.stringify(presetList.value)) } catch { /* silent */ }
+  } catch { /* silent */ }
+}
+
+const viewPresetContent = (shareId: string) => {
+  router.push(`/share/${shareId}`)
 }
 
 // 删除画匣子
@@ -1267,6 +1345,7 @@ watch(() => authStore.isLoggedIn, (val) => {
 watch(activeTab, (tab) => {
   if (tab === 'activity') {
     loadNfcVideos()
+    if (authStore.isLoggedIn) loadPresets()
   }
   if (tab === 'groups' && myGroups.value.length === 0) {
     fetchGroups()
@@ -1422,7 +1501,40 @@ watch(activeTab, (tab) => {
             </div>
           </template>
 
-          <div v-if="nfcVideoList.length === 0 && (!authStore.isLoggedIn || myActivities.length === 0)" class="empty-placeholder-list">
+          <!-- 预置链接 -->
+          <template v-if="authStore.isLoggedIn">
+            <div class="more-modes-section-label">预置链接</div>
+            <div class="preset-create-bar">
+              <button class="card-action-btn card-share-btn preset-create-btn" @click="createPresets(1)">生成链接</button>
+              <template v-if="!presetShowBatchInput">
+                <button class="card-action-btn card-share-btn preset-create-btn" @click="presetShowBatchInput = true">批量生成</button>
+              </template>
+              <template v-else>
+                <input type="number" v-model.number="presetBatchCount" min="1" max="20" class="preset-batch-input" />
+                <button class="card-action-btn card-share-btn preset-create-btn" @click="createPresets(presetBatchCount); presetShowBatchInput = false">确认</button>
+                <button class="card-action-btn card-delete-btn preset-create-btn" @click="presetShowBatchInput = false">取消</button>
+              </template>
+            </div>
+            <div v-for="preset in presetList" :key="preset.preset_id" class="card-wrapper">
+              <div class="preset-list-card" :class="themeStore.isDark ? 'is-dark' : 'is-light'">
+                <span class="preset-status-dot" :class="preset.status === 'filled' ? 'dot-filled' : 'dot-empty'"></span>
+                <div class="nfc-list-info">
+                  <div class="nfc-list-title">/p/{{ preset.preset_id }}{{ preset.label ? ` · ${preset.label}` : '' }}</div>
+                  <div class="nfc-list-meta">{{ preset.status === 'filled' ? '已填充' : '空壳' }} · {{ formatNfcDate(preset.created_at) }}</div>
+                </div>
+              </div>
+              <div class="card-actions-bar">
+                <button class="card-action-btn card-share-btn" @click.stop="copyPresetUrl(preset.preset_id)">
+                  {{ presetCopiedId === preset.preset_id ? '已复制' : '复制链接' }}
+                </button>
+                <button v-if="preset.status === 'filled'" class="card-action-btn card-share-btn" @click.stop="viewPresetContent(preset.bound_share_id!)">查看</button>
+                <button v-if="preset.status === 'empty'" class="card-action-btn card-delete-btn" @click.stop="deletePreset(preset.preset_id)">删除</button>
+              </div>
+            </div>
+            <div v-if="presetList.length === 0 && !presetLoading" class="preset-empty-hint">暂无预置链接，点击"生成链接"创建</div>
+          </template>
+
+          <div v-if="nfcVideoList.length === 0 && !authStore.isLoggedIn" class="empty-placeholder-list">
             <p class="tab-placeholder-text">暂无内容</p>
           </div>
         </div>
