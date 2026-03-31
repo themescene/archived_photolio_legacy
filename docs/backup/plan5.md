@@ -315,7 +315,7 @@ src/
   - 验证：`PresetLinkEntity.from_dict(PresetLinkEntity(...).to_dict())` 往返测试
   - 风险：**极低**（纯新建，不改现有文件）
 
-- [ ] **P2** · 创建 IPresetLinkRepository 接口
+- [x] **P2** · 创建 IPresetLinkRepository 接口 ✓ done
   - 文件（新建）：`arbackend/src/data/repositories/interfaces/i_preset_link_repository.py`
   - 改动：
     1. `class IPresetLinkRepository(ABC)`
@@ -576,9 +576,11 @@ P1/P2 可并行，R1 可与 Q 阶段并行，其余按序执行。
 
 ## 当前状态
 
-**已完成**：P1 — 创建 PresetLinkEntity 实体（`preset_link_entity.py`，含 `to_dict()` / `from_dict()` 序列化，所有字段向后兼容）
+**已完成**：
+- P1 — 创建 PresetLinkEntity 实体（`preset_link_entity.py`，含 `to_dict()` / `from_dict()` 序列化，所有字段向后兼容）
+- P2 — 创建 IPresetLinkRepository 接口（`i_preset_link_repository.py`，5 个抽象方法：create / find_by_id / update / find_by_creator / delete）
 
-**下一步**：P2 — 创建 IPresetLinkRepository 接口
+**下一步**：P3 — 创建 FilePresetLinkRepository 文件存储实现
 
 ---
 
