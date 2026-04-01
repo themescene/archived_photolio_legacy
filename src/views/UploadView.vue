@@ -1546,7 +1546,6 @@ watch(activeTab, (tab) => {
                 <button class="card-action-btn card-share-btn" @click.stop="copyPresetUrl(preset.preset_id)">
                   {{ presetCopiedId === preset.preset_id ? '已复制' : '复制链接' }}
                 </button>
-                <button v-if="preset.status === 'filled'" class="card-action-btn card-share-btn" @click.stop="viewPresetContent(preset.bound_share_id!)">查看</button>
                 <button v-if="preset.status === 'filled'" class="card-action-btn card-delete-btn" @click.stop="unbindPreset(preset.preset_id)">替换</button>
                 <button v-if="preset.status === 'empty'" class="card-action-btn card-delete-btn" @click.stop="deletePreset(preset.preset_id)">删除</button>
               </div>
