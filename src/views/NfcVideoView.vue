@@ -262,7 +262,7 @@ const uploadVideo = async (file: File) => {
     const form = new FormData()
     form.append('video', file)
 
-    const { text } = await xhrUpload(`${VIDEO_API_BASE}/upload-video`, form)
+    const { text } = await xhrUpload(`${VIDEO_API_BASE}/upload-video`, form, 'video')
 
     uploadProgress.value = null
     const j = JSON.parse(text)
@@ -342,7 +342,7 @@ const uploadAudio = async (file: File) => {
     const form = new FormData()
     form.append('audio', file)
 
-    const { text } = await xhrUpload(`${VIDEO_API_BASE}/upload-nfc-audio`, form)
+    const { text } = await xhrUpload(`${VIDEO_API_BASE}/upload-nfc-audio`, form, 'audio')
 
     uploadProgress.value = null
     const j = JSON.parse(text)
@@ -380,7 +380,7 @@ const uploadFile = async (file: File) => {
     const form = new FormData()
     form.append('file', file)
 
-    const { text } = await xhrUpload(`${VIDEO_API_BASE}/upload-nfc-file`, form)
+    const { text } = await xhrUpload(`${VIDEO_API_BASE}/upload-nfc-file`, form, 'file')
 
     uploadProgress.value = null
     const j = JSON.parse(text)
@@ -410,10 +410,15 @@ const uploadFile = async (file: File) => {
 }
 
 // ── 公共 XHR 上传（带进度）──
-const xhrUpload = (url: string, form: FormData) =>
+const UPLOAD_TIMEOUT: Record<NfcMode, number> = {
+  video: 600000,  // 10min：500MB 大视频在慢速网络也够
+  audio:  180000, // 3min：上限 50MB
+  file:   300000, // 5min：上限 200MB
+}
+const xhrUpload = (url: string, form: FormData, mode: NfcMode = activeMode.value) =>
   new Promise<{ status: number; text: string }>((resolve, reject) => {
     const xhr = new XMLHttpRequest()
-    xhr.timeout = 120000
+    xhr.timeout = UPLOAD_TIMEOUT[mode]
     xhr.upload.addEventListener('progress', (e) => {
       if (e.lengthComputable) uploadProgress.value = Math.round((e.loaded / e.total) * 100)
     })
