@@ -98,3 +98,11 @@
   margin-bottom: 1rem;
   background: rgba(125, 125, 125, 0.1);
 }
+
+/* ── 语言切换按钮 ── */
+.lang-toggle-btn {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  min-width: 36px;
+}

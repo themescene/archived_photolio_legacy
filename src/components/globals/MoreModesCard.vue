@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useLangStore } from '@/stores/lang'
 
 const emit = defineEmits<{
   'start-raw-mode': []
@@ -8,14 +9,15 @@ const emit = defineEmits<{
 }>()
 
 const expanded = ref(false)
+const langStore = useLangStore()
 </script>
 
 <template>
   <div class="more-modes-wrapper">
     <button class="action-card-btn more-modes-card" @click="expanded = !expanded">
       <div class="card-text">
-        <h2 class="card-title">更多玩法</h2>
-        <p class="card-desc">原图 · NFC · 对联 …</p>
+        <h2 class="card-title">{{ langStore.t('more_modes') }}</h2>
+        <p class="card-desc">{{ langStore.t('more_modes_desc') }}</p>
       </div>
       <div class="more-modes-arrow" :class="{ open: expanded }">
         <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -28,22 +30,22 @@ const expanded = ref(false)
       <button class="mode-item" @click="emit('start-raw-mode')">
         <span class="mode-icon"><SvgIcon name="image" size="1.4rem" /></span>
         <div class="mode-info">
-          <span class="mode-name">原图模式</span>
-          <span class="mode-desc">保留完整画质，不压缩</span>
+          <span class="mode-name">{{ langStore.t('mode_raw_name') }}</span>
+          <span class="mode-desc">{{ langStore.t('mode_raw_desc') }}</span>
         </div>
       </button>
       <button class="mode-item" @click="emit('start-nfc-mode')">
         <span class="mode-icon"><SvgIcon name="phone" size="1.4rem" /></span>
         <div class="mode-info">
-          <span class="mode-name">NFC</span>
-          <span class="mode-desc">视频/音频/文件直链，碰一碰播放</span>
+          <span class="mode-name">{{ langStore.t('mode_nfc_name') }}</span>
+          <span class="mode-desc">{{ langStore.t('mode_nfc_desc') }}</span>
         </div>
       </button>
       <button class="mode-item" @click="emit('start-couplet')">
         <span class="mode-icon"><SvgIcon name="red-envelope" size="1.4rem" /></span>
         <div class="mode-info">
-          <span class="mode-name">对联默契挑战</span>
-          <span class="mode-desc">和好友一起创作春联</span>
+          <span class="mode-name">{{ langStore.t('mode_couplet_name') }}</span>
+          <span class="mode-desc">{{ langStore.t('mode_couplet_desc') }}</span>
         </div>
       </button>
     </div>

@@ -4,6 +4,7 @@ import { useRouter, useRoute, onBeforeRouteLeave } from 'vue-router'
 import { useReportStore } from '@/stores/report'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
+import { useLangStore } from '@/stores/lang'
 import { useCoupletStore } from '@/stores/couplet'
 import type { ImageAnalysis, ShareListItem, HomeTab, GroupInfo, PresetLink } from '@/types'
 import { TEMPLATES, STYLE_LABELS } from '@/constants/editor'
@@ -33,6 +34,8 @@ const route = useRoute()
 const reportStore = useReportStore()
 const authStore = useAuthStore()
 const themeStore = useThemeStore()
+const langStore = useLangStore()
+const t = (key: Parameters<typeof langStore.t>[0]) => langStore.t(key)
 const coupletStore = useCoupletStore()
 
 // ==================== 视图状态机 ====================
@@ -400,7 +403,7 @@ const viewPresetContent = (shareId: string) => {
 
 const unbindPreset = async (presetId: string) => {
   if (!authStore.isLoggedIn) return
-  if (!window.confirm('解绑后此链接将重置为空壳，原内容仍可通过直链访问。确认替换？')) return
+  if (!window.confirm(t('confirm_unbind'))) return
   try {
     await fetch(`${API_BASE}/preset/${presetId}/unbind`, {
       method: 'POST',
@@ -453,7 +456,7 @@ const executeDeleteShare = async () => {
 // ==================== 取消点赞（移除"我赞过的"） ====================
 const unlikeShare = async (shareId: string, e: Event) => {
   e.stopPropagation()
-  if (!confirm('确认从"我赞过的"中移除？')) return
+  if (!confirm(t('confirm_unlike'))) return
   try {
     const res = await fetch(`${API_BASE}/share/${shareId}/unlike`, {
       method: 'DELETE',
@@ -1202,7 +1205,7 @@ const goBack = () => {
   if (currentView.value === 'COMPOSE' || currentView.value === 'UPLOAD') {
     // 有未保存内容时，确认退出
     if (isDirty.value) {
-      if (!window.confirm('确认退出吗？你的修改尚未保存')) return
+      if (!window.confirm(t('confirm_exit'))) return
     }
     currentView.value = currentView.value === 'COMPOSE' ? 'UPLOAD' : 'HOME'
   }
@@ -1301,7 +1304,7 @@ watch(isDirty, (dirty) => {
 
 onBeforeRouteLeave(() => {
   if (isDirty.value && !isFinishing.value) {
-    return window.confirm('确认退出吗？你的修改尚未保存')
+    return window.confirm(t('confirm_exit'))
   }
 })
 
@@ -1394,8 +1397,8 @@ watch(activeTab, (tab) => {
         <!-- ══ preset 模式：全屏只留「新建画匣子」（仅 URL 含 ?preset= 时触发，localStorage 残值不影响）══ -->
         <template v-if="route.query.preset">
           <div class="preset-landing-screen">
-            <p class="preset-landing-hint">碰一碰，留下你的画匣子</p>
-            <button class="preset-landing-btn" @click="startNewPianyu">新建画匣子</button>
+            <p class="preset-landing-hint">{{ t('preset_landing_hint') }}</p>
+            <button class="preset-landing-btn" @click="startNewPianyu">{{ t('preset_landing_btn') }}</button>
           </div>
         </template>
 
@@ -1404,11 +1407,11 @@ watch(activeTab, (tab) => {
 
         <!-- ══ 主页 Tab 栏（移至顶部）══ -->
         <div class="home-tabs" @touchstart="onTabTouchStart" @touchend="onTabTouchEnd">
-          <button :class="{ active: activeTab === 'personal' }" @click="activeTab = 'personal'">我的画匣子</button>
-          <button :class="{ active: activeTab === 'activity' }" @click="activeTab = 'activity'">更多玩法</button>
-          <button :class="{ active: activeTab === 'liked' }" @click="activeTab = 'liked'">我赞过的</button>
-          <button :class="{ active: activeTab === 'groups' }" @click="activeTab = 'groups'">群组·画匣子</button>
-          <a href="/about.html" class="home-tabs-about">关于画匣子</a>
+          <button :class="{ active: activeTab === 'personal' }" @click="activeTab = 'personal'">{{ t('tab_personal') }}</button>
+          <button :class="{ active: activeTab === 'activity' }" @click="activeTab = 'activity'">{{ t('tab_activity') }}</button>
+          <button :class="{ active: activeTab === 'liked' }" @click="activeTab = 'liked'">{{ t('tab_liked') }}</button>
+          <button :class="{ active: activeTab === 'groups' }" @click="activeTab = 'groups'">{{ t('tab_groups') }}</button>
+          <a href="/about.html" class="home-tabs-about">{{ t('tab_about') }}</a>
         </div>
 
         <NewPianyuCard @new-pianyu="startNewPianyu" />
@@ -1426,7 +1429,7 @@ watch(activeTab, (tab) => {
         <!-- ══ 画匣子 区域标题（旧版风格）══ -->
         <div class="section-divider-label">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
-          <span>画匣子</span>
+          <span>{{ t('section_memories') }}</span>
         </div>
 
         <!-- ── 我的画匣子 Tab ── -->
@@ -1436,9 +1439,9 @@ watch(activeTab, (tab) => {
             class="pending-preview-card"
             @click="router.push('/play')">
             <div class="pending-preview-inner">
-              <div class="pending-badge">未保存</div>
-              <div class="pending-title">{{ reportStore.reportData.report_title || '新回忆' }}</div>
-              <div class="pending-hint">点击预览 · 登录后永久保存</div>
+              <div class="pending-badge">{{ t('badge_unsaved') }}</div>
+              <div class="pending-title">{{ reportStore.reportData.report_title || (langStore.lang === 'en' ? 'New Memory' : '新回忆') }}</div>
+              <div class="pending-hint">{{ t('hint_preview_login') }}</div>
             </div>
           </div>
 
@@ -1460,8 +1463,8 @@ watch(activeTab, (tab) => {
                   class="item-card"
                 />
                 <div class="card-actions-bar">
-                  <button class="card-action-btn card-share-btn" @click.stop="openSharePanel(item.data, $event)">分享</button>
-                  <button class="card-action-btn card-delete-btn" @click.stop="confirmDeleteShare(item.data.share_id, $event)">删除</button>
+                  <button class="card-action-btn card-share-btn" @click.stop="openSharePanel(item.data, $event)">{{ t('btn_share') }}</button>
+                  <button class="card-action-btn card-delete-btn" @click.stop="confirmDeleteShare(item.data.share_id, $event)">{{ t('btn_delete') }}</button>
                 </div>
               </div>
             </template>
@@ -1482,7 +1485,7 @@ watch(activeTab, (tab) => {
                 <div class="nfc-list-thumb">
                   <img v-if="video.thumbnail" :src="video.thumbnail" alt="" />
                   <div v-else class="nfc-list-thumb-placeholder">
-                    <span class="nfc-list-type-label">{{ video.type === 'audio' ? '音频' : video.type === 'file' ? '文件' : '视频' }}</span>
+                    <span class="nfc-list-type-label">{{ video.type === 'audio' ? t('nfc_type_audio') : video.type === 'file' ? t('nfc_type_file') : t('nfc_type_video') }}</span>
                   </div>
                   <div v-if="video.type !== 'file'" class="nfc-list-play-icon">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg>
@@ -1497,15 +1500,15 @@ watch(activeTab, (tab) => {
                 </div>
               </div>
               <div class="card-actions-bar">
-                <button class="card-action-btn card-share-btn" @click.stop="copyNfcUrl(video.url, idx)">{{ nfcCopiedIdx === idx ? '已复制' : '复制链接' }}</button>
-                <button class="card-action-btn card-delete-btn" @click.stop="removeNfcVideo(idx)">删除</button>
+                <button class="card-action-btn card-share-btn" @click.stop="copyNfcUrl(video.url, idx)">{{ nfcCopiedIdx === idx ? t('btn_copied') : t('btn_copy_link') }}</button>
+                <button class="card-action-btn card-delete-btn" @click.stop="removeNfcVideo(idx)">{{ t('btn_delete') }}</button>
               </div>
             </div>
           </template>
 
           <!-- 春联 -->
           <template v-if="authStore.isLoggedIn && myActivities.length > 0">
-            <div v-if="nfcVideoList.length > 0" class="more-modes-section-label">春联</div>
+            <div v-if="nfcVideoList.length > 0" class="more-modes-section-label">{{ t('section_couplet') }}</div>
             <div v-for="share in myActivities" :key="share.share_id" class="card-wrapper">
               <CollectionCard
                 :title="share.report_title"
@@ -1515,23 +1518,23 @@ watch(activeTab, (tab) => {
                 class="item-card"
               />
               <div class="card-actions-bar">
-                <button class="card-action-btn card-delete-btn" @click.stop="confirmDeleteShare(share.share_id, $event)">删除</button>
+                <button class="card-action-btn card-delete-btn" @click.stop="confirmDeleteShare(share.share_id, $event)">{{ t('btn_delete') }}</button>
               </div>
             </div>
           </template>
 
           <!-- 预置链接 -->
           <template v-if="authStore.isLoggedIn">
-            <div class="more-modes-section-label">预置链接</div>
+            <div class="more-modes-section-label">{{ t('section_preset') }}</div>
             <div class="preset-create-bar">
-              <button class="card-action-btn card-share-btn preset-create-btn" @click="createPresets(1)">生成链接</button>
+              <button class="card-action-btn card-share-btn preset-create-btn" @click="createPresets(1)">{{ t('preset_create_btn') }}</button>
               <template v-if="!presetShowBatchInput">
-                <button class="card-action-btn card-share-btn preset-create-btn" @click="presetShowBatchInput = true">批量生成</button>
+                <button class="card-action-btn card-share-btn preset-create-btn" @click="presetShowBatchInput = true">{{ t('preset_batch_btn') }}</button>
               </template>
               <template v-else>
                 <input type="number" v-model.number="presetBatchCount" min="1" max="20" class="preset-batch-input" />
-                <button class="card-action-btn card-share-btn preset-create-btn" @click="createPresets(presetBatchCount); presetShowBatchInput = false">确认</button>
-                <button class="card-action-btn card-delete-btn preset-create-btn" @click="presetShowBatchInput = false">取消</button>
+                <button class="card-action-btn card-share-btn preset-create-btn" @click="createPresets(presetBatchCount); presetShowBatchInput = false">{{ t('btn_confirm') }}</button>
+                <button class="card-action-btn card-delete-btn preset-create-btn" @click="presetShowBatchInput = false">{{ t('btn_cancel') }}</button>
               </template>
             </div>
             <div v-for="preset in presetList" :key="preset.preset_id" class="card-wrapper">
@@ -1539,22 +1542,22 @@ watch(activeTab, (tab) => {
                 <span class="preset-status-dot" :class="preset.status === 'filled' ? 'dot-filled' : 'dot-empty'"></span>
                 <div class="nfc-list-info">
                   <div class="nfc-list-title">/p/{{ preset.preset_id }}{{ preset.label ? ` · ${preset.label}` : '' }}</div>
-                  <div class="nfc-list-meta">{{ preset.status === 'filled' ? '已填充' : '空壳' }} · {{ formatNfcDate(preset.created_at) }}</div>
+                  <div class="nfc-list-meta">{{ preset.status === 'filled' ? t('preset_filled') : t('preset_empty_status') }} · {{ formatNfcDate(preset.created_at) }}</div>
                 </div>
               </div>
               <div class="card-actions-bar">
                 <button class="card-action-btn card-share-btn" @click.stop="copyPresetUrl(preset.preset_id)">
-                  {{ presetCopiedId === preset.preset_id ? '已复制' : '复制链接' }}
+                  {{ presetCopiedId === preset.preset_id ? t('btn_copied') : t('btn_copy_link') }}
                 </button>
-                <button v-if="preset.status === 'filled'" class="card-action-btn card-delete-btn" @click.stop="unbindPreset(preset.preset_id)">替换</button>
-                <button v-if="preset.status === 'empty'" class="card-action-btn card-delete-btn" @click.stop="deletePreset(preset.preset_id)">删除</button>
+                <button v-if="preset.status === 'filled'" class="card-action-btn card-delete-btn" @click.stop="unbindPreset(preset.preset_id)">{{ t('btn_replace') }}</button>
+                <button v-if="preset.status === 'empty'" class="card-action-btn card-delete-btn" @click.stop="deletePreset(preset.preset_id)">{{ t('btn_delete') }}</button>
               </div>
             </div>
-            <div v-if="presetList.length === 0 && !presetLoading" class="preset-empty-hint">暂无预置链接，点击"生成链接"创建</div>
+            <div v-if="presetList.length === 0 && !presetLoading" class="preset-empty-hint">{{ t('preset_empty_hint') }}</div>
           </template>
 
           <div v-if="nfcVideoList.length === 0 && !authStore.isLoggedIn" class="empty-placeholder-list">
-            <p class="tab-placeholder-text">暂无内容</p>
+            <p class="tab-placeholder-text">{{ t('empty_content') }}</p>
           </div>
         </div>
 
@@ -1570,7 +1573,7 @@ watch(activeTab, (tab) => {
                 class="item-card"
               />
               <div class="card-actions-bar">
-                <button class="card-action-btn card-delete-btn" @click.stop="unlikeShare(share.share_id, $event)">移除</button>
+                <button class="card-action-btn card-delete-btn" @click.stop="unlikeShare(share.share_id, $event)">{{ t('btn_remove') }}</button>
               </div>
             </div>
           </template>
@@ -1579,7 +1582,7 @@ watch(activeTab, (tab) => {
             <div class="dummy-card"></div>
           </div>
           <div v-else class="empty-placeholder-list">
-            <p class="tab-placeholder-text">还没有点赞过的回忆</p>
+            <p class="tab-placeholder-text">{{ t('empty_liked') }}</p>
           </div>
         </div>
 
@@ -1599,7 +1602,7 @@ watch(activeTab, (tab) => {
             <div class="dummy-card"></div>
           </div>
           <div v-else class="empty-placeholder-list">
-            <p class="tab-placeholder-text">暂无群组</p>
+            <p class="tab-placeholder-text">{{ t('empty_groups') }}</p>
           </div>
         </div>
 
@@ -1608,12 +1611,12 @@ watch(activeTab, (tab) => {
 
       <div v-if="currentView === 'UPLOAD' && reportStore.pendingGroupId" class="pending-group-notice">
         <span class="pending-group-icon"><SvgIcon name="group" size="1.2em" /></span>
-        正在为「{{ reportStore.pendingGroupName || '画匣子' }}」创建你的画匣子
+        {{ langStore.lang === 'en' ? `Creating your memory for "${reportStore.pendingGroupName || 'Group'}"` : `正在为「${reportStore.pendingGroupName || '画匣子'}」创建你的画匣子` }}
         <input
           v-model="reportStore.authorDisplayName"
           class="author-name-input"
           type="text"
-          placeholder="署名（留空则显示用户名）"
+          :placeholder="t('author_placeholder')"
           maxlength="30"
         />
       </div>
@@ -1627,32 +1630,32 @@ watch(activeTab, (tab) => {
             class="upload-pill"
             :class="{ active: reportStore.originalQuality }"
             @click="reportStore.originalQuality = !reportStore.originalQuality; if (reportStore.originalQuality) fetchOriginalQualityUsage()"
-          ><SvgIcon name="image" size="1em" /> 原图模式</button>
+          ><SvgIcon name="image" size="1em" /> {{ t('pill_original_mode') }}</button>
         </div>
         <span v-if="reportStore.originalQuality && originalQualityUsage" class="upload-settings-usage">
-          今日剩余 {{ originalQualityUsage.limit - originalQualityUsage.used_today }}/{{ originalQualityUsage.limit }} 次
+          {{ t('settings_usage_hint') }} {{ originalQualityUsage.limit - originalQualityUsage.used_today }}/{{ originalQualityUsage.limit }} {{ t('settings_usage_unit') }}
         </span>
       </div>
 
       <!-- 上传页：更多玩法 -->
       <div v-if="currentView === 'UPLOAD'" class="upload-more-modes-wrapper" :class="themeStore.isDark ? 'is-dark' : 'is-light'">
         <button class="upload-more-modes-toggle" @click="showUploadMoreModes = !showUploadMoreModes">
-          <span>更多玩法</span>
+          <span>{{ t('btn_more_modes') }}</span>
           <svg class="upload-more-modes-arrow" :class="{ open: showUploadMoreModes }" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 8 10 12 14 8"/></svg>
         </button>
         <div v-if="showUploadMoreModes" class="upload-more-modes-list">
           <button class="upload-mode-item" @click="startNfcMode">
             <span class="upload-mode-icon"><SvgIcon name="phone" size="1.3rem" /></span>
             <div class="upload-mode-info">
-              <span class="upload-mode-name">NFC 视频 / 音频 / 文件</span>
-              <span class="upload-mode-desc">上传文件获得专属直链，NFC 贴纸碰一碰即播放</span>
+              <span class="upload-mode-name">{{ t('upload_nfc_name') }}</span>
+              <span class="upload-mode-desc">{{ t('upload_nfc_desc') }}</span>
             </div>
           </button>
           <button class="upload-mode-item" @click="startCoupletGame">
             <span class="upload-mode-icon"><SvgIcon name="red-envelope" size="1.3rem" /></span>
             <div class="upload-mode-info">
-              <span class="upload-mode-name">对联默契挑战</span>
-              <span class="upload-mode-desc">和好友各填半联，AI 生成你们的专属春联</span>
+              <span class="upload-mode-name">{{ t('upload_couplet_name') }}</span>
+              <span class="upload-mode-desc">{{ t('upload_couplet_desc') }}</span>
             </div>
           </button>
         </div>
@@ -1676,7 +1679,7 @@ watch(activeTab, (tab) => {
               <button v-for="mode in (['text', 'record'] as InputMode[])" :key="mode"
                 @click="inputMode = mode" :class="{ 'active': inputMode === mode }" class="tab-btn"
                 :disabled="asrLoading || isRecording">
-                {{ mode === 'text' ? '打字' : '录音' }}
+                {{ mode === 'text' ? t('input_text') : t('input_record') }}
               </button>
             </nav>
             <!-- 录音控制区 —— 紧靠标签右侧 -->
@@ -1684,18 +1687,18 @@ watch(activeTab, (tab) => {
               <template v-if="isRecording">
                 <span class="rec-live-dot"></span>
                 <span class="rec-timer">{{ formatRecordingTime(recordingTime) }}</span>
-                <button class="rec-action-btn" @click="stopRecording">停止</button>
+                <button class="rec-action-btn" @click="stopRecording">{{ t('btn_stop') }}</button>
               </template>
               <template v-else-if="asrLoading">
                 <span class="asr-inline-pulse"></span>
-                <span class="rec-status-text">转写中</span>
+                <span class="rec-status-text">{{ t('text_transcribing') }}</span>
               </template>
               <template v-else-if="recordingCompleted">
-                <span class="rec-done-text"><SvgIcon name="check" size="1em" /> 完成</span>
-                <button class="rec-action-btn rec-rerecord" @click="startRecording">+ 追加录音</button>
+                <span class="rec-done-text"><SvgIcon name="check" size="1em" /> {{ t('text_done') }}</span>
+                <button class="rec-action-btn rec-rerecord" @click="startRecording">{{ t('btn_add_recording') }}</button>
               </template>
               <template v-else-if="textContent">
-                <button class="rec-action-btn rec-rerecord" @click="startRecording">+ 追加录音</button>
+                <button class="rec-action-btn rec-rerecord" @click="startRecording">{{ t('btn_add_recording') }}</button>
               </template>
             </div>
           </div>
@@ -1717,7 +1720,7 @@ watch(activeTab, (tab) => {
             <!-- ASR 转写加载条 -->
             <div v-if="asrLoading" class="asr-loading-bar">
               <span class="dot-pulse"></span>
-              <span class="asr-loading-text">正在转写语音...</span>
+              <span class="asr-loading-text">{{ t('asr_loading') }}</span>
             </div>
             <!-- 段落着色编辑器（v-show 保持 ref 始终可用） -->
             <div
@@ -1728,7 +1731,7 @@ watch(activeTab, (tab) => {
               :class="{ 'editor-disabled': asrLoading || styleLoading }"
               @input="onSegmentEditorInput"
               @paste.prevent="onEditorPaste"
-              :data-placeholder="asrLoading ? '' : '此刻在想什么？写点碎碎念吧...'"
+              :data-placeholder="asrLoading ? '' : t('placeholder_text')"
             ></div>
           </div>
 
@@ -1743,7 +1746,7 @@ watch(activeTab, (tab) => {
                   @click="styleDropdownOpen = !styleDropdownOpen"
                 >
                   <span class="style-dropdown-label">
-                    文风：{{ activeStyle ? STYLE_LABELS[activeStyle] : '原文' }}
+                    {{ t('style_label') }}{{ activeStyle ? STYLE_LABELS[activeStyle] : t('style_original') }}
                   </span>
                   <span v-if="styleLoading" class="btn-spinner"></span>
                   <span v-else class="style-dropdown-chevron">{{ styleDropdownOpen ? '▲' : '▼' }}</span>
@@ -1753,7 +1756,7 @@ watch(activeTab, (tab) => {
                     class="style-dropdown-item"
                     :class="{ active: !activeStyle }"
                     @click="switchToOriginal(); styleDropdownOpen = false"
-                  >原文</button>
+                  >{{ t('style_original') }}</button>
                   <button
                     v-for="style in (['家书','独白','给兄弟','给闺蜜'] as StyleKey[])"
                     :key="style"
@@ -1770,47 +1773,47 @@ watch(activeTab, (tab) => {
                   class="settings-gear-btn"
                   :class="{ 'has-changes': reportStore.originalQuality || !reportStore.autoPlayAudio }"
                   @click="settingsPanelOpen = !settingsPanelOpen; if (settingsPanelOpen) fetchOriginalQualityUsage()"
-                  title="画匣子设置"
+                  :title="t('settings_title')"
                 ><SvgIcon name="gear" size="1.1em" /></button>
 
                 <!-- 设置面板 popover -->
                 <div v-if="settingsPanelOpen" class="settings-backdrop" @click="settingsPanelOpen = false"></div>
                 <div v-if="settingsPanelOpen" class="settings-panel">
-                  <div class="settings-panel-title">画匣子设置</div>
+                  <div class="settings-panel-title">{{ t('settings_title') }}</div>
 
                   <!-- 原图模式 -->
                   <label class="settings-toggle-row">
-                    <span class="settings-label">原图模式</span>
+                    <span class="settings-label">{{ t('settings_original_mode') }}</span>
                     <input type="checkbox" v-model="reportStore.originalQuality" class="settings-checkbox">
                     <span class="settings-toggle-track" :class="{ on: reportStore.originalQuality }">
                       <span class="settings-toggle-thumb"></span>
                     </span>
                   </label>
                   <div class="settings-hint">
-                    图片不压缩（≤20MB），视频保持原码率（≤100MB）
+                    {{ t('settings_original_hint') }}
                     <template v-if="originalQualityUsage">
-                      <br>今日剩余 <strong>{{ originalQualityUsage.limit - originalQualityUsage.used_today }}</strong>/{{ originalQualityUsage.limit }} 次
+                      <br>{{ t('settings_usage_hint') }} <strong>{{ originalQualityUsage.limit - originalQualityUsage.used_today }}</strong>/{{ originalQualityUsage.limit }} {{ t('settings_usage_unit') }}
                     </template>
                   </div>
 
                   <!-- 语音自动播放 -->
                   <label class="settings-toggle-row">
-                    <span class="settings-label">语音自动播放</span>
+                    <span class="settings-label">{{ t('settings_auto_audio') }}</span>
                     <input type="checkbox" v-model="reportStore.autoPlayAudio" class="settings-checkbox">
                     <span class="settings-toggle-track" :class="{ on: reportStore.autoPlayAudio }">
                       <span class="settings-toggle-thumb"></span>
                     </span>
                   </label>
-                  <div class="settings-hint">关闭后播放页不自动播放语音</div>
+                  <div class="settings-hint">{{ t('settings_auto_audio_hint') }}</div>
 
                   <!-- 模板选择 -->
                   <div class="settings-template-section">
-                    <span class="settings-label">模板偏好</span>
+                    <span class="settings-label">{{ t('settings_template') }}</span>
                     <div class="template-pill-row" style="margin-top: 6px;">
-                      <button class="template-pill" :class="{ active: !selectedTemplate }" @click="selectedTemplate = null">自动</button>
-                      <button v-for="t in (['food','work','sports','entertainment','hobby','reflection','pixel_surf'] as const)" :key="t"
-                        class="template-pill" :class="{ active: selectedTemplate === t }" @click="selectedTemplate = t as any"
-                      >{{ { food:'美食',work:'工作',sports:'运动',entertainment:'娱乐',hobby:'爱好',reflection:'随想',pixel_surf:'像素冲浪' }[t] }}</button>
+                      <button class="template-pill" :class="{ active: !selectedTemplate }" @click="selectedTemplate = null">{{ t('template_auto') }}</button>
+                      <button v-for="tmpl in (['food','work','sports','entertainment','hobby','reflection','pixel_surf'] as const)" :key="tmpl"
+                        class="template-pill" :class="{ active: selectedTemplate === tmpl }" @click="selectedTemplate = tmpl as any"
+                      >{{ t(('template_' + tmpl) as Parameters<typeof t>[0]) }}</button>
                     </div>
                   </div>
                 </div>
@@ -1824,28 +1827,28 @@ watch(activeTab, (tab) => {
 
         <!-- ── 文件夹选择 ── -->
         <div class="folder-picker-section">
-          <span class="style-section-label">保存到</span>
+          <span class="style-section-label">{{ t('save_to') }}</span>
           <div class="folder-picker-row">
             <!-- 仅我的画匣子（无群组时默认，有 pendingGroup 时可选） -->
             <button
               class="folder-pill"
               :class="{ active: !reportStore.pendingGroupId || folderMode === 'personal' }"
               @click="folderMode = 'personal'; reportStore.pendingGroupId = null; reportStore.personalPinned = false"
-            >我的画匣子</button>
+            >{{ t('folder_personal') }}</button>
             <!-- 仅群组（有 pendingGroup 时显示） -->
             <button
               v-if="pendingGroupForPicker"
               class="folder-pill"
               :class="{ active: folderMode === 'group' }"
               @click="folderMode = 'group'; reportStore.personalPinned = false"
-            >仅 {{ pendingGroupForPicker }}</button>
+            >{{ langStore.lang === 'en' ? pendingGroupForPicker + ' only' : '仅 ' + pendingGroupForPicker }}</button>
             <!-- 两边都放（有 pendingGroup 时显示） -->
             <button
               v-if="pendingGroupForPicker"
               class="folder-pill"
               :class="{ active: folderMode === 'both' }"
               @click="folderMode = 'both'; reportStore.personalPinned = true"
-            >两边都放</button>
+            >{{ t('folder_both') }}</button>
             <!-- 选择放入某群组（无 pendingGroup 时，用户主动选择） -->
             <template v-if="!reportStore.pendingGroupId && myGroups.length > 0">
               <select
@@ -1853,7 +1856,7 @@ watch(activeTab, (tab) => {
                 v-model="selectedGroupForFolder"
                 @change="onFolderGroupChange"
               >
-                <option value="">+ 放进群组（可选）</option>
+                <option value="">{{ t('folder_group_placeholder') }}</option>
                 <option v-for="g in myGroups" :key="g.group_id" :value="g.group_id">{{ g.group_name }}</option>
               </select>
               <template v-if="selectedGroupForFolder">
@@ -1861,12 +1864,12 @@ watch(activeTab, (tab) => {
                   class="folder-pill"
                   :class="{ active: folderMode === 'group' }"
                   @click="folderMode = 'group'; reportStore.personalPinned = false"
-                >仅该群组</button>
+                >{{ t('folder_only_this_group') }}</button>
                 <button
                   class="folder-pill"
                   :class="{ active: folderMode === 'both' }"
                   @click="folderMode = 'both'; reportStore.personalPinned = true"
-                >两边都放</button>
+                >{{ t('folder_both') }}</button>
               </template>
             </template>
           </div>
@@ -1875,8 +1878,8 @@ watch(activeTab, (tab) => {
         <footer class="compose-footer-actions">
           <div v-if="isVideoUploading" class="video-uploading-hint">
             <div class="video-upload-status-row">
-              <span><SvgIcon :name="videoUploadProgress !== null ? 'upload' : 'gear'" size="1em" /> {{ videoUploadProgress !== null ? `视频上传中 ${videoUploadProgress}%` : '视频转码中...' }}</span>
-              <span class="upload-no-close">请勿关闭页面</span>
+              <span><SvgIcon :name="videoUploadProgress !== null ? 'upload' : 'gear'" size="1em" /> {{ videoUploadProgress !== null ? `${t('video_uploading')} ${videoUploadProgress}%` : t('video_transcoding') }}</span>
+              <span class="upload-no-close">{{ t('no_close_page') }}</span>
             </div>
             <div v-if="videoUploadProgress !== null" class="video-upload-progress-track">
               <div class="video-upload-progress-fill" :style="{ width: videoUploadProgress + '%' }"></div>
@@ -1886,10 +1889,10 @@ watch(activeTab, (tab) => {
             {{ videoCompressionInfo }}
           </div>
           <div v-if="isGenerating && showMediaHint" class="media-hint-text">
-            媒体较多，处理需要一点时间～
+            {{ t('media_hint') }}
           </div>
           <button @click="handleFinish" :disabled="isGenerating || styleLoading || isRecording || asrLoading || isVideoUploading || videoUploadFailed" class="submit-finish-btn">
-            {{ isVideoUploading ? '视频处理中...' : videoUploadFailed ? '视频上传失败' : isRecording ? '录音中...' : asrLoading ? '转写中...' : styleLoading ? '文风处理中...' : isGenerating ? '回忆中...' : '完成' }}
+            {{ isVideoUploading ? t('btn_video_processing') : videoUploadFailed ? t('btn_video_failed') : isRecording ? t('btn_recording') : asrLoading ? t('btn_transcribing_btn') : styleLoading ? t('btn_style_processing') : isGenerating ? t('btn_generating') : t('btn_finish') }}
           </button>
         </footer>
       </main>
@@ -1913,7 +1916,7 @@ watch(activeTab, (tab) => {
           style="width: 100%;"
         ></audio>
         <div v-else style="text-align: center; padding: 2rem;">
-          <a :href="nfcPlayingUrl" target="_blank" rel="noopener" style="color: #4361ee; font-weight: 600; text-decoration: none;">下载文件</a>
+          <a :href="nfcPlayingUrl" target="_blank" rel="noopener" style="color: #4361ee; font-weight: 600; text-decoration: none;">{{ t('nfc_download') }}</a>
         </div>
       </div>
     </div>
@@ -1930,12 +1933,12 @@ watch(activeTab, (tab) => {
     <!-- 删除画匣子确认对话框 -->
     <div v-if="deleteConfirmId" class="delete-modal-overlay" @click.self="cancelDeleteShare">
       <div class="delete-dialog">
-        <h3>删除画匣子</h3>
-        <p>确定要删除这条画匣子吗？此操作不可撤销。</p>
+        <h3>{{ t('delete_title') }}</h3>
+        <p>{{ t('delete_confirm_text') }}</p>
         <div class="delete-dialog-actions">
-          <button @click="cancelDeleteShare" class="delete-cancel-btn">取消</button>
+          <button @click="cancelDeleteShare" class="delete-cancel-btn">{{ t('btn_cancel') }}</button>
           <button @click="executeDeleteShare" class="delete-confirm-btn" :disabled="isDeleting">
-            {{ isDeleting ? '删除中...' : '确认删除' }}
+            {{ isDeleting ? t('btn_deleting') : t('btn_confirm_delete') }}
           </button>
         </div>
       </div>
@@ -1944,13 +1947,13 @@ watch(activeTab, (tab) => {
     <!-- 删除群组画匣子确认对话框 -->
     <div v-if="deleteConfirmGroupId" class="delete-modal-overlay" @click.self="cancelDeleteGroup">
       <div class="delete-dialog">
-        <h3>{{ isGroupCreator ? '解散群组' : '删除我的画匣子' }}</h3>
-        <p v-if="isGroupCreator">确定要删除并解散这个群组吗？群组里你自己的画匣子将被删除，此操作不可撤销。</p>
-        <p v-else>确定要删除你在这个群组中的画匣子吗？仅删除你自己的部分，群组其他成员的画匣子不受影响。此操作不可撤销。</p>
+        <h3>{{ isGroupCreator ? t('delete_group_title_creator') : t('delete_group_title_member') }}</h3>
+        <p v-if="isGroupCreator">{{ t('delete_group_creator_text') }}</p>
+        <p v-else>{{ t('delete_group_member_text') }}</p>
         <div class="delete-dialog-actions">
-          <button @click="cancelDeleteGroup" class="delete-cancel-btn">取消</button>
+          <button @click="cancelDeleteGroup" class="delete-cancel-btn">{{ t('btn_cancel') }}</button>
           <button @click="executeDeleteMyGroupShare" class="delete-confirm-btn" :disabled="isDeleting">
-            {{ isDeleting ? '删除中...' : '确认删除' }}
+            {{ isDeleting ? t('btn_deleting') : t('btn_confirm_delete') }}
           </button>
         </div>
       </div>
