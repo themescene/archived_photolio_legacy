@@ -2,9 +2,13 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useThemeStore } from '@/stores/theme'
+import { useLangStore } from '@/stores/lang'
 
 const route = useRoute()
 const themeStore = useThemeStore()
+const langStore = useLangStore()
+const t = (key: Parameters<typeof langStore.t>[0]) => langStore.t(key)
+const tf = (key: Parameters<typeof langStore.tf>[0], ...args: (string | number)[]) => langStore.tf(key, ...args)
 
 // 对联数据
 const coupletData = ref({
@@ -61,13 +65,13 @@ onMounted(async () => {
     loading.value = true
     const response = await fetch(`/api/share/${shareId}`)
     if (!response.ok) {
-      throw new Error('获取对联数据失败')
+      throw new Error(t('cdv_fetch_failed'))
     }
 
     const result = await response.json()
     console.log('API响应状态:', result.status)
     if (result.status !== 'success') {
-      throw new Error(`API返回错误: ${result.message || '未知错误'}`)
+      throw new Error(tf('cdv_api_error', result.message || t('sm_unknown_error')))
     }
 
     const report = result.data.report
@@ -120,7 +124,7 @@ onMounted(async () => {
     // 启动自动轮播
     startAutoPlay()
   } catch (err: any) {
-    error.value = err.message || '加载失败'
+    error.value = err.message || t('sm_load_failed')
     console.error('加载对联数据失败:', err)
   } finally {
     loading.value = false
@@ -139,7 +143,7 @@ onUnmounted(() => {
     <div v-if="loading" class="loading-overlay">
       <div class="loading-content">
         <div class="spinner"></div>
-        <p class="loading-text">加载中...</p>
+        <p class="loading-text">{{ t('sm_loading') }}</p>
       </div>
     </div>
 

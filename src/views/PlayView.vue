@@ -3,6 +3,8 @@ import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { useReportStore } from '@/stores/report'
 import { useAuthStore } from '@/stores/auth'
+import { useThemeStore } from '@/stores/theme'
+import { useLangStore } from '@/stores/lang'
 import { usePlayer } from '@/composables/usePlayer'
 import { useShareExport } from '@/composables/useShareExport'
 import ShareModal from '@/components/ShareModal.vue'
@@ -17,6 +19,10 @@ import iconUnmute from '@/assets/icon-unmute.svg'
 const router = useRouter()
 const reportStore = useReportStore()
 const authStore = useAuthStore()
+const themeStore = useThemeStore()
+const langStore = useLangStore()
+const t = (key: Parameters<typeof langStore.t>[0]) => langStore.t(key)
+const tf = (key: Parameters<typeof langStore.tf>[0], ...args: (string | number)[]) => langStore.tf(key, ...args)
 
 const reportData = ref(reportStore.reportData)
 const {
@@ -258,7 +264,7 @@ const handleStartPlay = async () => {
   if (!authStore.isLoggedIn) {
     linkCopiedForPrompt.value = false
     if (fullShareUrl.value) {
-      const text = fullShareUrl.value + SHARE_MSG
+      const text = fullShareUrl.value + t('play_share_msg')
       try {
         await navigator.clipboard.writeText(text)
         linkCopiedForPrompt.value = true
@@ -409,7 +415,7 @@ const autoSaveShare = async () => {
       await fetchGroupMemories(gid)
     }
   } catch (error) {
-    shareError.value = '保存失败，请稍后重试'
+    shareError.value = t('play_save_failed')
     console.error('自动保存分享失败:', error)
   } finally {
     isSaving.value = false
@@ -427,11 +433,9 @@ const sendToFriend = async () => {
   await exportShare('view', fullShareUrl.value)
 }
 
-const SHARE_MSG = `\n\n亲爱的朋友：\n\n新年快乐！好久不见，十分想念，不知道你近来如何？\n\n辞旧迎新之际，我把这一年的回忆做成了"记忆海报"分享给你 ，也想看看你这一年过得怎么样？\n\n看一看：点开链接，阅览由 AI 辅助生成的记忆描写，重温那些跃然纸上的时光 。`
-
 const copyLink = async () => {
   if (!fullShareUrl.value) return
-  const text = fullShareUrl.value + SHARE_MSG
+  const text = fullShareUrl.value + t('play_share_msg')
   try {
     await navigator.clipboard.writeText(text)
     copySuccess.value = true
@@ -491,12 +495,12 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="play-container">
+  <div class="play-container" :class="themeStore.isDark ? 'is-dark' : 'is-light'">
 
     <!-- 原图模式提示 -->
     <Transition name="fade">
       <div v-if="showOriginalQualityTip" class="original-quality-tip" @click="showOriginalQualityTip = false">
-        已开启原图模式，加载可能较慢，请保持网络通畅
+        {{ t('play_hd_tip') }}
       </div>
     </Transition>
 
@@ -512,27 +516,27 @@ onMounted(() => {
           </svg>
         </button>
         <div class="cover-content">
-          <h1 class="cover-title">{{ reportStore.reportData?.report_title || '即将开始...' }}</h1>
+          <h1 class="cover-title">{{ reportStore.reportData?.report_title || t('play_starting') }}</h1>
           <button @click="handleStartPlay" class="start-button"
             :class="{ loading: reportStore.isProcessing }"
             :disabled="reportStore.isProcessing">
             <span v-if="!reportStore.isProcessing" class="play-icon">▶</span>
             <span v-else class="loading-spinner"></span>
-            <span>{{ reportStore.isProcessing ? '正在整理回忆中...' : '开启回忆之旅' }}</span>
+            <span>{{ reportStore.isProcessing ? t('play_preparing') : t('play_start_btn') }}</span>
           </button>
           <div class="share-section" v-if="shareInfo">
             <div class="share-action-row">
-              <button @click="openShareModal('edit')" class="share-btn share-btn-edit">编辑内容</button>
-              <button @click="sendToFriend" class="share-btn" :disabled="isExporting">{{ isExporting ? '生成中…' : '发送给朋友' }}</button>
-              <button @click="showInviteEditModal = true" class="share-btn share-btn-secondary">邀请TA共创</button>
+              <button @click="openShareModal('edit')" class="share-btn share-btn-edit">{{ t('play_edit') }}</button>
+              <button @click="sendToFriend" class="share-btn" :disabled="isExporting">{{ isExporting ? t('play_generating') : t('play_send_friend') }}</button>
+              <button @click="showInviteEditModal = true" class="share-btn share-btn-secondary">{{ t('play_invite_cocreate') }}</button>
             </div>
           </div>
           <div class="share-section" v-else-if="isSaving">
-            <p class="share-status">正在生成分享链接...</p>
+            <p class="share-status">{{ t('play_saving_link') }}</p>
           </div>
           <div class="share-section" v-else-if="shareError">
             <p class="share-error">{{ shareError }}</p>
-            <button @click="autoSaveShare" class="share-btn">重试</button>
+            <button @click="autoSaveShare" class="share-btn">{{ t('play_retry') }}</button>
           </div>
         </div>
       </div>
@@ -578,14 +582,14 @@ onMounted(() => {
                     <div class="video-in-slot android-wechat-video-wrapper" @click.stop="openVideoInBrowser">
                       <img v-if="currentVideoPoster" :src="currentVideoPoster" class="android-wechat-poster-img" />
                       <div v-else class="android-wechat-poster-placeholder"></div>
-                      <div class="android-wechat-play-overlay"><span class="android-wechat-play-btn">▶ 点击在浏览器播放</span></div>
+                      <div class="android-wechat-play-overlay"><span class="android-wechat-play-btn">{{ t('play_browser_play') }}</span></div>
                     </div>
                   </template>
                   <template v-else>
                     <video v-show="!isCurrentVideoErrored" :key="currentImageUrl" class="video-in-slot" :src="currentImageUrl" :poster="currentVideoPoster" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline webkit-playsinline x5-playsinline x5-video-player-type="h5-page" @ended="handleVideoEnded" @loadeddata="onInlineVideoLoadedData" @loadedmetadata="onVideoMetadata" @error="handleVideoError" />
                     <div v-if="isCurrentVideoErrored" class="video-in-slot video-load-error">
                       <img v-if="currentVideoPoster" :src="currentVideoPoster" class="android-wechat-poster-img" />
-                      <button @click.stop="enterVideoFullscreen" class="video-error-play-btn">格式不支持，点击全屏播放</button>
+                      <button @click.stop="enterVideoFullscreen" class="video-error-play-btn">{{ t('play_format_error') }}</button>
                     </div>
                     <div v-if="inlineAutoplayBlocked && !isCurrentVideoErrored" class="video-in-slot video-autoplay-overlay" @click.stop="manualPlayInline">
                       <span class="video-autoplay-play-btn">▶</span>
@@ -594,7 +598,7 @@ onMounted(() => {
                 </template>
               </component>
               <div v-if="currentShareAuthorName" class="episode-author-badge">
-                作者：{{ currentShareAuthorName }}
+                {{ t('play_author') }}{{ currentShareAuthorName }}
               </div>
             </div>
           </Transition>
@@ -644,14 +648,14 @@ onMounted(() => {
                   <div class="video-in-slot android-wechat-video-wrapper" @click.stop="openVideoInBrowser">
                     <img v-if="currentVideoPoster" :src="currentVideoPoster" class="android-wechat-poster-img" />
                     <div v-else class="android-wechat-poster-placeholder"></div>
-                    <div class="android-wechat-play-overlay"><span class="android-wechat-play-btn">▶ 点击在浏览器播放</span></div>
+                    <div class="android-wechat-play-overlay"><span class="android-wechat-play-btn">{{ t('play_browser_play') }}</span></div>
                   </div>
                 </template>
                 <template v-else>
                   <video v-show="!isCurrentVideoErrored" :key="currentImageUrl" class="video-in-slot" :src="currentImageUrl" :poster="currentVideoPoster" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline webkit-playsinline x5-playsinline x5-video-player-type="h5-page" @click.stop @ended="handleVideoEnded" @loadeddata="onInlineVideoLoadedData" @loadedmetadata="onVideoMetadata" @error="handleVideoError" />
                   <div v-if="isCurrentVideoErrored" class="video-in-slot video-load-error">
                     <img v-if="currentVideoPoster" :src="currentVideoPoster" class="android-wechat-poster-img" />
-                    <button @click.stop="enterVideoFullscreen" class="video-error-play-btn">格式不支持，点击全屏播放</button>
+                    <button @click.stop="enterVideoFullscreen" class="video-error-play-btn">{{ t('play_format_error') }}</button>
                   </div>
                   <div v-if="inlineAutoplayBlocked && !isCurrentVideoErrored" class="video-in-slot video-autoplay-overlay" @click.stop="manualPlayInline">
                     <span class="video-autoplay-play-btn">▶</span>
@@ -663,7 +667,7 @@ onMounted(() => {
               </template>
             </component>
             <div v-if="currentShareAuthorName" class="episode-author-badge">
-              作者：{{ currentShareAuthorName }}
+              {{ t('play_author') }}{{ currentShareAuthorName }}
             </div>
           </div>
         </Transition>
@@ -691,13 +695,13 @@ onMounted(() => {
         <!-- 指示器行：仅多章/段时显示 -->
         <div v-if="isGroupMode || totalEpisodes > 1 || playableImages.length > 1" class="ctrl-indicators">
           <span v-if="isGroupMode" class="episode-ind">
-            第 {{ currentGroupChapterIndex }} / {{ groupMemories.length }} 章
+            {{ tf('play_chapter', currentGroupChapterIndex, groupMemories.length) }}
           </span>
           <span v-else-if="totalEpisodes > 1" class="episode-ind">
-            第 {{ currentEpisodeIndex + 1 }} / {{ totalEpisodes }} 段
+            {{ tf('play_part', currentEpisodeIndex + 1, totalEpisodes) }}
           </span>
           <span v-if="playableImages.length > 1" class="img-ind">
-            图 {{ currentImageIndex + 1 }} / {{ playableImages.length }}
+            {{ tf('play_image', currentImageIndex + 1, playableImages.length) }}
           </span>
         </div>
 
@@ -711,17 +715,17 @@ onMounted(() => {
               :disabled="currentGroupChapterIndex <= 1">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:middle;margin-right:3px">
                 <polygon points="19,5 9,12 19,19"/><rect x="5" y="5" width="2.5" height="14"/>
-              </svg>上一章
+              </svg>{{ t('play_prev_chapter') }}
             </button>
             <button v-if="showPlayButton" @click="togglePlay" class="ctrl-btn play-btn">
-              <span v-if="isPlaying">⏸ 暂停</span>
-              <span v-else>▶ 播放</span>
+              <span v-if="isPlaying">⏸ {{ t('play_pause') }}</span>
+              <span v-else>▶ {{ t('play_play') }}</span>
             </button>
             <button
               @click="navigateToNextChapter"
               class="ctrl-btn nav-btn"
               :disabled="currentGroupChapterIndex >= groupMemories.length">
-              下一章<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:middle;margin-left:3px">
+              {{ t('play_next_chapter') }}<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:middle;margin-left:3px">
                 <polygon points="5,5 15,12 5,19"/><rect x="16.5" y="5" width="2.5" height="14"/>
               </svg>
             </button>
@@ -734,17 +738,17 @@ onMounted(() => {
               :disabled="currentEpisodeIndex === 0">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:middle;margin-right:3px">
                 <polygon points="19,5 9,12 19,19"/><rect x="5" y="5" width="2.5" height="14"/>
-              </svg>上一段
+              </svg>{{ t('play_prev_part') }}
             </button>
             <button v-if="showPlayButton" @click="togglePlay" class="ctrl-btn play-btn">
-              <span v-if="isPlaying">⏸ 暂停</span>
-              <span v-else>▶ 播放</span>
+              <span v-if="isPlaying">⏸ {{ t('play_pause') }}</span>
+              <span v-else>▶ {{ t('play_play') }}</span>
             </button>
             <button v-if="totalEpisodes > 1"
               @click="nextEpisode"
               class="ctrl-btn nav-btn"
               :disabled="currentEpisodeIndex === totalEpisodes - 1">
-              下一段<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:middle;margin-left:3px">
+              {{ t('play_next_part') }}<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:middle;margin-left:3px">
                 <polygon points="5,5 15,12 5,19"/><rect x="16.5" y="5" width="2.5" height="14"/>
               </svg>
             </button>
@@ -753,13 +757,13 @@ onMounted(() => {
 
         <!-- 底部功能行 -->
         <div class="ctrl-footer">
-          <button @click="goBack" class="ctrl-btn back-btn">返回</button>
-          <button v-if="shareInfo" @click="openShareModal('edit')" class="ctrl-btn edit-btn">编辑</button>
+          <button @click="goBack" class="ctrl-btn back-btn">{{ t('play_back') }}</button>
+          <button v-if="shareInfo" @click="openShareModal('edit')" class="ctrl-btn edit-btn">{{ t('play_edit_btn') }}</button>
           <button v-if="shareInfo" @click="showInviteViewModal = true" class="ctrl-btn share-btn-inline">
-            邀 TA 查看
+            {{ t('play_invite_view') }}
           </button>
-          <button v-if="shareInfo" @click="showInviteEditModal = true" class="ctrl-btn share-manage-btn">邀 TA 共创</button>
-          <button v-if="shareInfo && authStore.isLoggedIn" @click="goAddChapter" class="ctrl-btn add-chapter-btn">续写一章</button>
+          <button v-if="shareInfo" @click="showInviteEditModal = true" class="ctrl-btn share-manage-btn">{{ t('play_invite_edit') }}</button>
+          <button v-if="shareInfo && authStore.isLoggedIn" @click="goAddChapter" class="ctrl-btn add-chapter-btn">{{ t('play_add_chapter') }}</button>
         </div>
       </div>
     </div>
@@ -796,11 +800,11 @@ onMounted(() => {
     <Transition name="fade">
       <div v-if="showLoginPrompt" class="login-prompt-overlay">
         <div class="login-prompt-card">
-          <p class="login-prompt-title">登录以保存回忆</p>
-          <p class="login-prompt-sub">{{ linkCopiedForPrompt ? '分享链接已复制到剪切板，' : '' }}登录后可永久保存到画匣子</p>
+          <p class="login-prompt-title">{{ t('play_login_title') }}</p>
+          <p class="login-prompt-sub">{{ linkCopiedForPrompt ? t('play_login_link_copied') : '' }}{{ t('play_login_sub') }}</p>
           <div class="login-prompt-actions">
-            <button @click="goLoginFromPrompt" class="prompt-btn prompt-btn-primary">去登录</button>
-            <button @click="continueWatchFromPrompt" class="prompt-btn prompt-btn-secondary">继续观看</button>
+            <button @click="goLoginFromPrompt" class="prompt-btn prompt-btn-primary">{{ t('play_go_login') }}</button>
+            <button @click="continueWatchFromPrompt" class="prompt-btn prompt-btn-secondary">{{ t('play_continue') }}</button>
           </div>
         </div>
       </div>
@@ -839,7 +843,7 @@ onMounted(() => {
       <div v-if="showChapterPanel && (isGroupMode || reportData?.chapters)" class="chapter-panel-overlay" @click.self="showChapterPanel = false">
         <div class="chapter-panel">
           <div class="chapter-panel-header">
-            <h3>目录</h3>
+            <h3>{{ t('play_contents') }}</h3>
             <button @click="showChapterPanel = false" class="chapter-close-btn"><SvgIcon name="close" size="1.1em" /></button>
           </div>
           <!-- 群组模式：展示 groupMemories -->
@@ -855,7 +859,7 @@ onMounted(() => {
                 <img :src="memory.cover_url" :alt="memory.title" />
               </div>
               <div class="chapter-info">
-                <h4 class="chapter-title">第 {{ idx + 1 }} 章 · {{ memory.title }}</h4>
+                <h4 class="chapter-title">{{ tf('play_chapter_label', idx + 1, memory.title) }}</h4>
                 <p class="chapter-meta">{{ memory.author_name }}</p>
               </div>
             </div>
@@ -1583,5 +1587,51 @@ onMounted(() => {
   .chapter-title {
     font-size: 0.9rem;
   }
+}
+
+/* ====== Dark mode for controls ====== */
+.is-dark .controls {
+  background: rgba(20, 20, 22, 0.98);
+  border-top-color: rgba(255,255,255,0.06);
+}
+.is-dark .ctrl-btn {
+  background: rgba(255,255,255,0.06);
+  border-color: rgba(255,255,255,0.12);
+  color: #b0b8c4;
+}
+.is-dark .ctrl-btn:hover:not(:disabled) {
+  background: rgba(255,255,255,0.12);
+  color: #e0e0e0;
+}
+.is-dark .play-btn {
+  background: rgba(102,126,234,0.7);
+  border-color: rgba(102,126,234,0.8);
+  color: white;
+}
+.is-dark .play-btn:hover:not(:disabled) { background: rgba(102,126,234,0.9); }
+.is-dark .episode-ind {
+  color: #b0b8c4;
+  background: rgba(102,126,234,0.15);
+}
+.is-dark .img-ind { color: rgba(255,255,255,0.4); }
+.is-dark .edit-btn {
+  background: rgba(245,158,11,0.15);
+  border-color: rgba(245,158,11,0.3);
+  color: #f0a030;
+}
+.is-dark .share-btn-inline {
+  background: rgba(102,126,234,0.12);
+  border-color: rgba(102,126,234,0.3);
+  color: #8a9ff0;
+}
+.is-dark .share-manage-btn {
+  background: rgba(16,185,129,0.12);
+  border-color: rgba(16,185,129,0.3);
+  color: #34d399;
+}
+.is-dark .add-chapter-btn {
+  background: rgba(102,126,234,0.12);
+  border-color: rgba(102,126,234,0.3);
+  color: #8a9ff0;
 }
 </style>

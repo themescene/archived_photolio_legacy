@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useLightbox } from '@/composables/useLightbox'
+import { useThemeStore } from '@/stores/theme'
+import { useLangStore } from '@/stores/lang'
+
+const themeStore = useThemeStore()
+const langStore = useLangStore()
+const t = (key: Parameters<typeof langStore.t>[0]) => langStore.t(key)
 
 interface Props {
   h1: string; h2?: string; body?: string; images?: string[]
@@ -20,7 +26,7 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
 </script>
 
 <template>
-  <div class="card sports-card" :class="isLandscape ? 'landscape' : 'portrait'">
+  <div class="card sports-card" :class="[isLandscape ? 'landscape' : 'portrait', themeStore.isDark ? 'is-dark' : 'is-light']">
     <div class="image-section" @click="openLb(currentImage)">
       <img :src="currentImage" class="card-img" alt="" loading="lazy" />
       <slot name="image-overlay" />
@@ -30,9 +36,9 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
       <div class="bg-number">01</div>
       <div class="content">
         <div class="sport-header">
-          <span class="sport-label">运动</span>
+          <span class="sport-label">{{ t('tpl_sports_label') }}</span>
           <span class="sport-slash">/</span>
-          <span class="sport-sub">记录</span>
+          <span class="sport-sub">{{ t('tpl_sports_sub') }}</span>
         </div>
         <h1 class="main-title">{{ h1 }}</h1>
         <div class="heavy-rule"></div>
@@ -180,6 +186,17 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
 .stat-bars span:nth-child(1) { width: 78%; }
 .stat-bars span:nth-child(2) { width: 52%; opacity: 0.55; }
 .stat-bars span:nth-child(3) { width: 64%; opacity: 0.3; }
+
+/* ====== Dark mode ====== */
+.card.is-dark .text-section { background: #1a1212; border-left-color: #d94940; }
+.card.is-dark .bg-number { color: rgba(255,255,255,0.04); }
+.card.is-dark .main-title { color: #e0e0e0; }
+.card.is-dark .subtitle-text { color: #b0b8c4; }
+.card.is-dark .body-text { color: #8a94a0; }
+.card.is-dark .sport-sub { color: #777; }
+.card.is-dark .sport-slash { color: #555; }
+.card.is-dark .heavy-rule { background: linear-gradient(to right, #d94940, #6b3330, transparent); }
+.card.is-dark .stat-bars span { background: linear-gradient(to right, #d94940, #6b3330); }
 
 .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,0.92); z-index: 9999; display: flex; align-items: center; justify-content: center; touch-action: none; }
 .lb-img { object-fit: contain; max-width: 95vw; max-height: 95vh; display: block; }

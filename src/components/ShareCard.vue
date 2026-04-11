@@ -15,6 +15,7 @@ interface Props {
   episodes: EpisodeSlice[]   // 支持单 / 多 episode（合并报告）
   qrDataUrl: string
   inviteType: 'view' | 'edit'
+  lang?: 'zh' | 'en'
 }
 
 const props = defineProps<Props>()
@@ -31,12 +32,18 @@ const THEMES: Record<TemplateType, ThemeConfig> = {
   pixel_surf:    { bg: '#ffffff', text: '#1d2129', accent: '#4361ee' },
 }
 
-const INVITE_TEXTS: Record<'view' | 'edit', [string, string]> = {
-  view: ['扫码查看我的共同回忆', '愿我们都不负这一年时光。'],
-  edit: ['邀你共创共同回忆，扫码加入编辑', '一起记录这一年，属于我们的故事。'],
+const INVITE_TEXTS: Record<'zh' | 'en', Record<'view' | 'edit', [string, string, string]>> = {
+  zh: {
+    view: ['扫码查看我们的共同时光', '点开链接，重温那些珍贵瞬间。', '画匣子 · 共同时光'],
+    edit: ['邀你加入，一起记录共同时光', '扫码加入，留下你的故事。', '画匣子 · 共同时光'],
+  },
+  en: {
+    view: ['Scan to view our shared moments', 'Tap the link to relive those memories.', 'Photolio · Shared Moments'],
+    edit: ['Join me to co-create shared moments', 'Scan to join and add your story.', 'Photolio · Shared Moments'],
+  },
 }
 
-const inviteLines = computed(() => INVITE_TEXTS[props.inviteType])
+const inviteLines = computed(() => INVITE_TEXTS[props.lang ?? 'zh'][props.inviteType])
 </script>
 
 <template>
@@ -75,7 +82,7 @@ const inviteLines = computed(() => INVITE_TEXTS[props.inviteType])
       <div class="bottom-left">
         <p class="invite-line">{{ inviteLines[0] }}</p>
         <p class="invite-line">{{ inviteLines[1] }}</p>
-        <p class="branding">画匣子 · 共同回忆</p>
+        <p class="branding">{{ inviteLines[2] }}</p>
       </div>
       <div class="bottom-right">
         <img :src="qrDataUrl" width="128" height="128" crossorigin="anonymous" alt="QR Code" />

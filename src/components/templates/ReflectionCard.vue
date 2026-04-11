@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useLightbox } from '@/composables/useLightbox'
+import { useThemeStore } from '@/stores/theme'
+
+const themeStore = useThemeStore()
 
 interface Props {
   h1: string; h2?: string; body?: string; images?: string[]
@@ -20,7 +23,7 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
 </script>
 
 <template>
-  <div class="card reflection-card" :class="isLandscape ? 'landscape' : 'portrait'">
+  <div class="card reflection-card" :class="[isLandscape ? 'landscape' : 'portrait', themeStore.isDark ? 'is-dark' : 'is-light']">
     <div class="image-section" @click="openLb(currentImage)">
       <img :src="currentImage" class="card-img" alt="" loading="lazy" />
       <slot name="image-overlay" />
@@ -85,6 +88,15 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
 .subtitle-text { font-family: 'Noto Serif SC', serif; font-size: 0.95rem; color: #6b7280; line-height: 2; font-weight: 300; letter-spacing: 0.08em; animation: slowFadeIn 3s ease-out 0.5s backwards; }
 .body-text { font-family: 'Noto Serif SC', serif; font-size: 0.88rem; color: #0d1015; line-height: 2; font-weight: 300; letter-spacing: 0.06em; margin-top: 1rem; animation: slowFadeIn 3s ease-out 1s backwards; }
 .signature { font-family: 'Noto Serif SC', serif; font-size: 1.5rem; color: #9ca3af; margin-top: 1.5rem; animation: fadeIn 2s ease-out 1s backwards; }
+
+/* ====== Dark mode ====== */
+.card.is-dark { background: #141618; }
+.card.is-dark .text-section { background: linear-gradient(135deg, #141618 0%, #1a1c20 100%); }
+.card.is-dark .main-title { color: #c8ccd0; }
+.card.is-dark .subtitle-text { color: #8a94a0; }
+.card.is-dark .body-text { color: #c0c4c8; }
+.card.is-dark .signature { color: #555; }
+.card.is-dark .quote-mark { color: rgba(139,92,246,0.25); }
 
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes slowFadeIn { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }

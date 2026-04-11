@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
 import { useReportStore } from '@/stores/report'
+import { useLangStore } from '@/stores/lang'
 import { compressImageForUpload, canSkipCompression } from '@/utils/image'
 import type { ImageAnalysis } from '@/types'
 import { API_BASE } from '@/constants/api'
@@ -34,6 +35,9 @@ const emit = defineEmits<{
 }>()
 
 const reportStore = useReportStore()
+const langStore = useLangStore()
+const t = (key: Parameters<typeof langStore.t>[0]) => langStore.t(key)
+const tf = (key: Parameters<typeof langStore.tf>[0], ...args: (string | number)[]) => langStore.tf(key, ...args)
 
 // Which media is currently shown in the preview
 const activeIndex = ref(0)
@@ -110,10 +114,11 @@ async function analyzeForIndex(index: number, useStore: boolean): Promise<void> 
       const fd = new FormData()
       fd.append('session_id', props.sessionId)
       fd.append('image', media.file)
+      fd.append('lang', langStore.lang)
       const analyzeUrl = reportStore.originalQuality ? `${API_BASE}/analyze-image?original=true` : `${API_BASE}/analyze-image`
       const res = await fetch(analyzeUrl, { method: 'POST', body: fd })
       const j = await res.json()
-      if (j.status !== 'success') throw new Error(j.message || '分析失败')
+      if (j.status !== 'success') throw new Error(j.message || langStore.t('map_analysis_failed'))
       analysis = {
         description: j.data.description || '',
         comment: j.data.comment || '',
@@ -128,7 +133,7 @@ async function analyzeForIndex(index: number, useStore: boolean): Promise<void> 
     analysisCache.value.set(index, analysis)
     emit('analysisChange', analysis)
   } catch (e: any) {
-    analysisError.value = e.message || '分析失败'
+    analysisError.value = e.message || langStore.t('map_analysis_failed')
     emit('analysisChange', null)
   } finally {
     isAnalyzing.value = false
@@ -153,7 +158,7 @@ async function analyzeVideoThumbnail(index: number, thumbnailUrl: string): Promi
     const res = await fetch(`${API_BASE}/analyze-image-url`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ image_url: thumbnailUrl })
+      body: JSON.stringify({ image_url: thumbnailUrl, lang: langStore.lang })
     })
     const j = await res.json()
     const analysis: ImageAnalysis = {
@@ -230,15 +235,15 @@ watch(videoResultByIndex, (newVal) => {
           <!-- Video uploading: show spinner -->
           <div v-if="isVideoUploading" class="map-video-processing">
             <div class="map-video-spinner"></div>
-            <p class="map-video-hint">视频处理中</p>
-            <p class="map-video-sub-hint">约 10–20 秒，服务器转码+识图</p>
+            <p class="map-video-hint">{{ t('map_video_processing') }}</p>
+            <p class="map-video-sub-hint">{{ t('map_video_processing_hint') }}</p>
           </div>
           <!-- Video done: show server thumbnail or placeholder -->
           <template v-else>
             <div v-if="videoResultByIndex[activeIndex]?.thumbnailUrl" class="map-video-thumb-wrapper">
               <img
                 :src="videoResultByIndex[activeIndex]!.thumbnailUrl"
-                alt="视频预览"
+                :alt="t('map_alt_video')"
                 class="map-media"
               />
               <div class="map-video-play-badge">
@@ -246,24 +251,24 @@ watch(videoResultByIndex, (newVal) => {
                   <circle cx="14" cy="14" r="14" fill="rgba(0,0,0,0.45)"/>
                   <polygon points="11,9 21,14 11,19" fill="white"/>
                 </svg>
-                <span class="map-video-badge-text">视频</span>
+                <span class="map-video-badge-text">{{ t('map_video_badge') }}</span>
               </div>
             </div>
             <div v-else class="map-video-placeholder">
               <span class="map-video-icon"><SvgIcon name="video" size="2em" /></span>
-              <span class="map-video-ready-text">视频已就绪</span>
+              <span class="map-video-ready-text">{{ t('map_video_ready') }}</span>
             </div>
           </template>
         </template>
-        <img v-else :src="activeMedia.previewUrl" alt="预览" class="map-media" />
+        <img v-else :src="activeMedia.previewUrl" :alt="t('map_alt_image')" class="map-media" />
       </template>
       <div v-if="selectedMediaFiles.length > 1" class="map-count-badge">
         <template v-if="selectedMediaFiles.some(m => m.type === 'image')">
-          {{ selectedMediaFiles.filter(m => m.type === 'image').length }} 张图片
+          {{ tf('map_count_images', selectedMediaFiles.filter(m => m.type === 'image').length) }}
         </template>
         <template v-if="selectedMediaFiles.some(m => m.type === 'image') && selectedMediaFiles.some(m => m.type === 'video')"> · </template>
         <template v-if="selectedMediaFiles.some(m => m.type === 'video')">
-          {{ selectedMediaFiles.filter(m => m.type === 'video').length }} 个视频
+          {{ tf('map_count_videos', selectedMediaFiles.filter(m => m.type === 'video').length) }}
         </template>
       </div>
     </div>
@@ -298,7 +303,7 @@ watch(videoResultByIndex, (newVal) => {
     <div class="map-ai-area">
       <div v-if="isAnalyzing" class="map-ai-loading">
         <span class="map-dot-pulse"></span>
-        正在感受你的回忆...
+        {{ t('ai_analyzing') }}
       </div>
       <p v-if="currentAnalysis?.comment && !isAnalyzing" class="map-ai-comment">{{ currentAnalysis.comment }}</p>
       <div v-if="currentAnalysis?.memory_questions?.length && !isAnalyzing" class="map-ai-questions">

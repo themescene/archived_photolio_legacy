@@ -1471,46 +1471,48 @@
   margin: 0 auto;
 }
 
-.upload-pills-row {
+/* 原图模式 toggle switch */
+.upload-toggle-row {
   display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.upload-pill {
-  padding: 6px 14px;
-  border-radius: 999px;
-  font-size: 0.82rem;
-  font-weight: 500;
-  border: 1.5px solid transparent;
+  align-items: center;
+  justify-content: space-between;
   cursor: pointer;
-  transition: all 0.18s;
+  user-select: none;
+  padding: 4px 0;
 }
-
-.is-dark .upload-pill {
-  background: rgba(255,255,255,0.08);
-  color: rgba(255,255,255,0.65);
+.upload-toggle-label {
+  font-size: 0.88rem;
+  font-weight: 500;
 }
+.is-dark .upload-toggle-label { color: rgba(247,243,238,0.8); }
+.is-light .upload-toggle-label { color: rgba(44,34,24,0.7); }
 
-.is-light .upload-pill {
-  background: rgba(61,46,31,0.06);
-  color: rgba(44,34,24,0.6);
+.upload-toggle-track {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  border-radius: 10px;
+  transition: background 0.2s;
+  flex-shrink: 0;
 }
-
-.is-dark .upload-pill.active {
-  background: rgba(59, 130, 246, 0.2);
-  color: #93bbfd;
-  border-color: rgba(59, 130, 246, 0.4);
+.is-dark .upload-toggle-track { background: rgba(255,255,255,0.15); }
+.is-light .upload-toggle-track { background: rgba(0,0,0,0.12); }
+.upload-toggle-track.on {
+  background: rgba(102,126,234,0.7) !important;
 }
-
-.is-light .upload-pill.active {
-  background: rgba(59, 130, 246, 0.08);
-  color: #2563eb;
-  border-color: rgba(59, 130, 246, 0.4);
+.upload-toggle-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.2s;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 }
-
-.upload-pill:hover {
-  border-color: rgba(59, 130, 246, 0.3);
+.upload-toggle-track.on .upload-toggle-thumb {
+  transform: translateX(16px);
 }
 
 .upload-settings-usage {
@@ -1692,6 +1694,11 @@
   color: #F7F3EE;
 }
 .preset-landing-btn:hover { opacity: 0.8; }
+.preset-login-hint {
+  font-size: 0.8rem;
+  opacity: 0.4;
+  margin: 0;
+}
 
 /* ── UPLOAD 页更多玩法 ── */
 .upload-more-modes-wrapper {

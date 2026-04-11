@@ -4,6 +4,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { useCoupletStore } from '@/stores/couplet'
 import { useThemeStore } from '@/stores/theme'
 import { useAuthStore } from '@/stores/auth'
+import { useLangStore } from '@/stores/lang'
 import { useLightbox } from '@/composables/useLightbox'
 import { API_BASE } from '@/constants/api'
 
@@ -28,6 +29,9 @@ const route = useRoute()
 const coupletStore = useCoupletStore()
 const themeStore = useThemeStore()
 const authStore = useAuthStore()
+const langStore = useLangStore()
+const t = (key: Parameters<typeof langStore.t>[0]) => langStore.t(key)
+const tf = (key: Parameters<typeof langStore.tf>[0], ...args: (string | number)[]) => langStore.tf(key, ...args)
 
 // Lightbox（全屏查看图片）
 const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: closeLb,
@@ -293,7 +297,7 @@ const handleSaveCouplet = async () => {
 
   // 已保存过，直接展示链接
   if (coupletStore.coupletShareUrl) {
-    alert(`春联已保存到画匣子！\n\n访问地址：\n${coupletStore.coupletShareUrl}`)
+    alert(tf('cg_saved_msg', coupletStore.coupletShareUrl))
     return
   }
 
@@ -301,13 +305,13 @@ const handleSaveCouplet = async () => {
     const saveResult = await coupletStore.saveCompleteCoupletToShares()
     if (saveResult) {
       await bindActivePreset(saveResult.shareId)
-      alert(`春联已保存到画匣子！\n\n访问地址：\n${window.location.origin}${saveResult.shareUrl}`)
+      alert(tf('cg_saved_msg', `${window.location.origin}${saveResult.shareUrl}`))
     } else {
-      alert('保存失败，请重试')
+      alert(t('cg_save_retry'))
     }
   } catch (err: any) {
     console.error('保存春联到画匣子失败:', err)
-    alert(err.message || '保存失败')
+    alert(err.message || t('sm_save_failed'))
   }
 }
 
@@ -334,7 +338,7 @@ const handleQuickAuth = async () => {
 
         // 构造画匣子报告数据（图片由 gameId 对应的游戏数据提供，此处不嵌入）
         const reportData = {
-          report_title: "春节对联",
+          report_title: t('cg_report_title'),
           total_duration: 0,
           episodes: [{
             episode_id: 0,
@@ -349,7 +353,7 @@ const handleQuickAuth = async () => {
               interval: 0
             },
             copywriting: {
-              h1: "春联",
+              h1: t('cg_report_h1'),
               h2: pendingData.tagsA?.join(' ') || '',
               body: `
 上联：${pendingData.topCouplet}
@@ -386,20 +390,20 @@ const handleQuickAuth = async () => {
           const gameUrl = pendingData.gameId
             ? `/couplet-game/${pendingData.gameId}`
             : (result.data?.share_url || '')
-          alert(`对联已保存！\n分享链接：${window.location.origin}${gameUrl}`)
+          alert(tf('cg_saved_link_msg', `${window.location.origin}${gameUrl}`))
           // 清除待保存数据
           localStorage.removeItem('pending_couplet')
         } else {
           console.error('保存失败:', response.status)
-          alert('登录成功，但保存对联失败，请稍后手动保存')
+          alert(t('cg_login_save_failed'))
         }
       } catch (error) {
         console.error('登录后自动保存对联出错:', error)
-        alert('登录成功，但保存对联时出错，请手动保存')
+        alert(t('cg_login_save_error'))
       }
     }
   } catch (error: any) {
-    authError.value = error.message || '操作失败'
+    authError.value = error.message || t('sm_op_failed')
   } finally {
     authLoading.value = false
   }
@@ -420,10 +424,10 @@ const handleShareCouplet = async () => {
     await navigator.clipboard.writeText(shareUrlToShare)
     shareCopied.value = true
     setTimeout(() => shareCopied.value = false, 2000)
-    alert(`分享链接已复制！\n${shareUrlToShare}`)
+    alert(tf('cg_share_copied_msg', shareUrlToShare))
   } catch (err) {
     console.error('复制失败:', err)
-    alert('复制失败，请手动复制')
+    alert(t('cg_copy_failed'))
   }
 }
 
@@ -462,12 +466,12 @@ onUnmounted(() => {
         <p class="loading-text">
           {{
             coupletStore.gameState.step === 'UPLOAD_A'
-              ? '正在生成上联...'
+              ? t('cg_gen_top')
               : coupletStore.gameState.step === 'GUESS_B'
-                ? '正在生成下联...'
+                ? t('cg_gen_bottom')
                 : coupletStore.gameState.step === 'PREVIEW_B'
-                  ? '正在生成下联...'
-                  : '请稍候...'
+                  ? t('cg_gen_bottom')
+                  : t('cg_wait')
           }}
         </p>
       </div>
@@ -488,7 +492,7 @@ onUnmounted(() => {
               <path d="M15 19l-7-7 7-7" />
             </svg>
           </button>
-          <h1 class="game-title">发起春联挑战</h1>
+          <h1 class="game-title">{{ t('cg_start_challenge_title') }}</h1>
           <div class="spacer"></div>
         </header>
 
@@ -509,8 +513,8 @@ onUnmounted(() => {
                 <path d="M21 15l-5-5L5 21" />
               </svg>
             </div>
-            <p class="upload-text">上传春节时刻</p>
-            <p class="upload-hint">AI 将自动生成上联</p>
+            <p class="upload-text">{{ t('cg_upload_spring_moment') }}</p>
+            <p class="upload-hint">{{ t('cg_ai_gen_top') }}</p>
           </div>
         </div>
       </div>
@@ -526,7 +530,7 @@ onUnmounted(() => {
               <path d="M15 19l-7-7 7-7" />
             </svg>
           </button>
-          <h1 class="game-title">润色我的出题</h1>
+          <h1 class="game-title">{{ t('cg_polish_top_title') }}</h1>
           <div class="spacer"></div>
         </header>
 
@@ -540,14 +544,14 @@ onUnmounted(() => {
           <div class="edit-form">
             <!-- 上联输入 -->
             <div class="form-group">
-              <label class="form-label">上联（朋友上传图片后可见）</label>
+              <label class="form-label">{{ t('cg_top_couplet_label') }}</label>
               <div class="input-group">
-                <div class="input-badge">上</div>
+                <div class="input-badge">{{ t('cg_badge_top') }}</div>
                 <input
                   v-model="coupletStore.tempTopCouplet"
                   type="text"
                   class="input-field"
-                  placeholder="请输入上联"
+                  :placeholder="t('cg_top_couplet_placeholder')"
                   maxlength="9"
                 />
               </div>
@@ -555,7 +559,7 @@ onUnmounted(() => {
 
             <!-- 标签输入 -->
             <div class="form-group">
-              <label class="form-label">谜面线索</label>
+              <label class="form-label">{{ t('cg_clue_label') }}</label>
               <div class="tags-list">
                 <button
                   v-for="(tag, index) in coupletStore.tempTags"
@@ -572,7 +576,7 @@ onUnmounted(() => {
                   v-model="coupletStore.newTagInput"
                   type="text"
                   class="tag-input"
-                  placeholder="添加新线索..."
+                  :placeholder="t('cg_add_clue_placeholder')"
                   maxlength="6"
                   @keyup.enter="handleAddTag"
                 />
@@ -589,7 +593,7 @@ onUnmounted(() => {
 
           <!-- 确认按钮 -->
           <button @click="handleConfirm" class="confirm-btn">
-            确认出题
+            {{ t('cg_confirm_challenge') }}
           </button>
         </div>
       </div>
@@ -604,15 +608,15 @@ onUnmounted(() => {
               <path d="M15 19l-7-7 7-7" />
             </svg>
           </button>
-          <h1 class="game-title">分享挑战</h1>
+          <h1 class="game-title">{{ t('cg_share_challenge_title') }}</h1>
           <div class="spacer"></div>
         </header>
 
         <div class="share-content">
           <!-- 谜面卡片 -->
           <div class="riddle-card">
-            <div class="riddle-badge">谜</div>
-            <h2 class="riddle-title">— 春节线索 —</h2>
+            <div class="riddle-badge">{{ t('cg_riddle_badge') }}</div>
+            <h2 class="riddle-title">{{ t('cg_spring_clues') }}</h2>
             <div class="riddle-tags">
               <div
                 v-for="(tag, index) in coupletStore.gameState.tagsA"
@@ -623,8 +627,8 @@ onUnmounted(() => {
               </div>
             </div>
             <p class="riddle-hint">
-              谜底藏在你的相册里<br />
-              拍一张照片来对下联吧
+              {{ t('cg_riddle_hint_1') }}<br />
+              {{ t('cg_riddle_hint_2') }}
             </p>
           </div>
 
@@ -637,7 +641,7 @@ onUnmounted(() => {
               <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
               <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
             </svg>
-            <span>发给朋友猜一猜</span>
+            <span>{{ t('cg_send_to_friend') }}</span>
           </button>
 
           <!-- 分享链接区域 -->
@@ -653,7 +657,7 @@ onUnmounted(() => {
               <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="20 6 9 17 4 12" />
               </svg>
-              <span>{{ shareCopied ? '已复制' : '复制链接' }}</span>
+              <span>{{ shareCopied ? t('btn_copied') : t('btn_copy_link') }}</span>
             </button>
           </div>
         </div>
@@ -669,7 +673,7 @@ onUnmounted(() => {
               <path d="M15 19l-7-7 7-7" />
             </svg>
           </button>
-          <h1 class="game-title">春联挑战</h1>
+          <h1 class="game-title">{{ t('cg_couplet_challenge_title') }}</h1>
           <div class="spacer"></div>
         </header>
 
@@ -677,10 +681,10 @@ onUnmounted(() => {
           <!-- 谜面卡片 - 只显示线索，不显示上联 -->
           <div class="riddle-card-small">
             <div class="riddle-header">
-              <div class="riddle-title-small">朋友给你出了个春联</div>
+              <div class="riddle-title-small">{{ t('cg_friend_challenge') }}</div>
             </div>
             <div class="riddle-tags-section">
-              <div class="riddle-label-small">线索</div>
+              <div class="riddle-label-small">{{ t('cg_clue_small_label') }}</div>
               <div class="riddle-tags-small">
                 <div
                   v-for="(tag, index) in coupletStore.gameState.tagsA"
@@ -691,12 +695,12 @@ onUnmounted(() => {
                 </div>
               </div>
             </div>
-            <p class="riddle-hint-small">找一张符合线索的照片，AI 将帮你生成下联</p>
+            <p class="riddle-hint-small">{{ t('cg_ai_gen_bottom_hint') }}</p>
           </div>
 
           <!-- 开始按钮 -->
           <button @click="coupletStore.enterGuessB" class="confirm-btn">
-            开始对下联
+            {{ t('cg_start_guessing') }}
           </button>
         </div>
       </div>
@@ -711,7 +715,7 @@ onUnmounted(() => {
               <path d="M15 19l-7-7 7-7" />
             </svg>
           </button>
-          <h1 class="game-title">对下联</h1>
+          <h1 class="game-title">{{ t('cg_guess_b_title') }}</h1>
           <div class="spacer"></div>
         </header>
 
@@ -719,13 +723,13 @@ onUnmounted(() => {
           <!-- 谜面卡片 - 显示上联和线索 -->
           <div class="riddle-card-small">
             <div class="riddle-header">
-              <div class="riddle-title-small">上联</div>
+              <div class="riddle-title-small">{{ t('cg_top_couplet_small') }}</div>
               <div class="top-couplet-small">
                 {{ coupletStore.gameState.topCouplet }}
               </div>
             </div>
             <div class="riddle-tags-section">
-              <div class="riddle-label-small">线索</div>
+              <div class="riddle-label-small">{{ t('cg_clue_small_label') }}</div>
               <div class="riddle-tags-small">
                 <div
                   v-for="(tag, index) in coupletStore.gameState.tagsA"
@@ -736,7 +740,7 @@ onUnmounted(() => {
                 </div>
               </div>
             </div>
-            <p class="riddle-hint-small">上传照片，AI 根据上联和照片生成下联</p>
+            <p class="riddle-hint-small">{{ t('cg_upload_photo_hint') }}</p>
           </div>
 
           <!-- 上传区域 -->
@@ -756,8 +760,8 @@ onUnmounted(() => {
                   <path d="M21 15l-5-5L5 21" />
                 </svg>
               </div>
-              <p class="upload-text">上传照片对下联</p>
-              <p class="upload-hint">AI 将根据照片和上联生成下联</p>
+              <p class="upload-text">{{ t('cg_upload_photo_btn') }}</p>
+              <p class="upload-hint">{{ t('cg_ai_gen_from_photo') }}</p>
             </div>
           </div>
         </div>
@@ -774,7 +778,7 @@ onUnmounted(() => {
               <path d="M15 19l-7-7 7-7" />
             </svg>
           </button>
-          <h1 class="game-title">润色我的下联</h1>
+          <h1 class="game-title">{{ t('cg_polish_bottom_title') }}</h1>
           <div class="spacer"></div>
         </header>
 
@@ -786,7 +790,7 @@ onUnmounted(() => {
 
           <!-- 上联预览（只读） -->
           <div class="preview-couplet">
-            <div class="preview-couplet-label">上联</div>
+            <div class="preview-couplet-label">{{ t('cg_top_couplet_small') }}</div>
             <div class="preview-couplet-text">
               {{ coupletStore.gameState.topCouplet }}
             </div>
@@ -796,14 +800,14 @@ onUnmounted(() => {
           <div class="edit-form">
             <!-- 下联输入 -->
             <div class="form-group">
-              <label class="form-label">下联</label>
+              <label class="form-label">{{ t('cg_bottom_couplet_label') }}</label>
               <div class="input-group">
-                <div class="input-badge">下</div>
+                <div class="input-badge">{{ t('cg_badge_bottom') }}</div>
                 <input
                   v-model="coupletStore.tempBottomCouplet"
                   type="text"
                   class="input-field"
-                  placeholder="请输入下联"
+                  :placeholder="t('cg_bottom_couplet_placeholder')"
                   maxlength="9"
                 />
               </div>
@@ -811,14 +815,14 @@ onUnmounted(() => {
 
             <!-- 横批输入 -->
             <div class="form-group">
-              <label class="form-label">横批</label>
+              <label class="form-label">{{ t('cg_horizontal_label') }}</label>
               <div class="input-group">
-                <div class="input-badge">横</div>
+                <div class="input-badge">{{ t('cg_badge_horizontal') }}</div>
                 <input
                   v-model="coupletStore.tempHorizontal"
                   type="text"
                   class="input-field"
-                  placeholder="请输入横批"
+                  :placeholder="t('cg_horizontal_placeholder')"
                   maxlength="8"
                 />
               </div>
@@ -827,7 +831,7 @@ onUnmounted(() => {
 
           <!-- 确认按钮 -->
           <button @click="handleConfirmB" class="confirm-btn">
-            完成春联
+            {{ t('cg_complete_couplet') }}
           </button>
         </div>
       </div>
@@ -842,7 +846,7 @@ onUnmounted(() => {
               <path d="M15 19l-7-7 7-7" />
             </svg>
           </button>
-          <h1 class="game-title">春联完成</h1>
+          <h1 class="game-title">{{ t('cg_reveal_title') }}</h1>
           <div class="spacer"></div>
         </header>
 
@@ -917,13 +921,13 @@ onUnmounted(() => {
           <!-- 操作按钮 -->
           <div class="action-buttons">
             <button @click="handleSaveCouplet" class="save-btn">
-              保存到画匣子
+              {{ t('cg_save_to_memory') }}
             </button>
             <button @click="handleShareCouplet" class="my-shares-btn">
-              分享春联
+              {{ t('cg_share_couplet') }}
             </button>
             <button @click="handleReset" class="reset-btn">
-              再来一副
+              {{ t('cg_play_again') }}
             </button>
           </div>
         </div>
@@ -934,14 +938,14 @@ onUnmounted(() => {
     <div v-if="showAuthPanel" class="auth-overlay" @click.self="showAuthPanel = false">
       <div class="auth-panel" :class="themeStore.isDark ? 'is-dark' : 'is-light'">
         <div class="auth-tabs">
-          <button :class="{ active: !authIsRegister }" @click="authIsRegister = false; authError = ''">登录</button>
-          <button :class="{ active: authIsRegister }" @click="authIsRegister = true; authError = ''">注册</button>
+          <button :class="{ active: !authIsRegister }" @click="authIsRegister = false; authError = ''">{{ t('share_login') }}</button>
+          <button :class="{ active: authIsRegister }" @click="authIsRegister = true; authError = ''">{{ t('share_register') }}</button>
         </div>
-        <input v-model="authUsername" type="text" placeholder="用户名" class="auth-input" @keyup.enter="handleQuickAuth" />
-        <input v-model="authPassword" type="password" placeholder="密码" class="auth-input" @keyup.enter="handleQuickAuth" />
+        <input v-model="authUsername" type="text" :placeholder="t('share_username')" class="auth-input" @keyup.enter="handleQuickAuth" />
+        <input v-model="authPassword" type="password" :placeholder="t('share_password')" class="auth-input" @keyup.enter="handleQuickAuth" />
         <p v-if="authError" class="auth-error">{{ authError }}</p>
         <button @click="handleQuickAuth" :disabled="authLoading" class="auth-submit-btn">
-          {{ authLoading ? '处理中...' : (authIsRegister ? '注册' : '登录') }}
+          {{ authLoading ? t('share_processing') : (authIsRegister ? t('share_register') : t('share_login')) }}
         </button>
       </div>
     </div>

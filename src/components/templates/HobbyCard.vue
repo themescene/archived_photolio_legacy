@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useLightbox } from '@/composables/useLightbox'
+import { useThemeStore } from '@/stores/theme'
+import { useLangStore } from '@/stores/lang'
+
+const themeStore = useThemeStore()
+const langStore = useLangStore()
+const t = (key: Parameters<typeof langStore.t>[0]) => langStore.t(key)
 
 interface Props {
   h1: string; h2?: string; body?: string; images?: string[]
@@ -21,7 +27,7 @@ const year = new Date().getFullYear()
 </script>
 
 <template>
-  <div class="card hobby-card" :class="isLandscape ? 'landscape' : 'portrait'">
+  <div class="card hobby-card" :class="[isLandscape ? 'landscape' : 'portrait', themeStore.isDark ? 'is-dark' : 'is-light']">
     <div class="image-section" @click="openLb(currentImage)">
       <img :src="currentImage" class="card-img" alt="" loading="lazy" />
       <slot name="image-overlay" />
@@ -32,7 +38,7 @@ const year = new Date().getFullYear()
       <div class="content">
         <div class="hobby-header">
           <span class="hobby-icon">◎</span>
-          <span class="hobby-label">爱好</span>
+          <span class="hobby-label">{{ t('tpl_hobby_label') }}</span>
           <span class="hobby-sep"> · </span>
           <span class="hobby-year">{{ year }}</span>
         </div>
@@ -165,6 +171,18 @@ const year = new Date().getFullYear()
   padding: 0.65rem 1.5rem;
   border-top: 1px solid #f0e8e6;
 }
+
+/* ====== Dark mode ====== */
+.card.is-dark .text-section { background: #1a1614; border-top-color: #d4a097; }
+.card.is-dark .corner-mark { border-color: #5a4a45; }
+.card.is-dark .main-title { color: #e0e0e0; }
+.card.is-dark .subtitle-text { color: #b0b8c4; }
+.card.is-dark .body-text { color: #8a94a0; }
+.card.is-dark .hobby-sep { color: #5a4a45; }
+.card.is-dark .hobby-year { color: #7a6e6a; }
+.card.is-dark .dot { background: #5a4a45; }
+.card.is-dark .dot.lg { background: #c48f85; }
+.card.is-dark .hobby-footer { border-top-color: #2a2420; }
 
 .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,0.92); z-index: 9999; display: flex; align-items: center; justify-content: center; touch-action: none; }
 .lb-img { object-fit: contain; max-width: 95vw; max-height: 95vh; display: block; }

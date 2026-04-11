@@ -3,6 +3,7 @@ import type { Ref } from 'vue'
 import { createApp, nextTick } from 'vue'
 import * as htmlToImage from 'html-to-image'
 import { generateQRDataURL } from '@/utils/qrcode'
+import { useLangStore } from '@/stores/lang'
 import ShareCard from '@/components/ShareCard.vue'
 import type { AnnualReportData } from '@/types'
 
@@ -33,6 +34,7 @@ async function imageToBase64(src: string): Promise<string> {
  * 兼容微信 WebView（iOS / Android）：不触发下载，用户长按图片即可保存或分享
  */
 function showImagePreview(dataUrl: string): void {
+  const langStore = useLangStore()
   const overlay = document.createElement('div')
   overlay.style.cssText = [
     'position:fixed;inset:0;background:rgba(0,0,0,0.92);',
@@ -48,7 +50,7 @@ function showImagePreview(dataUrl: string): void {
 
   const hint = document.createElement('span')
   hint.style.cssText = 'color:rgba(255,255,255,0.85);font-size:14px;line-height:1.4;'
-  hint.textContent = '长按图片即可保存或分享'
+  hint.textContent = langStore.t('share_img_hint')
 
   const closeBtn = document.createElement('button')
   closeBtn.style.cssText = [
@@ -56,7 +58,7 @@ function showImagePreview(dataUrl: string): void {
     'padding:6px 16px;border-radius:6px;font-size:14px;cursor:pointer;',
     'flex-shrink:0;margin-left:12px;',
   ].join('')
-  closeBtn.textContent = '关闭'
+  closeBtn.textContent = langStore.t('share_img_close')
   closeBtn.onclick = () => {
     if (overlay.parentNode) document.body.removeChild(overlay)
   }
@@ -74,7 +76,7 @@ function showImagePreview(dataUrl: string): void {
   const img = document.createElement('img')
   img.style.cssText = 'width:100%;display:block;'
   img.src = dataUrl
-  img.alt = '共同回忆长图'
+  img.alt = langStore.t('share_img_alt')
 
   scrollContainer.appendChild(img)
   overlay.appendChild(topBar)
@@ -88,6 +90,7 @@ export function useShareExport(opts: {
 }) {
   const isExporting = ref(false)
   const exportError = ref('')
+  const langStore = useLangStore()
 
   async function exportShare(type: 'view' | 'edit', link: string): Promise<void> {
     isExporting.value = true
@@ -163,6 +166,7 @@ export function useShareExport(opts: {
         episodes: episodeSlices,
         qrDataUrl,
         inviteType: type,
+        lang: langStore.lang,
       })
       app.mount(container)
 

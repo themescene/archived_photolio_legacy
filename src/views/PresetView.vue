@@ -2,9 +2,12 @@
 import { ref, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { API_BASE } from '@/constants/api'
+import { useLangStore } from '@/stores/lang'
 
 const router = useRouter()
 const route = useRoute()
+const langStore = useLangStore()
+const t = (key: Parameters<typeof langStore.t>[0]) => langStore.t(key)
 
 const error = ref('')
 
@@ -15,12 +18,12 @@ onMounted(async () => {
     const res = await fetch(`${API_BASE}/preset/${presetId}`)
 
     if (res.status === 404) {
-      error.value = '链接无效或已过期'
+      error.value = t('pv_invalid_link')
       return
     }
 
     if (!res.ok) {
-      error.value = '链接加载失败，请稍后再试'
+      error.value = t('pv_load_failed')
       return
     }
 
@@ -41,13 +44,13 @@ onMounted(async () => {
         // 画匣子 share（兼容旧数据 bound_type=null）
         router.replace({ name: 'share', params: { shareId: data.bound_share_id } })
       } else {
-        error.value = '链接数据异常'
+        error.value = t('pv_data_error')
       }
     } else {
-      error.value = '链接状态异常'
+      error.value = t('pv_status_error')
     }
   } catch {
-    error.value = '网络错误，请检查连接后重试'
+    error.value = t('pv_network_error')
   }
 })
 </script>
@@ -60,7 +63,7 @@ onMounted(async () => {
         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
       </svg>
-      <span class="text-sm">正在跳转...</span>
+      <span class="text-sm">{{ t('pv_redirecting') }}</span>
     </div>
 
     <!-- 错误态 -->
@@ -70,7 +73,7 @@ onMounted(async () => {
         class="px-5 py-2 rounded-full bg-gray-800 text-white text-sm"
         @click="router.replace({ name: 'upload' })"
       >
-        返回首页
+        {{ t('pv_back_home') }}
       </button>
     </div>
   </div>

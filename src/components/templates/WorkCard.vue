@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useLightbox } from '@/composables/useLightbox'
+import { useThemeStore } from '@/stores/theme'
+import { useLangStore } from '@/stores/lang'
+
+const themeStore = useThemeStore()
+const langStore = useLangStore()
+const t = (key: Parameters<typeof langStore.t>[0]) => langStore.t(key)
 
 interface Props {
   h1: string; h2?: string; body?: string; images?: string[]
@@ -21,7 +27,7 @@ const year = new Date().getFullYear()
 </script>
 
 <template>
-  <div class="card work-card" :class="isLandscape ? 'landscape' : 'portrait'">
+  <div class="card work-card" :class="[isLandscape ? 'landscape' : 'portrait', themeStore.isDark ? 'is-dark' : 'is-light']">
     <div class="image-section" @click="openLb(currentImage)">
       <img :src="currentImage" class="card-img" alt="" loading="lazy" />
       <slot name="image-overlay" />
@@ -30,8 +36,8 @@ const year = new Date().getFullYear()
     <div class="text-section">
       <div class="work-header">
         <div class="work-badge">
-          <span class="badge-icon">工</span>
-          <span class="badge-label">打工人</span>
+          <span class="badge-icon">{{ t('tpl_work_badge_icon') }}</span>
+          <span class="badge-label">{{ t('tpl_work_badge_label') }}</span>
         </div>
         <span class="work-year">{{ year }}</span>
       </div>
@@ -177,6 +183,22 @@ const year = new Date().getFullYear()
   background: #4a6fa5;
   border-color: #4a6fa5;
 }
+
+/* ====== Dark mode ====== */
+.card.is-dark .text-section { background: #141a22; border-top-color: #2d5a8e; }
+.card.is-dark .work-header { border-bottom-color: #2a2a2a; }
+.card.is-dark .badge-icon { background: #2d5a8e; }
+.card.is-dark .badge-label { color: #6a9fd8; }
+.card.is-dark .work-year { color: rgba(255,255,255,0.06); }
+.card.is-dark .main-title { color: #e0e0e0; }
+.card.is-dark .subtitle-text { color: #b0b8c4; }
+.card.is-dark .body-text { color: #8a94a0; }
+.card.is-dark .work-rule { background: #2d5a8e; }
+.card.is-dark .grid-deco { border-top-color: #2a2a2a; }
+.card.is-dark .grid-cell { border-color: #3a3a3a; }
+.card.is-dark .grid-cell:nth-child(1),
+.card.is-dark .grid-cell:nth-child(4) { background: #2d5a8e; border-color: #2d5a8e; }
+.card.is-dark .grid-cell:nth-child(2) { background: #3a6a9e; border-color: #3a6a9e; }
 
 .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,0.92); z-index: 9999; display: flex; align-items: center; justify-content: center; touch-action: none; }
 .lb-img { object-fit: contain; max-width: 95vw; max-height: 95vh; display: block; }

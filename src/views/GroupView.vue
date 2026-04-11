@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useThemeStore } from '@/stores/theme'
 import { useAuthStore } from '@/stores/auth'
+import { useLangStore } from '@/stores/lang'
 import { API_BASE } from '@/constants/api'
 import CollectionCard from '@/components/CollectionCard.vue'
 import type { GroupMemory } from '@/types'
@@ -13,6 +14,9 @@ const router = useRouter()
 const route = useRoute()
 const themeStore = useThemeStore()
 const authStore = useAuthStore()
+const langStore = useLangStore()
+const t = (key: Parameters<typeof langStore.t>[0]) => langStore.t(key)
+const tf = (key: Parameters<typeof langStore.tf>[0], ...args: (string | number)[]) => langStore.tf(key, ...args)
 
 // 群组名称：从路由 query.name 取，兜底用 groupId
 const groupName = computed(() => (route.query.name as string) || props.groupId)
@@ -33,12 +37,12 @@ const fetchMemories = async () => {
   errorMsg.value = ''
   try {
     const res = await fetch(`${API_BASE}/group/${props.groupId}/memories`)
-    if (!res.ok) throw new Error('获取失败')
+    if (!res.ok) throw new Error(t('sm_load_failed'))
     const json = await res.json()
     memories.value = json.data?.memories || []
   } catch (e) {
     console.warn('获取群组画匣子失败', e)
-    errorMsg.value = '加载失败，请刷新重试'
+    errorMsg.value = t('gv_load_failed')
   } finally {
     loading.value = false
   }
@@ -57,10 +61,10 @@ const saveMaxMembers = async () => {
       },
       body: JSON.stringify({ max_members: maxMembers })
     })
-    if (!res.ok) throw new Error('保存失败')
+    if (!res.ok) throw new Error(t('sm_save_failed'))
     showMaxMembersEditor.value = false
   } catch (e: any) {
-    alert(e.message || '保存失败')
+    alert(e.message || t('sm_save_failed'))
   } finally {
     savingMax.value = false
   }
@@ -80,13 +84,13 @@ onMounted(fetchMemories)
       </button>
       <div class="group-header-info">
         <h2 class="group-title">{{ groupName }}</h2>
-        <span class="member-count-label">{{ memberCount }} 人</span>
+        <span class="member-count-label">{{ tf('gv_member_count', memberCount) }}</span>
       </div>
       <button
         v-if="authStore.isLoggedIn"
         class="edit-limit-btn"
         @click="showMaxMembersEditor = !showMaxMembersEditor"
-        title="编辑人数上限"
+        :title="t('gv_edit_limit_title')"
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
@@ -99,29 +103,27 @@ onMounted(fetchMemories)
 
     <!-- 人数上限编辑区 -->
     <div v-if="showMaxMembersEditor" class="max-members-editor">
-      <label class="max-label">人数上限（留空 = 不限）</label>
+      <label class="max-label">{{ t('gv_max_limit_label') }}</label>
       <div class="max-input-row">
         <input
           v-model="maxMembersInput"
           type="number"
           min="1"
-          placeholder="不限"
+          :placeholder="t('sm_no_limit')"
           class="max-input"
         />
         <button class="max-save-btn" @click="saveMaxMembers" :disabled="savingMax">
-          {{ savingMax ? '保存中...' : '保存' }}
+          {{ savingMax ? t('sm_saving') : t('gv_save_btn') }}
         </button>
-        <button class="max-cancel-btn" @click="showMaxMembersEditor = false">取消</button>
+        <button class="max-cancel-btn" @click="showMaxMembersEditor = false">{{ t('btn_cancel') }}</button>
       </div>
     </div>
 
     <!-- 画匣子列表 -->
     <main class="group-content">
-      <div v-if="loading" class="loading-hint">加载中...</div>
+      <div v-if="loading" class="loading-hint">{{ t('sm_loading') }}</div>
       <div v-else-if="errorMsg" class="error-hint">{{ errorMsg }}</div>
-      <div v-else-if="memories.length === 0" class="empty-hint">
-        群组暂无画匣子
-      </div>
+      <div v-else-if="memories.length === 0" class="empty-hint">{{ t('gv_empty') }}</div>
       <div v-else class="memories-list">
         <div
           v-for="memory in memories"
@@ -130,7 +132,7 @@ onMounted(fetchMemories)
         >
           <CollectionCard
             :title="memory.title"
-            :subtitle="`第 ${memory.chapter_index} 章 · ${memory.author_name}`"
+            :subtitle="tf('play_chapter_label', memory.chapter_index, memory.author_name)"
             :cover-image="memory.cover_url"
             @click="router.push(`/share/${memory.share_id}`)"
           />

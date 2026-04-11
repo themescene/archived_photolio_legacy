@@ -1,5 +1,9 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { useLangStore } from '@/stores/lang'
+
+const langStore = useLangStore()
+const t = (key: Parameters<typeof langStore.t>[0]) => langStore.t(key)
 
 const emit = defineEmits<{ fileChange: [event: Event] }>()
 const mediaInput = ref<HTMLInputElement | null>(null)
@@ -51,14 +55,14 @@ const onDrop = (e: DragEvent) => {
           </svg>
         </div>
         <template v-if="isDragging">
-          <p class="dropzone-drag-active-text">松手即可上传</p>
+          <p class="dropzone-drag-active-text">{{ t('dropzone_drag_active') }}</p>
         </template>
         <template v-else>
           <p class="dropzone-main-text">
-            {{ isWechat ? '点击选择照片' : '将照片 / 视频拖到这里，或点击选择' }}
+            {{ isWechat ? t('dropzone_main_wechat') : t('dropzone_main') }}
           </p>
           <p class="dropzone-hint">
-            {{ isWechat ? '支持 JPG、PNG 等格式，可多选' : '支持多选 · JPG  PNG  MP4  MOV 等格式' }}
+            {{ isWechat ? t('dropzone_hint_wechat') : t('dropzone_hint') }}
           </p>
         </template>
       </div>
@@ -79,8 +83,8 @@ const onDrop = (e: DragEvent) => {
       <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
         <path d="M15 10l4.553-2.069A1 1 0 0 1 21 8.87v6.26a1 1 0 0 1-1.447.894L15 14M3 8a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8z"/>
       </svg>
-      <span class="wechat-video-btn-label">另选视频</span>
-      <span class="wechat-video-btn-hint">单个视频，上限 50 MB</span>
+      <span class="wechat-video-btn-label">{{ t('wechat_video_label') }}</span>
+      <span class="wechat-video-btn-hint">{{ t('wechat_video_hint') }}</span>
     </button>
 
     <!-- iPhone 微信：视频上传不可用，改为引导说明条 -->
@@ -90,7 +94,7 @@ const onDrop = (e: DragEvent) => {
         <line x1="12" y1="8" x2="12" y2="12"/>
         <circle cx="12" cy="16" r="0.5" fill="currentColor"/>
       </svg>
-      <span>iPhone 微信暂不支持上传视频，请点右上角「···」→「在浏览器中打开」</span>
+      <span>{{ t('ios_wechat_notice') }}</span>
     </div>
 
     <input

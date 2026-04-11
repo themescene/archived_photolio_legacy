@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
+import { useLangStore } from '@/stores/lang'
 import devwechatImg from '@/assets/devwechat.png'
 
 const emit = defineEmits<{
@@ -12,6 +13,8 @@ const emit = defineEmits<{
 const router = useRouter()
 const authStore = useAuthStore()
 const themeStore = useThemeStore()
+const langStore = useLangStore()
+const t = (key: Parameters<typeof langStore.t>[0]) => langStore.t(key)
 
 // ── 用户菜单 ──
 const showUserMenu = ref(false)
@@ -63,7 +66,7 @@ const saveDisplayName = async () => {
       editingDisplayName.value = false
     }, 1200)
   } catch (e: any) {
-    displayNameError.value = e.message || '保存失败'
+    displayNameError.value = e.message || t('auth_save_failed')
   } finally {
     displayNameSaving.value = false
   }
@@ -89,7 +92,7 @@ const handleQuickAuth = async () => {
       setTimeout(() => { window.location.reload() }, 1200)
     }
   } catch (error: any) {
-    authError.value = error.message || '操作失败'
+    authError.value = error.message || t('share_op_failed')
   } finally {
     authLoading.value = false
   }
@@ -100,25 +103,25 @@ const handleForgotPassword = async () => {
   authError.value = ''
   authSuccess.value = ''
   if (!forgotUsername.value.trim()) {
-    authError.value = '请输入用户名'
+    authError.value = t('auth_username_required')
     return
   }
   if (!forgotNewPassword.value) {
-    authError.value = '请输入新密码'
+    authError.value = t('auth_new_password_required')
     return
   }
   if (forgotNewPassword.value.length < 4) {
-    authError.value = '密码至少4个字符'
+    authError.value = t('auth_password_min_length')
     return
   }
   if (forgotNewPassword.value !== forgotConfirmPassword.value) {
-    authError.value = '两次密码输入不一致'
+    authError.value = t('auth_password_mismatch')
     return
   }
   authLoading.value = true
   try {
     await authStore.resetPassword(forgotUsername.value.trim(), forgotNewPassword.value)
-    authSuccess.value = '密码已重置！请用新密码登录'
+    authSuccess.value = t('auth_reset_success')
     setTimeout(() => {
       authMode.value = 'login'
       authSuccess.value = ''
@@ -128,7 +131,7 @@ const handleForgotPassword = async () => {
       forgotConfirmPassword.value = ''
     }, 1500)
   } catch (error: any) {
-    authError.value = error.message || '重置失败'
+    authError.value = error.message || t('auth_reset_failed')
   } finally {
     authLoading.value = false
   }
@@ -159,7 +162,7 @@ const handleAvatarChange = async (e: Event) => {
   try {
     await authStore.uploadAvatar(file)
   } catch (err: any) {
-    avatarError.value = err.message || '上传失败'
+    avatarError.value = err.message || t('auth_upload_failed')
   } finally {
     avatarUploading.value = false
     // 清空 input 以便重复选同一文件
@@ -184,7 +187,7 @@ defineExpose({ openPanel })
         v-if="authStore.user?.avatar_url"
         :src="authStore.user.avatar_url"
         class="user-avatar-img"
-        alt="头像"
+        alt="avatar"
       />
       <span v-else>{{ authStore.user?.username?.charAt(0)?.toUpperCase() || '?' }}</span>
     </button>
@@ -195,19 +198,19 @@ defineExpose({ openPanel })
         class="dropdown-link"
         @click.stop="showUserMenu = false; showProfileModal = true; avatarError = ''"
         @touchend.stop.prevent="showUserMenu = false; showProfileModal = true; avatarError = ''"
-      >编辑头像</button>
+      >{{ t('menu_edit_avatar') }}</button>
       <button
         class="dropdown-link"
         @click.stop="showUserMenu = false; router.push('/my-shares')"
         @touchend.stop.prevent="showUserMenu = false; router.push('/my-shares')"
-      >画匣子</button>
-      <button @click="authStore.logout()" class="dropdown-link logout-text">退出登录</button>
+      >{{ t('menu_my_memories') }}</button>
+      <button @click="authStore.logout()" class="dropdown-link logout-text">{{ t('menu_logout') }}</button>
     </div>
   </div>
 
   <!-- 未登录：显示登录按钮 -->
   <button v-else @click="showAuthPanel = true; authMode = 'login'" class="circle-btn login-btn">
-    登录
+    {{ t('btn_login') }}
   </button>
 
   <!-- ══════════════ 登录/注册/找回密码 面板 ══════════════ -->
@@ -217,47 +220,47 @@ defineExpose({ openPanel })
       <!-- 登录 / 注册 模式 -->
       <template v-if="authMode === 'login' || authMode === 'register'">
         <div class="auth-tabs">
-          <button :class="{ active: authMode === 'login' }" @click="switchMode('login')">登录</button>
-          <button :class="{ active: authMode === 'register' }" @click="switchMode('register')">注册</button>
+          <button :class="{ active: authMode === 'login' }" @click="switchMode('login')">{{ t('share_login') }}</button>
+          <button :class="{ active: authMode === 'register' }" @click="switchMode('register')">{{ t('share_register') }}</button>
         </div>
-        <input v-model="authUsername" type="text" placeholder="用户名" class="auth-input" @keyup.enter="handleQuickAuth" />
-        <input v-model="authPassword" type="password" placeholder="密码" class="auth-input" @keyup.enter="handleQuickAuth" />
+        <input v-model="authUsername" type="text" :placeholder="t('share_username')" class="auth-input" @keyup.enter="handleQuickAuth" />
+        <input v-model="authPassword" type="password" :placeholder="t('share_password')" class="auth-input" @keyup.enter="handleQuickAuth" />
         <p v-if="authError" class="auth-error">{{ authError }}</p>
         <button @click="handleQuickAuth" :disabled="authLoading" class="auth-submit-btn">
-          {{ authLoading ? '处理中...' : (authMode === 'register' ? '注册' : '登录') }}
+          {{ authLoading ? t('share_processing') : (authMode === 'register' ? t('share_register') : t('share_login')) }}
         </button>
-        <button class="auth-text-link" @click="openForgot">忘记密码？</button>
+        <button class="auth-text-link" @click="openForgot">{{ t('auth_forgot_password') }}</button>
       </template>
 
       <!-- 找回密码 模式 -->
       <template v-else-if="authMode === 'forgot'">
         <div class="auth-header-row">
-          <button class="auth-back-btn" @click="switchMode('login')">← 返回</button>
-          <span class="auth-panel-title">找回密码</span>
+          <button class="auth-back-btn" @click="switchMode('login')">{{ t('auth_back') }}</button>
+          <span class="auth-panel-title">{{ t('auth_forgot_title') }}</span>
         </div>
-        <p class="auth-hint">输入你的用户名，设置新密码即可找回。</p>
-        <input v-model="forgotUsername" type="text" placeholder="用户名" class="auth-input" />
-        <input v-model="forgotNewPassword" type="password" placeholder="新密码（至少4位）" class="auth-input" />
-        <input v-model="forgotConfirmPassword" type="password" placeholder="确认新密码" class="auth-input" @keyup.enter="handleForgotPassword" />
+        <p class="auth-hint">{{ t('auth_forgot_hint') }}</p>
+        <input v-model="forgotUsername" type="text" :placeholder="t('share_username')" class="auth-input" />
+        <input v-model="forgotNewPassword" type="password" :placeholder="t('auth_new_password_placeholder')" class="auth-input" />
+        <input v-model="forgotConfirmPassword" type="password" :placeholder="t('auth_confirm_password_placeholder')" class="auth-input" @keyup.enter="handleForgotPassword" />
         <p v-if="authError" class="auth-error">{{ authError }}</p>
         <p v-if="authSuccess" class="auth-success">{{ authSuccess }}</p>
         <button @click="handleForgotPassword" :disabled="authLoading" class="auth-submit-btn">
-          {{ authLoading ? '重置中...' : '重置密码' }}
+          {{ authLoading ? t('auth_resetting') : t('auth_reset_btn') }}
         </button>
-        <button class="auth-text-link" @click="switchMode('forgot-contact')">忘记用户名？联系开发者</button>
+        <button class="auth-text-link" @click="switchMode('forgot-contact')">{{ t('auth_forgot_username_link') }}</button>
       </template>
 
       <!-- 联系开发者 模式（忘记用户名） -->
       <template v-else-if="authMode === 'forgot-contact'">
         <div class="auth-header-row">
-          <button class="auth-back-btn" @click="switchMode('forgot')">← 返回</button>
-          <span class="auth-panel-title">联系开发者</span>
+          <button class="auth-back-btn" @click="switchMode('forgot')">{{ t('auth_back') }}</button>
+          <span class="auth-panel-title">{{ t('auth_contact_title') }}</span>
         </div>
-        <p class="auth-hint">如果连用户名也忘了，可以扫码联系我，我手动帮你找回账号。</p>
+        <p class="auth-hint">{{ t('auth_contact_hint') }}</p>
         <div class="wechat-qr-wrapper">
-          <img :src="devwechatImg" alt="开发者微信二维码" class="wechat-qr-img" />
+          <img :src="devwechatImg" alt="developer wechat qr" class="wechat-qr-img" />
         </div>
-        <p class="auth-hint auth-hint-small">扫码后请说明：「画匣子账号找回」</p>
+        <p class="auth-hint auth-hint-small">{{ t('auth_contact_note') }}</p>
       </template>
 
     </div>
@@ -267,7 +270,7 @@ defineExpose({ openPanel })
   <div v-if="showProfileModal" class="auth-overlay" @click.self="showProfileModal = false">
     <div class="auth-panel profile-modal" :class="themeStore.isDark ? 'is-dark' : 'is-light'">
       <div class="auth-header-row">
-        <span class="auth-panel-title">个人资料</span>
+        <span class="auth-panel-title">{{ t('profile_title') }}</span>
         <button class="auth-back-btn" @click="showProfileModal = false"><SvgIcon name="close" size="1em" /></button>
       </div>
 
@@ -277,14 +280,14 @@ defineExpose({ openPanel })
           v-if="authStore.user?.avatar_url"
           :src="authStore.user.avatar_url"
           class="avatar-preview-img"
-          alt="当前头像"
+          alt="avatar"
         />
         <div v-else class="avatar-preview-placeholder">
           {{ authStore.user?.username?.charAt(0)?.toUpperCase() || '?' }}
         </div>
       </div>
 
-      <p class="auth-hint">支持 JPG / PNG / WEBP，建议正方形图片</p>
+      <p class="auth-hint">{{ t('profile_avatar_hint') }}</p>
       <p v-if="avatarError" class="auth-error">{{ avatarError }}</p>
 
       <!-- 隐藏 file input -->
@@ -297,33 +300,33 @@ defineExpose({ openPanel })
       />
 
       <button @click="triggerAvatarUpload" :disabled="avatarUploading" class="auth-submit-btn">
-        {{ avatarUploading ? '上传中...' : '选择新头像' }}
+        {{ avatarUploading ? t('profile_uploading') : t('profile_select_avatar') }}
       </button>
 
       <!-- 默认署名 -->
       <div class="profile-divider"></div>
-      <p class="auth-hint profile-hint-label">默认署名</p>
-      <p class="auth-hint" style="font-size:0.75rem;margin-top:-0.4rem;">评论和画匣子时默认显示的名字，优先级高于用户名</p>
+      <p class="auth-hint profile-hint-label">{{ t('profile_display_name_label') }}</p>
+      <p class="auth-hint" style="font-size:0.75rem;margin-top:-0.4rem;">{{ t('profile_display_name_hint') }}</p>
       <template v-if="!editingDisplayName">
         <div class="display-name-row">
-          <span class="display-name-value">{{ authStore.user?.default_display_name || '（未设置，使用用户名）' }}</span>
-          <button class="display-name-edit-btn" @click="openDisplayNameEdit">修改</button>
+          <span class="display-name-value">{{ authStore.user?.default_display_name || t('profile_display_name_empty') }}</span>
+          <button class="display-name-edit-btn" @click="openDisplayNameEdit">{{ t('profile_edit_btn') }}</button>
         </div>
       </template>
       <template v-else>
         <input
           v-model="displayNameInput"
           class="auth-input"
-          placeholder="填写署名（留空则使用用户名）"
+          :placeholder="t('profile_display_name_placeholder')"
           maxlength="20"
           @keyup.enter="saveDisplayName"
         />
         <p v-if="displayNameError" class="auth-error">{{ displayNameError }}</p>
-        <p v-if="displayNameSuccess" class="auth-success">已保存</p>
+        <p v-if="displayNameSuccess" class="auth-success">{{ t('profile_saved') }}</p>
         <div class="display-name-actions">
-          <button class="auth-text-link" @click="editingDisplayName = false">取消</button>
+          <button class="auth-text-link" @click="editingDisplayName = false">{{ t('btn_cancel') }}</button>
           <button @click="saveDisplayName" :disabled="displayNameSaving" class="auth-submit-btn" style="flex:1">
-            {{ displayNameSaving ? '保存中...' : '保存署名' }}
+            {{ displayNameSaving ? t('profile_saving') : t('profile_save_btn') }}
           </button>
         </div>
       </template>

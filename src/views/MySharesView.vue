@@ -3,6 +3,7 @@ import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
+import { useLangStore } from '@/stores/lang'
 import ShareModal from '@/components/ShareModal.vue'
 import ComprehensiveShareModal from '@/components/ComprehensiveShareModal.vue'
 import type { ShareListItem, AnnualReportData } from '@/types'
@@ -11,6 +12,8 @@ import { API_BASE } from '@/constants/api'
 const router = useRouter()
 const authStore = useAuthStore()
 const themeStore = useThemeStore()
+const langStore = useLangStore()
+const t = (key: Parameters<typeof langStore.t>[0]) => langStore.t(key)
 
 // 登录表单
 const isRegisterMode = ref(false)
@@ -48,12 +51,12 @@ const executeDelete = async () => {
     })
     if (!res.ok) {
       const data = await res.json()
-      throw new Error(data.message || '删除失败')
+      throw new Error(data.message || t('btn_delete'))
     }
     deleteConfirmId.value = null
     await loadShares()
   } catch (err: any) {
-    alert(err.message || '删除失败')
+    alert(err.message || t('btn_delete'))
   } finally {
     isDeleting.value = false
   }
@@ -73,7 +76,7 @@ const handleAuth = async () => {
     password.value = ''
     loadShares()
   } catch (error: any) {
-    authError.value = error.message || '操作失败'
+    authError.value = error.message || t('share_op_failed')
   } finally {
     authLoading.value = false
   }
@@ -88,7 +91,7 @@ const loadShares = async () => {
   try {
     shares.value = await authStore.fetchMyShares()
   } catch (error: any) {
-    sharesError.value = error.message || '加载失败'
+    sharesError.value = error.message || t('ms_loading')
   } finally {
     sharesLoading.value = false
   }
@@ -98,10 +101,10 @@ const buildFullUrl = (shareUrl: string) => {
   return `${window.location.origin}${shareUrl}`
 }
 
-const SHARE_MSG = `\n\n亲爱的朋友：\n\n新年快乐！好久不见，十分想念，不知道你近来如何？\n\n辞旧迎新之际，我把这一年的回忆做成了"记忆海报"分享给你 ，也想看看你这一年过得怎么样？\n\n看一看：点开链接，阅览由 AI 辅助生成的记忆描写，重温那些跃然纸上的时光 。`
+const SHARE_MSG = () => t('ms_share_msg')
 
 const copyLink = async (shareUrl: string, shareId: string) => {
-  const text = buildFullUrl(shareUrl) + SHARE_MSG
+  const text = buildFullUrl(shareUrl) + SHARE_MSG()
   try {
     await navigator.clipboard.writeText(text)
   } catch {
@@ -119,7 +122,7 @@ const copyLink = async (shareUrl: string, shareId: string) => {
 const formatDate = (isoString: string) => {
   try {
     const date = new Date(isoString)
-    return date.toLocaleDateString('zh-CN', {
+    return date.toLocaleDateString(langStore.lang === 'en' ? 'en-US' : 'zh-CN', {
       year: 'numeric', month: 'long', day: 'numeric',
       hour: '2-digit', minute: '2-digit'
     })
@@ -182,39 +185,39 @@ onMounted(() => {
 <template>
   <div class="my-shares-page" :class="themeStore.isDark ? 'is-dark' : 'is-light'">
     <div class="page-header">
-      <button @click="router.push('/')" class="back-link">← 返回首页</button>
-      <h1>画匣子</h1>
+      <button @click="router.push('/')" class="back-link">{{ t('ms_back') }}</button>
+      <h1>{{ t('ms_page_title') }}</h1>
     </div>
 
     <!-- 未登录：显示登录/注册 -->
     <div v-if="!authStore.isLoggedIn" class="auth-section">
       <div class="auth-card">
-        <h2>{{ isRegisterMode ? '注册账号' : '登录' }}</h2>
-        <p class="auth-hint">登录后可以查看你的所有分享历史</p>
+        <h2>{{ isRegisterMode ? t('ms_register_title') : t('ms_login_title') }}</h2>
+        <p class="auth-hint">{{ t('ms_login_hint') }}</p>
 
         <form @submit.prevent="handleAuth" class="auth-form">
           <input
             v-model="username"
             type="text"
-            placeholder="用户名"
+            :placeholder="t('share_username')"
             class="auth-input"
             autocomplete="username"
           />
           <input
             v-model="password"
             type="password"
-            placeholder="密码"
+            :placeholder="t('share_password')"
             class="auth-input"
             autocomplete="current-password"
           />
           <p v-if="authError" class="auth-error">{{ authError }}</p>
           <button type="submit" class="auth-submit" :disabled="authLoading">
-            {{ authLoading ? '处理中...' : (isRegisterMode ? '注册' : '登录') }}
+            {{ authLoading ? t('share_processing') : (isRegisterMode ? t('share_register') : t('share_login')) }}
           </button>
         </form>
 
         <button @click="isRegisterMode = !isRegisterMode" class="toggle-mode">
-          {{ isRegisterMode ? '已有账号？去登录' : '没有账号？去注册' }}
+          {{ isRegisterMode ? t('ms_has_account') : t('ms_no_account') }}
         </button>
       </div>
     </div>
@@ -224,20 +227,20 @@ onMounted(() => {
       <div class="user-bar">
         <span class="user-name">{{ authStore.user?.username }}</span>
         <div class="user-bar-actions">
-          <button @click="authStore.logout()" class="logout-btn">退出登录</button>
+          <button @click="authStore.logout()" class="logout-btn">{{ t('menu_logout') }}</button>
         </div>
       </div>
 
       <!-- 画匣子标题栏 -->
       <div class="shares-header" v-if="shares.length > 0">
-        <h2>画匣子</h2>
+        <h2>{{ t('ms_section_title') }}</h2>
       </div>
 
-      <div v-if="sharesLoading" class="shares-loading">加载中...</div>
+      <div v-if="sharesLoading" class="shares-loading">{{ t('ms_loading') }}</div>
       <div v-else-if="sharesError" class="shares-error">{{ sharesError }}</div>
       <div v-else-if="shares.length === 0" class="shares-empty">
-        <p>还没有分享记录</p>
-        <button @click="router.push('/')" class="create-btn">去创建一个</button>
+        <p>{{ t('ms_empty') }}</p>
+        <button @click="router.push('/')" class="create-btn">{{ t('ms_create_btn') }}</button>
       </div>
 
       <div v-else class="shares-list">
@@ -247,13 +250,13 @@ onMounted(() => {
             <p class="share-date">{{ formatDate(share.created_at) }}</p>
           </div>
           <div class="share-actions">
-            <a :href="share.share_url" target="_blank" class="action-btn view-btn">查看</a>
+            <a :href="share.share_url" target="_blank" class="action-btn view-btn">{{ t('ms_view_btn') }}</a>
             <button @click="copyLink(share.share_url, share.share_id)" class="action-btn copy-btn">
-              {{ copySuccessId === share.share_id ? '已复制!' : '复制链接' }}
+              {{ copySuccessId === share.share_id ? t('btn_copied') : t('btn_copy_link') }}
             </button>
-            <button @click="openShareModal(share, 'edit', $event)" class="action-btn edit-btn">编辑</button>
-            <button @click="openComprehensiveShareModal(share, $event)" class="action-btn share-manage-btn">分享</button>
-            <button @click="confirmDelete(share.share_id, $event)" class="action-btn delete-btn">删除</button>
+            <button @click="openShareModal(share, 'edit', $event)" class="action-btn edit-btn">{{ t('ms_edit_btn') }}</button>
+            <button @click="openComprehensiveShareModal(share, $event)" class="action-btn share-manage-btn">{{ t('btn_share') }}</button>
+            <button @click="confirmDelete(share.share_id, $event)" class="action-btn delete-btn">{{ t('btn_delete') }}</button>
           </div>
         </div>
       </div>
@@ -263,12 +266,12 @@ onMounted(() => {
     <!-- 删除确认对话框 -->
     <div v-if="deleteConfirmId" class="modal-overlay" @click.self="cancelDelete">
       <div class="merge-dialog">
-        <h3>删除画匣子</h3>
-        <p class="merge-hint">确定要删除这条画匣子吗？此操作不可撤销。</p>
+        <h3>{{ t('delete_title') }}</h3>
+        <p class="merge-hint">{{ t('delete_confirm_text') }}</p>
         <div class="merge-dialog-actions">
-          <button @click="cancelDelete" class="merge-cancel-btn">取消</button>
+          <button @click="cancelDelete" class="merge-cancel-btn">{{ t('btn_cancel') }}</button>
           <button @click="executeDelete" class="delete-confirm-btn" :disabled="isDeleting">
-            {{ isDeleting ? '删除中...' : '确认删除' }}
+            {{ isDeleting ? t('btn_deleting') : t('btn_confirm_delete') }}
           </button>
         </div>
       </div>

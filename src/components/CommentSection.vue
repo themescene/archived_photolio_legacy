@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref, onMounted, computed, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
+import { useThemeStore } from '@/stores/theme'
+import { useLangStore } from '@/stores/lang'
 import type { Comment } from '@/types'
 import { API_BASE } from '@/constants/api'
 
@@ -9,6 +11,11 @@ const props = defineProps<{
 }>()
 
 const authStore = useAuthStore()
+const themeStore = useThemeStore()
+const langStore = useLangStore()
+const t = (key: Parameters<typeof langStore.t>[0]) => langStore.t(key)
+const tf = (key: Parameters<typeof langStore.tf>[0], ...args: (string | number)[]) => langStore.tf(key, ...args)
+
 const comments = ref<Comment[]>([])
 const isLoading = ref(false)
 const isSubmitting = ref(false)
@@ -41,7 +48,7 @@ const fetchComments = async () => {
 
 const openForm = () => {
   if (!authStore.isLoggedIn) {
-    alert('请先登录后再发表评论')
+    alert(t('comment_login_required'))
     return
   }
   inputAuthorName.value = defaultAuthorName.value
@@ -54,7 +61,7 @@ const clearDraft = () => {
 
 const submitComment = async () => {
   if (!inputContent.value.trim()) {
-    submitError.value = '请输入评论内容'
+    submitError.value = t('comment_content_required')
     return
   }
   isSubmitting.value = true
@@ -80,10 +87,10 @@ const submitComment = async () => {
       showForm.value = false
       clearDraft()
     } else {
-      submitError.value = j.message || '发送失败'
+      submitError.value = j.message || t('comment_send_failed')
     }
   } catch {
-    submitError.value = '网络错误，请重试'
+    submitError.value = t('comment_network_error')
   } finally {
     isSubmitting.value = false
   }
@@ -94,13 +101,13 @@ const formatTime = (iso: string) => {
   const now = new Date()
   const diffMs = now.getTime() - d.getTime()
   const diffMin = Math.floor(diffMs / 60000)
-  if (diffMin < 1) return '刚刚'
-  if (diffMin < 60) return `${diffMin}分钟前`
+  if (diffMin < 1) return t('time_just_now')
+  if (diffMin < 60) return tf('time_min_ago', diffMin)
   const diffH = Math.floor(diffMin / 60)
-  if (diffH < 24) return `${diffH}小时前`
+  if (diffH < 24) return tf('time_hour_ago', diffH)
   const diffD = Math.floor(diffH / 24)
-  if (diffD < 30) return `${diffD}天前`
-  return d.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' })
+  if (diffD < 30) return tf('time_day_ago', diffD)
+  return d.toLocaleDateString(langStore.lang === 'en' ? 'en-US' : 'zh-CN', { month: 'short', day: 'numeric' })
 }
 
 // Save draft to localStorage whenever content changes
@@ -130,11 +137,11 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="comment-section">
+  <div class="comment-section" :class="themeStore.isDark ? 'is-dark' : 'is-light'">
     <div class="comment-header">
-      <span class="comment-title">评论 {{ comments.length > 0 ? `(${comments.length})` : '' }}</span>
+      <span class="comment-title">{{ t('comment_title') }} {{ comments.length > 0 ? `(${comments.length})` : '' }}</span>
       <button class="comment-add-btn" @click="showForm ? (showForm = false) : openForm()">
-        {{ showForm ? '收起' : '+ 说两句' }}
+        {{ showForm ? t('comment_collapse') : t('comment_add_btn') }}
       </button>
     </div>
 
@@ -144,13 +151,13 @@ onMounted(() => {
         <input
           v-model="inputAuthorName"
           class="form-input name-input"
-          placeholder="你的名字（选填）"
+          :placeholder="t('comment_name_placeholder')"
           maxlength="20"
         />
         <textarea
           v-model="inputContent"
           class="form-input content-input"
-          placeholder="说点什么..."
+          :placeholder="t('comment_placeholder')"
           rows="3"
           maxlength="500"
         />
@@ -160,15 +167,15 @@ onMounted(() => {
             class="submit-btn"
             @click="submitComment"
             :disabled="isSubmitting"
-          >{{ isSubmitting ? '发送中...' : '发送' }}</button>
+          >{{ isSubmitting ? t('comment_submitting') : t('comment_submit') }}</button>
         </div>
       </div>
     </Transition>
 
     <!-- 评论列表 -->
-    <div v-if="isLoading" class="comment-loading">加载中...</div>
+    <div v-if="isLoading" class="comment-loading">{{ t('comment_loading') }}</div>
     <div v-else-if="comments.length === 0 && !showForm" class="comment-empty">
-      还没有评论，来说点什么吧
+      {{ t('comment_empty') }}
     </div>
     <div v-else class="comment-list">
       <div v-for="cmt in comments" :key="cmt.comment_id" class="comment-item">
@@ -333,5 +340,57 @@ onMounted(() => {
 .form-slide-enter-to, .form-slide-leave-from {
   opacity: 1;
   max-height: 400px;
+}
+
+/* ====== Dark mode ====== */
+.comment-section.is-dark {
+  background: rgba(26, 28, 32, 0.98);
+  border-top-color: rgba(255, 255, 255, 0.06);
+}
+.comment-section.is-dark .comment-title {
+  color: #c8ccd0;
+}
+.comment-section.is-dark .comment-add-btn {
+  background: rgba(102, 126, 234, 0.15);
+  border-color: rgba(102, 126, 234, 0.35);
+  color: rgba(130, 155, 255, 0.9);
+}
+.comment-section.is-dark .comment-add-btn:hover {
+  background: rgba(102, 126, 234, 0.25);
+}
+.comment-section.is-dark .comment-form {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+.comment-section.is-dark .form-input {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #d0d4d8;
+}
+.comment-section.is-dark .form-input:focus {
+  border-color: rgba(102, 126, 234, 0.5);
+}
+.comment-section.is-dark .form-input::placeholder {
+  color: rgba(255, 255, 255, 0.25);
+}
+.comment-section.is-dark .submit-btn {
+  background: rgba(102, 126, 234, 0.7);
+}
+.comment-section.is-dark .comment-loading,
+.comment-section.is-dark .comment-empty {
+  color: rgba(255, 255, 255, 0.3);
+}
+.comment-section.is-dark .comment-item {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.06);
+}
+.comment-section.is-dark .comment-author {
+  color: rgba(130, 155, 255, 0.85);
+}
+.comment-section.is-dark .comment-time {
+  color: rgba(255, 255, 255, 0.3);
+}
+.comment-section.is-dark .comment-content {
+  color: rgba(200, 204, 210, 0.85);
 }
 </style>

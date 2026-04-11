@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useLightbox } from '@/composables/useLightbox'
+import { useThemeStore } from '@/stores/theme'
+import { useLangStore } from '@/stores/lang'
+
+const themeStore = useThemeStore()
+const langStore = useLangStore()
+const t = (key: Parameters<typeof langStore.t>[0]) => langStore.t(key)
 
 interface Props {
   h1: string; h2?: string; body?: string; images?: string[]
@@ -21,7 +27,7 @@ const year = new Date().getFullYear()
 </script>
 
 <template>
-  <div class="card entertainment-card" :class="isLandscape ? 'landscape' : 'portrait'">
+  <div class="card entertainment-card" :class="[isLandscape ? 'landscape' : 'portrait', themeStore.isDark ? 'is-dark' : 'is-light']">
     <div class="image-section" @click="openLb(currentImage)">
       <img :src="currentImage" class="card-img" alt="" loading="lazy" />
       <slot name="image-overlay" />
@@ -30,7 +36,7 @@ const year = new Date().getFullYear()
     <div class="text-section">
       <div class="content">
         <div class="ent-header">
-          <span class="ent-label">娱乐</span>
+          <span class="ent-label">{{ t('tpl_ent_label') }}</span>
           <span class="ent-year">{{ year }}</span>
         </div>
         <div class="gem-row">
@@ -186,6 +192,20 @@ const year = new Date().getFullYear()
 }
 .film-cell:nth-child(2n) { background: #e8d5b0; }
 .film-cell:nth-child(3n) { background: #f5f0e8; }
+
+/* ====== Dark mode ====== */
+.card.is-dark .text-section { background: #1a1610; border-left-color: #d4a84a; }
+.card.is-dark .main-title { color: #e0e0e0; }
+.card.is-dark .subtitle-text { color: #b0b8c4; }
+.card.is-dark .body-text { color: #8a94a0; }
+.card.is-dark .ent-year { color: #8a7e6a; }
+.card.is-dark .gem.outline { border-color: #5a4e3a; }
+.card.is-dark .div-line { background: linear-gradient(to right, #5a4e3a, transparent); }
+.card.is-dark .div-line.right { background: linear-gradient(to left, #5a4e3a, transparent); }
+.card.is-dark .film-strip { border-top-color: #2a2520; }
+.card.is-dark .film-cell { background: #2a2520; }
+.card.is-dark .film-cell:nth-child(2n) { background: #3a3020; }
+.card.is-dark .film-cell:nth-child(3n) { background: #222; }
 
 .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,0.92); z-index: 9999; display: flex; align-items: center; justify-content: center; touch-action: none; }
 .lb-img { object-fit: contain; max-width: 95vw; max-height: 95vh; display: block; }

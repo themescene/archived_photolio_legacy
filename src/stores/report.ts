@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { Round, AnnualReportData, ProcessRoundResponse, GenerateReportResponse, TemplateType, ShareInfo, ImageAnalysis, StyleKey } from '@/types'
 import { useAuthStore } from '@/stores/auth'
+import { useLangStore } from '@/stores/lang'
 import { API_BASE } from '@/constants/api'
 
 // 生成UUID
@@ -143,6 +144,7 @@ export const useReportStore = defineStore('report', () => {
     const formData = new FormData()
     formData.append('session_id', sessionId.value)
     formData.append('image', file)
+    formData.append('lang', useLangStore().lang)
 
     // 如果有缩略图，也上传
     if (thumbnailBlob) {
@@ -156,7 +158,7 @@ export const useReportStore = defineStore('report', () => {
     })
 
     if (!response.ok) {
-      throw new Error(`图片分析失败: ${response.status}`)
+      throw new Error(useLangStore().tf('report_img_analyze_failed_status', response.status))
     }
 
     const result = await response.json()
@@ -178,7 +180,7 @@ export const useReportStore = defineStore('report', () => {
       }
       return analysis
     } else {
-      throw new Error(result.message || '图片分析失败')
+      throw new Error(result.message || useLangStore().t('report_img_analyze_failed'))
     }
   }
 
@@ -191,10 +193,10 @@ export const useReportStore = defineStore('report', () => {
     const hasImages = currentRound.value && currentRound.value.imageFiles.length > 0
 
     if (!hasAudio && !hasText) {
-      throw new Error('请输入文字或上传音频')
+      throw new Error(useLangStore().t('report_enter_text_or_audio'))
     }
     if (!hasImages && !currentRound.value?.image_urls?.length) {
-      throw new Error('请上传图片')
+      throw new Error(useLangStore().t('report_upload_image'))
     }
 
     isProcessing.value = true
@@ -204,6 +206,7 @@ export const useReportStore = defineStore('report', () => {
       const formData = new FormData()
       formData.append('session_id', sessionId.value)
       formData.append('round_index', currentRound.value!.round_index.toString())
+      formData.append('lang', useLangStore().lang)
 
       if (currentRound.value!.audioFile) {
         formData.append('audio', currentRound.value!.audioFile)
@@ -246,7 +249,7 @@ export const useReportStore = defineStore('report', () => {
         saveToCache()
         return true
       } else {
-        throw new Error(result.message || '处理失败')
+        throw new Error(result.message || useLangStore().t('sm_op_failed'))
       }
     } catch (error) {
       console.error('处理轮次失败:', error)
@@ -259,7 +262,7 @@ export const useReportStore = defineStore('report', () => {
   // 调用接口B：生成完整报告
   const generateReport = async (): Promise<AnnualReportData> => {
     if (rounds.value.length === 0) {
-      throw new Error('没有可用的轮次数据')
+      throw new Error(useLangStore().t('report_no_rounds'))
     }
 
     isProcessing.value = true
@@ -271,6 +274,7 @@ export const useReportStore = defineStore('report', () => {
       const requestBody: Record<string, unknown> = {
         session_id: sessionId.value,
         style: reportStyle,
+        lang: useLangStore().lang,
         ...(preferredTemplate.value ? { preferred_template: preferredTemplate.value } : {}),
         rounds: rounds.value.map((round) => ({
           round_index: round.round_index,
@@ -306,7 +310,7 @@ export const useReportStore = defineStore('report', () => {
         saveToCache()
         return result.data
       } else {
-        throw new Error(result.message || '生成报告失败')
+        throw new Error(result.message || useLangStore().t('report_generate_failed'))
       }
     } catch (error) {
       console.error('生成报告失败:', error)
@@ -325,7 +329,7 @@ export const useReportStore = defineStore('report', () => {
   // 保存报告并获取分享链接
   const saveShare = async (): Promise<ShareInfo> => {
     if (!reportData.value) {
-      throw new Error('没有可保存的报告数据')
+      throw new Error(useLangStore().t('report_no_data'))
     }
 
     // Guard 1: 本次会话已成功保存，直接返回

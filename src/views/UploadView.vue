@@ -7,7 +7,7 @@ import { useThemeStore } from '@/stores/theme'
 import { useLangStore } from '@/stores/lang'
 import { useCoupletStore } from '@/stores/couplet'
 import type { ImageAnalysis, ShareListItem, HomeTab, GroupInfo, PresetLink } from '@/types'
-import { TEMPLATES, STYLE_LABELS } from '@/constants/editor'
+import { TEMPLATES } from '@/constants/editor'
 import type { StyleKey, TemplateId } from '@/constants/editor'
 import { useThumbnailCache } from '@/composables/useThumbnailCache'
 import { useRecorder } from '@/composables/useRecorder'
@@ -36,6 +36,10 @@ const authStore = useAuthStore()
 const themeStore = useThemeStore()
 const langStore = useLangStore()
 const t = (key: Parameters<typeof langStore.t>[0]) => langStore.t(key)
+const STYLE_LANG_KEYS: Record<StyleKey, Parameters<typeof langStore.t>[0]> = {
+  '家书': 'style_family', '独白': 'style_self', '给兄弟': 'style_bros', '给闺蜜': 'style_besties',
+}
+const styleLabel = (key: StyleKey) => t(STYLE_LANG_KEYS[key])
 const coupletStore = useCoupletStore()
 
 // ==================== 视图状态机 ====================
@@ -98,7 +102,7 @@ const fetchGroups = async () => {
     const res = await fetch(`${API_BASE}/user/groups`, {
       headers: { 'Authorization': `Bearer ${authStore.token}` }
     })
-    if (!res.ok) throw new Error('获取群组失败')
+    if (!res.ok) throw new Error(t('uv_fetch_groups_failed'))
     const json = await res.json()
     myGroups.value = (json.data?.groups || []).filter((g: GroupInfo) => g.group_id !== '__nfc__')
   } catch (e) {
@@ -144,12 +148,12 @@ const executeDeleteMyGroupShare = async () => {
     })
     if (!res.ok) {
       const data = await res.json()
-      throw new Error(data.message || '删除失败')
+      throw new Error(data.message || t('sm_op_failed'))
     }
     deleteConfirmGroupId.value = null
     await fetchGroups()
   } catch (err: any) {
-    alert(err.message || '删除失败')
+    alert(err.message || t('sm_op_failed'))
   } finally {
     isDeleting.value = false
   }
@@ -248,6 +252,7 @@ const loadNfcFromServer = async () => {
     const serverRecords: NfcVideoRecord[] = []
 
     for (const s of shares) {
+      if (!s.is_owner) continue  // 只展示自己创建的 NFC 记录
       const prefix = Object.keys(NFC_PREFIXES_MAP).find(p => s.report_title?.startsWith(p))
       if (!prefix) continue
       try {
@@ -971,6 +976,7 @@ const applyStyleFilter = async (style: StyleKey) => {
         style,
         context,
         is_incremental: alreadyDone.length > 0,
+        lang: langStore.lang,
       }),
       signal: _styleAbort.signal,
     })
@@ -1246,7 +1252,23 @@ const startNfcMode = () => {
   router.push('/nfc-video')
 }
 
+// preset 模式：未登录时拦截创建，登录后自动继续
+const pendingPresetCreate = ref(false)
+
+watch(() => authStore.isLoggedIn, (loggedIn) => {
+  if (loggedIn && pendingPresetCreate.value) {
+    pendingPresetCreate.value = false
+    startNewPianyu()
+  }
+})
+
 const startNewPianyu = () => {
+  // preset 模式下要求登录
+  if (route.query.preset && !authStore.isLoggedIn) {
+    pendingPresetCreate.value = true
+    authControlRef.value?.openPanel?.()
+    return
+  }
   reportStore.reset()
   reportStore.initNewRound()
   selectedMediaFiles.value.forEach(m => URL.revokeObjectURL(m.previewUrl))
@@ -1399,6 +1421,7 @@ watch(activeTab, (tab) => {
           <div class="preset-landing-screen">
             <p class="preset-landing-hint">{{ t('preset_landing_hint') }}</p>
             <button class="preset-landing-btn" @click="startNewPianyu">{{ t('preset_landing_btn') }}</button>
+            <p v-if="!authStore.isLoggedIn" class="preset-login-hint">{{ langStore.lang === 'en' ? 'Sign in to create' : '登录后即可创建' }}</p>
           </div>
         </template>
 
@@ -1625,13 +1648,12 @@ watch(activeTab, (tab) => {
 
       <!-- 上传页底部：模式快捷开关 -->
       <div v-if="currentView === 'UPLOAD'" class="upload-settings-bar">
-        <div class="upload-pills-row">
-          <button
-            class="upload-pill"
-            :class="{ active: reportStore.originalQuality }"
-            @click="reportStore.originalQuality = !reportStore.originalQuality; if (reportStore.originalQuality) fetchOriginalQualityUsage()"
-          ><SvgIcon name="image" size="1em" /> {{ t('pill_original_mode') }}</button>
-        </div>
+        <label class="upload-toggle-row" @click.prevent="reportStore.originalQuality = !reportStore.originalQuality; if (reportStore.originalQuality) fetchOriginalQualityUsage()">
+          <span class="upload-toggle-label">{{ t('pill_original_mode') }}</span>
+          <span class="upload-toggle-track" :class="{ on: reportStore.originalQuality }">
+            <span class="upload-toggle-thumb"></span>
+          </span>
+        </label>
         <span v-if="reportStore.originalQuality && originalQualityUsage" class="upload-settings-usage">
           {{ t('settings_usage_hint') }} {{ originalQualityUsage.limit - originalQualityUsage.used_today }}/{{ originalQualityUsage.limit }} {{ t('settings_usage_unit') }}
         </span>
@@ -1746,7 +1768,7 @@ watch(activeTab, (tab) => {
                   @click="styleDropdownOpen = !styleDropdownOpen"
                 >
                   <span class="style-dropdown-label">
-                    {{ t('style_label') }}{{ activeStyle ? STYLE_LABELS[activeStyle] : t('style_original') }}
+                    {{ t('style_label') }}{{ activeStyle ? styleLabel(activeStyle) : t('style_original') }}
                   </span>
                   <span v-if="styleLoading" class="btn-spinner"></span>
                   <span v-else class="style-dropdown-chevron">{{ styleDropdownOpen ? '▲' : '▼' }}</span>
@@ -1763,7 +1785,7 @@ watch(activeTab, (tab) => {
                     class="style-dropdown-item"
                     :class="{ active: activeStyle === style }"
                     @click="applyStyleFilter(style); styleDropdownOpen = false"
-                  >{{ STYLE_LABELS[style] }}</button>
+                  >{{ styleLabel(style) }}</button>
                 </div>
               </div>
 

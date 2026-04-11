@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useLightbox } from '@/composables/useLightbox'
+import { useThemeStore } from '@/stores/theme'
+import { useLangStore } from '@/stores/lang'
+
+const themeStore = useThemeStore()
+const langStore = useLangStore()
+const t = (key: Parameters<typeof langStore.t>[0]) => langStore.t(key)
 
 interface Props {
   h1: string
@@ -33,7 +39,7 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
 </script>
 
 <template>
-  <div class="card food-card" :class="isLandscape ? 'landscape' : 'portrait'">
+  <div class="card food-card" :class="[isLandscape ? 'landscape' : 'portrait', themeStore.isDark ? 'is-dark' : 'is-light']">
     <!-- 图片区域 -->
     <div class="image-section" @click="openLb(currentImage)">
       <img :src="currentImage" class="card-img" alt="" loading="lazy" />
@@ -51,7 +57,7 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
         <p v-if="subtitle" class="subtitle-text">{{ subtitle }}</p>
         <p v-if="body" class="body-text">{{ body }}</p>
       </div>
-      <div class="seal">食</div>
+      <div class="seal">{{ t('tpl_food_seal') }}</div>
       <slot name="controls" />
     </div>
   </div>
@@ -231,6 +237,15 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-6px); }
 }
+
+/* ====== Dark mode ====== */
+.card.is-dark { background: #1a1410; }
+.card.is-dark .text-section { background: linear-gradient(135deg, #1e1814 0%, #1a1410 100%); }
+.card.is-dark .paper-texture { opacity: 0.15; }
+.card.is-dark .main-title { color: #d4a574; }
+.card.is-dark .subtitle-text { color: #b8997f; }
+.card.is-dark .body-text { color: #9a8272; }
+.card.is-dark .divider-line { background: linear-gradient(to right, transparent, #8b6b4a, transparent); }
 
 /* ====== 灯箱 ====== */
 .lightbox {

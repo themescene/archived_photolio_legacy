@@ -5,6 +5,7 @@
  */
 import { ref, computed, onMounted, toRef } from 'vue'
 import { useShareExport } from '@/composables/useShareExport'
+import { useLangStore } from '@/stores/lang'
 import { API_BASE } from '@/constants/api'
 import type { AnnualReportData } from '@/types'
 
@@ -16,6 +17,9 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: []
 }>()
+
+const langStore = useLangStore()
+const t = (key: Parameters<typeof langStore.t>[0]) => langStore.t(key)
 
 const inviteCode = ref('')
 const inviteLoading = ref(false)
@@ -41,7 +45,7 @@ const { isExporting, exportShare } = useShareExport({
 const generateInviteLink = async () => {
   const token = localStorage.getItem('auth_token')
   if (!token) {
-    inviteError.value = '请先登录后再生成邀请链接'
+    inviteError.value = t('invite_login_required')
     return
   }
 
@@ -62,10 +66,10 @@ const generateInviteLink = async () => {
     if (j.status === 'success') {
       inviteCode.value = j.data.code
     } else {
-      inviteError.value = j.message || '生成失败'
+      inviteError.value = j.message || t('invite_gen_failed')
     }
   } catch {
-    inviteError.value = '网络错误，请稍后重试'
+    inviteError.value = t('share_network_retry')
   } finally {
     inviteLoading.value = false
   }
@@ -107,7 +111,7 @@ onMounted(() => {
   <div class="modal-overlay" @click.self="emit('close')">
     <div class="modal-card">
       <div class="modal-header">
-        <h3>邀 TA 共创</h3>
+        <h3>{{ t('invite_edit_title') }}</h3>
         <button @click="emit('close')" class="close-btn"><SvgIcon name="close" size="1em" /></button>
       </div>
 
@@ -115,13 +119,13 @@ onMounted(() => {
         <!-- 加载中 -->
         <div v-if="inviteLoading" class="loading-state">
           <div class="spinner"></div>
-          <p>正在生成邀请链接...</p>
+          <p>{{ t('invite_generating') }}</p>
         </div>
 
         <!-- 错误提示 -->
         <div v-else-if="inviteError" class="error-state">
           <p class="error-text">{{ inviteError }}</p>
-          <button @click="generateInviteLink" class="retry-btn">重试</button>
+          <button @click="generateInviteLink" class="retry-btn">{{ t('play_retry') }}</button>
         </div>
 
         <!-- 成功生成链接 -->
@@ -133,7 +137,7 @@ onMounted(() => {
               class="action-btn primary-btn"
               :disabled="isExporting"
             >
-              {{ isExporting ? '生成中…' : '下载分享图片' }}
+              {{ isExporting ? t('invite_exporting') : t('invite_download') }}
             </button>
           </div>
 
@@ -146,7 +150,7 @@ onMounted(() => {
               @click="($event.target as HTMLInputElement).select()"
             />
             <button @click="copyLink" class="copy-btn">
-              {{ copySuccess ? '已复制!' : '复制' }}
+              {{ copySuccess ? t('invite_copied') : t('invite_copy') }}
             </button>
           </div>
         </template>

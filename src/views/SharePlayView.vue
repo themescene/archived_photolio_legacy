@@ -4,6 +4,8 @@ import { useRouter } from 'vue-router'
 import { usePlayer } from '@/composables/usePlayer'
 import { useAuthStore } from '@/stores/auth'
 import { useReportStore } from '@/stores/report'
+import { useThemeStore } from '@/stores/theme'
+import { useLangStore } from '@/stores/lang'
 import ShareModal from '@/components/ShareModal.vue'
 import CommentSection from '@/components/CommentSection.vue'
 import type { AnnualReportData, EditPermissions, GroupMemory } from '@/types'
@@ -20,6 +22,10 @@ const props = defineProps<{
 const router = useRouter()
 const authStore = useAuthStore()
 const reportStore = useReportStore()
+const themeStore = useThemeStore()
+const langStore = useLangStore()
+const t = (key: Parameters<typeof langStore.t>[0]) => langStore.t(key)
+const tf = (key: Parameters<typeof langStore.tf>[0], ...args: (string | number)[]) => langStore.tf(key, ...args)
 
 const reportData = ref<AnnualReportData | null>(null)
 const isLoading = ref(true)
@@ -356,7 +362,7 @@ const handleQuickAuth = async () => {
     // 登录成功后重新尝试消费邀请码
     if (props.inviteCode) await consumeInviteCode()
   } catch (e: any) {
-    authError.value = e.message || '操作失败'
+    authError.value = e.message || t('share_op_failed')
   } finally {
     authLoading.value = false
   }
@@ -381,10 +387,10 @@ const saveToCollection = async () => {
     if (j.status === 'success') {
       savedToCollection.value = true
     } else {
-      saveToCollectionError.value = j.message || '保存失败'
+      saveToCollectionError.value = j.message || t('share_save_failed')
     }
   } catch {
-    saveToCollectionError.value = '网络错误'
+    saveToCollectionError.value = t('share_network_error')
   } finally {
     isSavingToCollection.value = false
   }
@@ -431,20 +437,20 @@ const consumeInviteCode = async () => {
     if (j.status === 'success') {
       // 自邀请：同账号打开自己的邀请链接，不创建新画匣子
       if (j.data.is_self) {
-        inviteJoinMsg.value = '这是你自己的画匣子哦'
+        inviteJoinMsg.value = t('share_self_invite')
         return
       }
       const gid: string = j.data.group_id
-      const gname: string = j.data.group_name || '画匣子'
+      const gname: string = j.data.group_name || t('site_title')
       reportStore.pendingGroupId = gid
       reportStore.pendingGroupName = gname
       joinedGroupName.value = gname
       joinGroupSuccess.value = true
     } else {
-      inviteJoinMsg.value = j.message || '邀请码无效'
+      inviteJoinMsg.value = j.message || t('share_invite_invalid')
     }
   } catch {
-    inviteJoinMsg.value = '网络错误，请稍后重试'
+    inviteJoinMsg.value = t('share_network_retry')
   }
 }
 
@@ -465,7 +471,7 @@ const loadReport = async () => {
   try {
     const response = await fetch(`${apiBaseUrl}/share/${props.shareId}`)
     if (!response.ok) {
-      loadError.value = response.status === 404 ? '分享不存在或已过期' : '加载失败，请稍后重试'
+      loadError.value = response.status === 404 ? t('share_not_found') : t('share_load_failed')
       return
     }
     const result = await response.json()
@@ -490,10 +496,10 @@ const loadReport = async () => {
         groupMemories.value = []
       }
     } else {
-      loadError.value = '数据格式错误'
+      loadError.value = t('share_data_error')
     }
   } catch (error) {
-    loadError.value = '网络错误，请检查连接'
+    loadError.value = t('share_network_check')
     console.error('加载分享失败:', error)
   }
 }
@@ -531,12 +537,12 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="play-container">
+  <div class="play-container" :class="themeStore.isDark ? 'is-dark' : 'is-light'">
 
     <!-- 原图模式提示 -->
     <Transition name="fade">
       <div v-if="showOriginalQualityTip" class="original-quality-tip" @click="showOriginalQualityTip = false">
-        已开启原图模式，加载可能较慢，请保持网络通畅
+        {{ t('play_hd_tip') }}
       </div>
     </Transition>
 
@@ -552,13 +558,13 @@ onMounted(async () => {
       <div v-if="joinGroupSuccess" class="join-group-banner">
         <div class="join-group-banner-text">
           <span class="join-group-icon"><SvgIcon name="sparkle" size="1.2em" /></span>
-          已加入「{{ joinedGroupName }}」
+          {{ tf('share_joined', joinedGroupName) }}
         </div>
         <button class="join-group-create-btn" @click="goCreateMemory">
-          快来塑造这份回忆 →
+          {{ t('share_create_memory') }}
         </button>
         <button class="join-group-comment-btn" @click="joinGroupSuccess = false">
-          我只想速速加个评论
+          {{ t('share_just_comment') }}
         </button>
       </div>
     </Transition>
@@ -567,7 +573,7 @@ onMounted(async () => {
     <div v-if="isLoading" class="loading-page">
       <div class="loading-content">
         <div class="loading-spinner"></div>
-        <p>正在加载回忆...</p>
+        <p>{{ t('share_loading') }}</p>
       </div>
     </div>
 
@@ -576,8 +582,8 @@ onMounted(async () => {
       <div class="error-content">
         <div class="error-icon"><SvgIcon name="sad" size="3em" /></div>
         <h2>{{ loadError }}</h2>
-        <p class="error-hint">链接可能已失效或输入有误</p>
-        <a href="/" class="create-own-btn">创建你自己的共同回忆</a>
+        <p class="error-hint">{{ t('share_link_expired') }}</p>
+        <a href="/" class="create-own-btn">{{ t('share_create_own') }}</a>
       </div>
     </div>
 
@@ -588,15 +594,15 @@ onMounted(async () => {
           :style="{ backgroundImage: coverBg ? `url(${coverBg})` : undefined }">
           <div class="cover-overlay"></div>
           <div class="cover-content">
-            <h1 class="cover-title">{{ reportData?.report_title || '共同回忆' }}</h1>
+            <h1 class="cover-title">{{ reportData?.report_title || t('share_default_title') }}</h1>
             <p class="cover-subtitle">
-              {{ totalEpisodes }} 个精彩瞬间
+              {{ tf('share_moments', totalEpisodes) }}
             </p>
             <button @click="startPlay" class="start-button">
               <span class="play-icon">▶</span>
-              <span>开启回忆之旅</span>
+              <span>{{ t('play_start_btn') }}</span>
             </button>
-            <a href="/" class="create-link">也来创建你的共同回忆?</a>
+            <a href="/" class="create-link">{{ t('share_create_yours') }}</a>
           </div>
         </div>
       </Transition>
@@ -640,14 +646,14 @@ onMounted(async () => {
                       <div class="video-in-slot android-wechat-video-wrapper" @click.stop="openVideoInBrowser">
                         <img v-if="currentVideoPoster" :src="currentVideoPoster" class="android-wechat-poster-img" />
                         <div v-else class="android-wechat-poster-placeholder"></div>
-                        <div class="android-wechat-play-overlay"><span class="android-wechat-play-btn">▶ 点击在浏览器播放</span></div>
+                        <div class="android-wechat-play-overlay"><span class="android-wechat-play-btn">{{ t('play_browser_play') }}</span></div>
                       </div>
                     </template>
                     <template v-else>
                       <video v-show="!isCurrentVideoErrored" :key="currentImageUrl" class="video-in-slot" :src="currentImageUrl" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline webkit-playsinline x5-playsinline x5-video-player-type="h5-page" @click.stop @ended="handleVideoEnded" @loadeddata="onInlineVideoLoadedData" @loadedmetadata="onVideoMetadata" @error="handleVideoError" />
                       <div v-if="isCurrentVideoErrored" class="video-in-slot video-load-error">
                         <img v-if="currentVideoPoster" :src="currentVideoPoster" class="android-wechat-poster-img" />
-                        <button @click.stop="enterVideoFullscreen" class="video-error-play-btn">格式不支持，点击全屏播放</button>
+                        <button @click.stop="enterVideoFullscreen" class="video-error-play-btn">{{ t('play_format_error') }}</button>
                       </div>
                       <div v-if="inlineAutoplayBlocked && !isCurrentVideoErrored" class="video-in-slot video-autoplay-overlay" @click.stop="manualPlayInline">
                         <span class="video-autoplay-play-btn">▶</span>
@@ -656,7 +662,7 @@ onMounted(async () => {
                   </template>
                 </component>
                 <div v-if="currentShareAuthorName" class="episode-author-badge">
-                  作者：{{ currentShareAuthorName }}
+                  {{ t('play_author') }}{{ currentShareAuthorName }}
                 </div>
               </div>
             </Transition>
@@ -701,14 +707,14 @@ onMounted(async () => {
                     <div class="video-in-slot android-wechat-video-wrapper" @click.stop="openVideoInBrowser">
                       <img v-if="currentVideoPoster" :src="currentVideoPoster" class="android-wechat-poster-img" />
                       <div v-else class="android-wechat-poster-placeholder"></div>
-                      <div class="android-wechat-play-overlay"><span class="android-wechat-play-btn">▶ 点击在浏览器播放</span></div>
+                      <div class="android-wechat-play-overlay"><span class="android-wechat-play-btn">{{ t('play_browser_play') }}</span></div>
                     </div>
                   </template>
                   <template v-else>
                     <video :key="currentImageUrl" class="video-in-slot" :src="currentImageUrl" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline webkit-playsinline x5-playsinline x5-video-player-type="h5-page" @click.stop @ended="handleVideoEnded" @loadeddata="onInlineVideoLoadedData" @loadedmetadata="onVideoMetadata" @error="handleVideoError" />
                     <div v-if="isCurrentVideoErrored" class="video-in-slot video-load-error">
                       <img v-if="currentVideoPoster" :src="currentVideoPoster" class="android-wechat-poster-img" />
-                      <button @click.stop="enterVideoFullscreen" class="video-error-play-btn">格式不支持，点击全屏播放</button>
+                      <button @click.stop="enterVideoFullscreen" class="video-error-play-btn">{{ t('play_format_error') }}</button>
                     </div>
                     <div v-if="inlineAutoplayBlocked && !isCurrentVideoErrored" class="video-in-slot video-autoplay-overlay" @click.stop="manualPlayInline">
                       <span class="video-autoplay-play-btn">▶</span>
@@ -720,7 +726,7 @@ onMounted(async () => {
                 </template>
               </component>
               <div v-if="currentShareAuthorName" class="episode-author-badge">
-                作者：{{ currentShareAuthorName }}
+                {{ t('play_author') }}{{ currentShareAuthorName }}
               </div>
             </div>
           </Transition>
@@ -743,32 +749,32 @@ onMounted(async () => {
         <div class="controls" :class="isLandscape ? '' : 'portrait-controls'">
           <!-- 指示器行 -->
           <div v-if="isGroupMode || totalEpisodes > 1 || playableImages.length > 1" class="ctrl-indicators">
-            <span v-if="isGroupMode" class="episode-ind">第 {{ currentGroupChapterIndex }} / {{ groupMemories.length }} 章</span>
-            <span v-else-if="totalEpisodes > 1" class="episode-ind">第 {{ currentEpisodeIndex + 1 }} / {{ totalEpisodes }} 段</span>
-            <span v-if="playableImages.length > 1" class="img-ind">图 {{ currentImageIndex + 1 }} / {{ playableImages.length }}</span>
+            <span v-if="isGroupMode" class="episode-ind">{{ tf('play_chapter', currentGroupChapterIndex, groupMemories.length) }}</span>
+            <span v-else-if="totalEpisodes > 1" class="episode-ind">{{ tf('play_part', currentEpisodeIndex + 1, totalEpisodes) }}</span>
+            <span v-if="playableImages.length > 1" class="img-ind">{{ tf('play_image', currentImageIndex + 1, playableImages.length) }}</span>
           </div>
           <!-- 主控按钮行 -->
           <div class="ctrl-main" v-if="isGroupMode || totalEpisodes > 1 || showPlayButton">
             <template v-if="isGroupMode">
-              <button @click="navigateToPrevChapter" class="ctrl-btn nav-btn" :disabled="currentGroupChapterIndex <= 1">⏮ 上一章</button>
-              <button v-if="showPlayButton" @click="togglePlay" class="ctrl-btn play-btn"><span v-if="isPlaying">⏸ 暂停</span><span v-else>▶ 播放</span></button>
-              <button @click="navigateToNextChapter" class="ctrl-btn nav-btn" :disabled="currentGroupChapterIndex >= groupMemories.length">下一章 ⏭</button>
+              <button @click="navigateToPrevChapter" class="ctrl-btn nav-btn" :disabled="currentGroupChapterIndex <= 1">⏮ {{ t('play_prev_chapter') }}</button>
+              <button v-if="showPlayButton" @click="togglePlay" class="ctrl-btn play-btn"><span v-if="isPlaying">⏸ {{ t('play_pause') }}</span><span v-else>▶ {{ t('play_play') }}</span></button>
+              <button @click="navigateToNextChapter" class="ctrl-btn nav-btn" :disabled="currentGroupChapterIndex >= groupMemories.length">{{ t('play_next_chapter') }} ⏭</button>
             </template>
             <template v-else>
-              <button v-if="totalEpisodes > 1" @click="previousEpisode" class="ctrl-btn nav-btn" :disabled="currentEpisodeIndex === 0">⏮ 上一段</button>
-              <button v-if="showPlayButton" @click="togglePlay" class="ctrl-btn play-btn"><span v-if="isPlaying">⏸ 暂停</span><span v-else>▶ 播放</span></button>
-              <button v-if="totalEpisodes > 1" @click="nextEpisode" class="ctrl-btn nav-btn" :disabled="currentEpisodeIndex === totalEpisodes - 1">下一段 ⏭</button>
+              <button v-if="totalEpisodes > 1" @click="previousEpisode" class="ctrl-btn nav-btn" :disabled="currentEpisodeIndex === 0">⏮ {{ t('play_prev_part') }}</button>
+              <button v-if="showPlayButton" @click="togglePlay" class="ctrl-btn play-btn"><span v-if="isPlaying">⏸ {{ t('play_pause') }}</span><span v-else>▶ {{ t('play_play') }}</span></button>
+              <button v-if="totalEpisodes > 1" @click="nextEpisode" class="ctrl-btn nav-btn" :disabled="currentEpisodeIndex === totalEpisodes - 1">{{ t('play_next_part') }} ⏭</button>
             </template>
           </div>
           <!-- 底部功能行 -->
           <div class="ctrl-footer">
-            <a href="/" class="ctrl-btn back-btn">返回</a>
-            <button v-if="editPerms?.can_edit" @click="openShareModal('edit')" class="ctrl-btn edit-btn">编辑</button>
-            <button v-if="editPerms?.can_edit" @click="openShareModal('share')" class="ctrl-btn share-manage-btn">分享</button>
-            <button v-if="authStore.isLoggedIn && !editPerms?.is_owner && !savedToCollection" @click="saveToCollection" class="ctrl-btn collect-btn" :disabled="isSavingToCollection">{{ isSavingToCollection ? '点赞中...' : '点赞' }}</button>
-            <span v-if="savedToCollection" class="ctrl-saved-hint">已点赞 · 可在主页「我赞过的」里找到</span>
-            <button v-if="(isGroupMode || editPerms?.is_owner) && authStore.isLoggedIn" @click="goAddChapter" class="ctrl-btn add-chapter-btn">续写一章</button>
-            <a href="/?action=upload" class="ctrl-btn create-btn">创建我的回忆</a>
+            <a href="/" class="ctrl-btn back-btn">{{ t('play_back') }}</a>
+            <button v-if="editPerms?.can_edit" @click="openShareModal('edit')" class="ctrl-btn edit-btn">{{ t('play_edit_btn') }}</button>
+            <button v-if="editPerms?.can_edit" @click="openShareModal('share')" class="ctrl-btn share-manage-btn">{{ t('share_share_btn') }}</button>
+            <button v-if="authStore.isLoggedIn && !editPerms?.is_owner && !savedToCollection" @click="saveToCollection" class="ctrl-btn collect-btn" :disabled="isSavingToCollection">{{ isSavingToCollection ? t('share_like_loading') : t('share_like') }}</button>
+            <span v-if="savedToCollection" class="ctrl-saved-hint">{{ t('share_liked_hint') }}</span>
+            <button v-if="(isGroupMode || editPerms?.is_owner) && authStore.isLoggedIn" @click="goAddChapter" class="ctrl-btn add-chapter-btn">{{ t('play_add_chapter') }}</button>
+            <a href="/?action=upload" class="ctrl-btn create-btn">{{ t('share_create_mine') }}</a>
           </div>
         </div>
       </div>
@@ -778,7 +784,7 @@ onMounted(async () => {
         <div v-if="showChapterPanel && (isGroupMode || reportData?.chapters)" class="chapter-panel-overlay" @click.self="showChapterPanel = false">
           <div class="chapter-panel">
             <div class="chapter-panel-header">
-              <h3>目录</h3>
+              <h3>{{ t('play_contents') }}</h3>
               <button @click="showChapterPanel = false" class="chapter-close-btn"><SvgIcon name="close" size="1.1em" /></button>
             </div>
             <!-- 群组模式：展示 groupMemories -->
@@ -794,7 +800,7 @@ onMounted(async () => {
                   <img :src="memory.cover_url" :alt="memory.title" />
                 </div>
                 <div class="chapter-info">
-                  <h4 class="chapter-title">第 {{ idx + 1 }} 章 · {{ memory.title }}</h4>
+                  <h4 class="chapter-title">{{ tf('play_chapter_label', idx + 1, memory.title) }}</h4>
                   <p class="chapter-meta">{{ memory.author_name }}</p>
                 </div>
               </div>
@@ -888,16 +894,16 @@ onMounted(async () => {
     <Transition name="fade">
       <div v-if="showAuthModal" class="auth-modal-overlay" @click.self="showAuthModal = false">
         <div class="auth-modal-card">
-          <p class="auth-modal-title">登录后加入群组·写你的画匣子</p>
+          <p class="auth-modal-title">{{ t('share_auth_title') }}</p>
           <div class="auth-modal-tabs">
-            <button :class="{ active: !authIsRegister }" @click="authIsRegister = false; authError = ''">登录</button>
-            <button :class="{ active: authIsRegister }" @click="authIsRegister = true; authError = ''">注册</button>
+            <button :class="{ active: !authIsRegister }" @click="authIsRegister = false; authError = ''">{{ t('share_login') }}</button>
+            <button :class="{ active: authIsRegister }" @click="authIsRegister = true; authError = ''">{{ t('share_register') }}</button>
           </div>
-          <input v-model="authUsername" type="text" placeholder="用户名" class="auth-modal-input" @keyup.enter="handleQuickAuth" />
-          <input v-model="authPassword" type="password" placeholder="密码" class="auth-modal-input" @keyup.enter="handleQuickAuth" />
+          <input v-model="authUsername" type="text" :placeholder="t('share_username')" class="auth-modal-input" @keyup.enter="handleQuickAuth" />
+          <input v-model="authPassword" type="password" :placeholder="t('share_password')" class="auth-modal-input" @keyup.enter="handleQuickAuth" />
           <p v-if="authError" class="auth-modal-error">{{ authError }}</p>
           <button @click="handleQuickAuth" :disabled="authLoading" class="auth-modal-submit">
-            {{ authLoading ? '处理中...' : (authIsRegister ? '注册并加入' : '登录并加入') }}
+            {{ authLoading ? t('share_processing') : (authIsRegister ? t('share_register_join') : t('share_login_join')) }}
           </button>
         </div>
       </div>
@@ -1472,6 +1478,65 @@ onMounted(async () => {
   .chapter-title {
     font-size: 0.9rem;
   }
+}
+
+/* ====== Dark mode ====== */
+.play-container.is-dark .controls,
+.play-container.is-dark .portrait-controls {
+  background: rgba(20, 20, 28, 0.98);
+  border-top-color: rgba(255, 255, 255, 0.08);
+}
+.play-container.is-dark .ctrl-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.15);
+  color: rgba(255, 255, 255, 0.7);
+}
+.play-container.is-dark .ctrl-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.15);
+  color: rgba(255, 255, 255, 0.9);
+}
+.play-container.is-dark .play-btn {
+  background: rgba(102, 126, 234, 0.7);
+  border-color: rgba(102, 126, 234, 0.8);
+  color: white;
+}
+.play-container.is-dark .play-btn:hover:not(:disabled) {
+  background: rgba(102, 126, 234, 0.85);
+}
+.play-container.is-dark .episode-ind {
+  color: rgba(255, 255, 255, 0.8);
+  background: rgba(102, 126, 234, 0.2);
+}
+.play-container.is-dark .img-ind {
+  color: rgba(255, 255, 255, 0.45);
+}
+.play-container.is-dark .edit-btn {
+  background: rgba(245, 158, 11, 0.15);
+  border-color: rgba(245, 158, 11, 0.3);
+  color: #f59e0b;
+}
+.play-container.is-dark .share-manage-btn {
+  background: rgba(16, 185, 129, 0.15);
+  border-color: rgba(16, 185, 129, 0.3);
+  color: #34d399;
+}
+.play-container.is-dark .collect-btn {
+  background: rgba(139, 92, 246, 0.15);
+  border-color: rgba(139, 92, 246, 0.3);
+  color: #a78bfa;
+}
+.play-container.is-dark .create-btn {
+  background: rgba(102, 126, 234, 0.15);
+  border-color: rgba(102, 126, 234, 0.3);
+  color: rgba(130, 155, 255, 0.9);
+}
+.play-container.is-dark .add-chapter-btn {
+  background: rgba(102, 126, 234, 0.15);
+  border-color: rgba(102, 126, 234, 0.3);
+  color: rgba(130, 155, 255, 0.9);
+}
+.play-container.is-dark .ctrl-saved-hint {
+  color: #34d399;
 }
 </style>
 

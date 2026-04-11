@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useLightbox } from '@/composables/useLightbox'
+import { useThemeStore } from '@/stores/theme'
+import { useLangStore } from '@/stores/lang'
+
+const themeStore = useThemeStore()
+const langStore = useLangStore()
+const t = (key: Parameters<typeof langStore.t>[0]) => langStore.t(key)
 
 interface Props {
   h1: string; h2?: string; body?: string; images?: string[]
@@ -22,7 +28,7 @@ const year = new Date().getFullYear()
 </script>
 
 <template>
-  <div class="card forum-card" :class="isLandscape ? 'landscape' : 'portrait'">
+  <div class="card forum-card" :class="[isLandscape ? 'landscape' : 'portrait', themeStore.isDark ? 'is-dark' : 'is-light']">
     <div class="image-section" @click="openLb(currentImage)">
       <img :src="currentImage" class="card-img" alt="" loading="lazy" />
       <slot name="image-overlay" />
@@ -32,7 +38,7 @@ const year = new Date().getFullYear()
     <div class="text-section">
       <div class="content">
         <div class="topic-bar">
-          <span class="topic-tag">互联网冲浪</span>
+          <span class="topic-tag">{{ t('tpl_pixel_tag') }}</span>
           <span class="topic-sep">·</span>
           <span class="topic-year">{{ year }}</span>
         </div>
@@ -42,7 +48,7 @@ const year = new Date().getFullYear()
         <p v-if="body" class="body-text">{{ body }}</p>
       </div>
       <div class="card-footer">
-        <span class="brand">画匣子 · 共同回忆</span>
+        <span class="brand">{{ t('tpl_pixel_brand') }}</span>
       </div>
       <slot name="controls" />
     </div>
@@ -166,6 +172,19 @@ const year = new Date().getFullYear()
   color: #9ca3af;
   letter-spacing: 0.04em;
 }
+
+/* ── Dark mode ────────────────────────────────── */
+.card.is-dark { background: #141618; }
+.card.is-dark .text-section { background: #1a1c20; border-left-color: #5a75f0; }
+.card.is-dark .topic-tag { background: #1e2340; color: #7b8ff0; }
+.card.is-dark .topic-sep { color: #444; }
+.card.is-dark .topic-year { color: #666; }
+.card.is-dark .main-title { color: #e0e0e0; }
+.card.is-dark .divider { background: #2a2c30; }
+.card.is-dark .subtitle-text { color: #b0b8c4; }
+.card.is-dark .body-text { color: #8a94a0; }
+.card.is-dark .card-footer { background: #141618; border-top-color: #2a2c30; }
+.card.is-dark .brand { color: #555; }
 
 /* ── Lightbox ─────────────────────────────────── */
 .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,0.92); z-index: 9999; display: flex; align-items: center; justify-content: center; touch-action: none; }

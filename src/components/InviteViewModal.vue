@@ -5,6 +5,7 @@
  */
 import { ref, computed, toRef } from 'vue'
 import { useShareExport } from '@/composables/useShareExport'
+import { useLangStore } from '@/stores/lang'
 import type { AnnualReportData } from '@/types'
 
 const props = defineProps<{
@@ -16,6 +17,9 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: []
 }>()
+
+const langStore = useLangStore()
+const t = (key: Parameters<typeof langStore.t>[0]) => langStore.t(key)
 
 const fullUrl = computed(() => `${window.location.origin}${props.shareUrl}`)
 const copySuccess = ref(false)
@@ -56,7 +60,7 @@ const copyLink = async () => {
   <div class="modal-overlay" @click.self="emit('close')">
     <div class="modal-card">
       <div class="modal-header">
-        <h3>邀 TA 查看</h3>
+        <h3>{{ t('invite_view_title') }}</h3>
         <button @click="emit('close')" class="close-btn"><SvgIcon name="close" size="1em" /></button>
       </div>
 
@@ -68,7 +72,7 @@ const copyLink = async () => {
             class="action-btn primary-btn"
             :disabled="isExporting"
           >
-            {{ isExporting ? '生成中…' : '下载分享图片' }}
+            {{ isExporting ? t('invite_exporting') : t('invite_download') }}
           </button>
         </div>
 
@@ -81,7 +85,7 @@ const copyLink = async () => {
             @click="($event.target as HTMLInputElement).select()"
           />
           <button @click="copyLink" class="copy-btn">
-            {{ copySuccess ? '已复制!' : '复制' }}
+            {{ copySuccess ? t('invite_copied') : t('invite_copy') }}
           </button>
         </div>
       </div>
