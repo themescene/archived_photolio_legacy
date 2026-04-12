@@ -428,6 +428,10 @@ const copyInviteLink = async () => {
   }
 }
 
+// 复制成功反馈
+const copyViewSuccess = ref(false)
+const copyInviteSuccess = ref(false)
+
 // 纯复制链接文本（不下载图片）
 const copyViewLinkText = async () => {
   try {
@@ -440,6 +444,8 @@ const copyViewLinkText = async () => {
     document.execCommand('copy')
     document.body.removeChild(input)
   }
+  copyViewSuccess.value = true
+  setTimeout(() => { copyViewSuccess.value = false }, 2000)
 }
 
 const copyInviteLinkText = async () => {
@@ -453,6 +459,8 @@ const copyInviteLinkText = async () => {
     document.execCommand('copy')
     document.body.removeChild(input)
   }
+  copyInviteSuccess.value = true
+  setTimeout(() => { copyInviteSuccess.value = false }, 2000)
 }
 
 const loadReportForEdit = async () => {
@@ -1036,7 +1044,7 @@ onUnmounted(async () => {
 
               <div class="sm-link-row mt-8">
                 <input class="sm-link-input" readonly :value="inviteLink" @focus="($event.target as HTMLInputElement).select()" />
-                <button class="sm-copy-btn" @click="copyInviteLinkText">{{ t('invite_copy') }}</button>
+                <button class="sm-copy-btn" :class="{ 'sm-copy-success': copyInviteSuccess }" @click="copyInviteLinkText">{{ copyInviteSuccess ? t('copied') : t('invite_copy') }}</button>
               </div>
               <p class="sm-hint warn"><SvgIcon name="warning" size="1em" /> {{ t('sm_invite_warn') }}</p>
 
@@ -1059,7 +1067,7 @@ onUnmounted(async () => {
 
             <div class="sm-link-row mt-8">
               <input class="sm-link-input" readonly :value="viewLink" @focus="($event.target as HTMLInputElement).select()" />
-              <button class="sm-copy-btn" @click="copyViewLinkText">{{ t('invite_copy') }}</button>
+              <button class="sm-copy-btn" :class="{ 'sm-copy-success': copyViewSuccess }" @click="copyViewLinkText">{{ copyViewSuccess ? t('copied') : t('invite_copy') }}</button>
             </div>
             <p class="sm-hint">{{ t('sm_view_hint') }}</p>
           </div>
@@ -1260,6 +1268,13 @@ onUnmounted(async () => {
                       <template v-if="img.media_type === 'video'">
                         <div class="sm-video-thumb">
                           <img v-if="img.thumbnail_url" :src="img.thumbnail_url" class="sm-img-thumb" />
+                          <div v-else class="sm-video-placeholder"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="5,3 19,12 5,21"/></svg></div>
+                          <span class="sm-video-play-icon">▶</span>
+                        </div>
+                      </template>
+                      <template v-else-if="/\.(mp4|mov|webm|avi|mkv|3gp|m4v)(\?|$)/i.test(img.image_url)">
+                        <div class="sm-video-thumb">
+                          <div class="sm-video-placeholder"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="5,3 19,12 5,21"/></svg></div>
                           <span class="sm-video-play-icon">▶</span>
                         </div>
                       </template>

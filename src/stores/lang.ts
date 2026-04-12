@@ -133,6 +133,8 @@ const translations = {
     map_video_ready: '视频已就绪',
     map_count_images: '{0} 张图片',
     map_count_videos: '{0} 个视频',
+    map_delete_confirm: '确认删除此媒体？',
+    copied: '已复制',
 
     // Video status
     video_uploading: '视频上传中',
@@ -708,6 +710,8 @@ const translations = {
     map_video_ready: 'Video ready',
     map_count_images: '{0} images',
     map_count_videos: '{0} videos',
+    map_delete_confirm: 'Delete this media?',
+    copied: 'Copied!',
 
     // Video status
     video_uploading: 'Uploading video',

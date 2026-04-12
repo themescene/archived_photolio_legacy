@@ -32,7 +32,37 @@ const props = defineProps<{
 const emit = defineEmits<{
   appendQuestion: [q: string]
   analysisChange: [analysis: ImageAnalysis | null]
+  removeMedia: [index: number]
 }>()
+
+// Long-press handling for mobile delete
+let _longPressTimer: ReturnType<typeof setTimeout> | null = null
+const longPressIndex = ref(-1)
+const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+
+const onThumbTouchStart = (idx: number) => {
+  _longPressTimer = setTimeout(() => {
+    longPressIndex.value = idx
+    _longPressTimer = null
+  }, 500)
+}
+const onThumbTouchEnd = () => {
+  if (_longPressTimer) {
+    clearTimeout(_longPressTimer)
+    _longPressTimer = null
+  }
+}
+const confirmRemove = (idx: number) => {
+  longPressIndex.value = -1
+  emit('removeMedia', idx)
+  // Adjust activeIndex if needed
+  if (idx === activeIndex.value) {
+    activeIndex.value = Math.max(0, idx - 1)
+  } else if (idx < activeIndex.value) {
+    activeIndex.value--
+  }
+}
+const cancelRemove = () => { longPressIndex.value = -1 }
 
 const reportStore = useReportStore()
 const langStore = useLangStore()
@@ -273,14 +303,17 @@ watch(videoResultByIndex, (newVal) => {
       </div>
     </div>
 
-    <!-- Thumbnail strip (shown when multiple files) -->
-    <div v-if="selectedMediaFiles.length > 1" class="map-thumb-strip">
+    <!-- Thumbnail strip (shown when multiple files or single file with delete) -->
+    <div v-if="selectedMediaFiles.length >= 1" class="map-thumb-strip">
       <div
         v-for="(item, idx) in selectedMediaFiles"
         :key="idx"
         class="map-thumb"
-        :class="{ 'map-thumb-active': activeIndex === idx }"
+        :class="{ 'map-thumb-active': activeIndex === idx, 'map-thumb-longpress': longPressIndex === idx }"
         @click="switchMedia(idx)"
+        @touchstart.passive="onThumbTouchStart(idx)"
+        @touchend="onThumbTouchEnd"
+        @touchcancel="onThumbTouchEnd"
       >
         <template v-if="item.type === 'video'">
           <img
@@ -296,8 +329,24 @@ watch(videoResultByIndex, (newVal) => {
         </template>
         <img v-else :src="item.previewUrl" class="map-thumb-el" alt="" />
         <span v-if="item.type === 'video'" class="map-thumb-overlay">▶</span>
+        <!-- Desktop delete button -->
+        <button v-if="!isMobile" class="map-thumb-del" @click.stop="confirmRemove(idx)" title="Delete">
+          <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2"><line x1="2" y1="2" x2="10" y2="10"/><line x1="10" y1="2" x2="2" y2="10"/></svg>
+        </button>
       </div>
     </div>
+    <!-- Long-press delete confirmation (mobile) -->
+    <Teleport to="body">
+      <div v-if="longPressIndex >= 0" class="map-delete-overlay" @click="cancelRemove">
+        <div class="map-delete-dialog" @click.stop>
+          <p class="map-delete-text">{{ t('map_delete_confirm') }}</p>
+          <div class="map-delete-actions">
+            <button class="map-delete-cancel" @click="cancelRemove">{{ t('btn_cancel') }}</button>
+            <button class="map-delete-confirm" @click="confirmRemove(longPressIndex)">{{ t('btn_delete') }}</button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
 
     <!-- AI guidance area -->
     <div class="map-ai-area">
@@ -486,6 +535,66 @@ watch(videoResultByIndex, (newVal) => {
   font-size: 1rem;
   pointer-events: none;
 }
+/* Delete button on thumbnail (desktop) */
+.map-thumb-del {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(200,0,0,0.7);
+  border: none;
+  color: white;
+  cursor: pointer;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  z-index: 5;
+  transition: background 0.15s;
+}
+.map-thumb:hover .map-thumb-del { display: flex; }
+.map-thumb-del:hover { background: rgba(200,0,0,0.9); }
+/* Long-press visual feedback */
+.map-thumb-longpress {
+  border-color: rgba(200,0,0,0.8) !important;
+  animation: map-shake 0.3s ease;
+}
+@keyframes map-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-2px); }
+  75% { transform: translateX(2px); }
+}
+/* Delete confirmation overlay (mobile) */
+.map-delete-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.5);
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.map-delete-dialog {
+  background: #fff;
+  border-radius: 12px;
+  padding: 1.25rem 1.5rem;
+  max-width: 280px;
+  text-align: center;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+}
+.map-delete-text { margin: 0 0 1rem; font-size: 0.95rem; color: #333; }
+.map-delete-actions { display: flex; gap: 0.75rem; justify-content: center; }
+.map-delete-cancel, .map-delete-confirm {
+  padding: 0.45rem 1.25rem;
+  border-radius: 8px;
+  border: none;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+.map-delete-cancel { background: #e5e7eb; color: #333; }
+.map-delete-confirm { background: #ef4444; color: white; }
 
 /* AI guidance */
 .map-ai-area {

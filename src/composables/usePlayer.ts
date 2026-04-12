@@ -223,9 +223,21 @@ export function usePlayer(reportData: Ref<AnnualReportData | null>) {
     playCurrentEpisode()
   }
 
+  /** 暂停并释放所有 video 元素的音频资源（防止移动端切换时音频重叠）*/
+  const pauseAllVideos = () => {
+    document.querySelectorAll<HTMLVideoElement>('video').forEach(v => {
+      if (!v.paused) {
+        v.pause()
+      }
+      v.removeAttribute('src')
+      v.load()
+    })
+  }
+
   const previousImage = () => {
     const imageCount = playableImages.value.length
     if (imageCount <= 1) return
+    pauseAllVideos()
     currentImageIndex.value = (currentImageIndex.value - 1 + imageCount) % imageCount
     startImageRotation()
   }
@@ -233,6 +245,7 @@ export function usePlayer(reportData: Ref<AnnualReportData | null>) {
   const nextImage = () => {
     const imageCount = playableImages.value.length
     if (imageCount <= 1) return
+    pauseAllVideos()
     currentImageIndex.value = (currentImageIndex.value + 1) % imageCount
     startImageRotation()
   }

@@ -22,13 +22,13 @@ const isLandscape = ref(window.innerWidth > window.innerHeight)
 const handleResize = () => { isLandscape.value = window.innerWidth > window.innerHeight }
 onMounted(() => window.addEventListener('resize', handleResize))
 onUnmounted(() => window.removeEventListener('resize', handleResize))
-const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: closeLb, onWheel: lbWheel, onTouchStart: lbTouchStart, onTouchMove: lbTouchMove, onTouchEnd: lbTouchEnd, onDblClick: lbDblClick } = useLightbox()
+const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, hasMultiple: lbMulti, counterText: lbCounter, open: openLb, close: closeLb, prev: lbPrev, next: lbNext, onWheel: lbWheel, onTouchStart: lbTouchStart, onTouchMove: lbTouchMove, onTouchEnd: lbTouchEnd, onDblClick: lbDblClick } = useLightbox()
 const year = new Date().getFullYear()
 </script>
 
 <template>
   <div class="card entertainment-card" :class="[isLandscape ? 'landscape' : 'portrait', themeStore.isDark ? 'is-dark' : 'is-light']">
-    <div class="image-section" @click="openLb(currentImage)">
+    <div class="image-section" @click="openLb(currentImage, props.images, props.currentImageIndex)">
       <img :src="currentImage" class="card-img" alt="" loading="lazy" />
       <slot name="image-overlay" />
       <div class="zoom-hint"><SvgIcon name="zoom" size="1.2em" /></div>
@@ -62,9 +62,14 @@ const year = new Date().getFullYear()
 
   <Teleport to="body">
     <div v-if="lbOpen" class="lightbox" @click="closeLb()" @wheel.prevent="lbWheel"
-      @touchstart="lbTouchStart" @touchmove.prevent="lbTouchMove" @touchend="lbTouchEnd">
+      @touchstart="lbTouchStart" @touchmove="lbTouchMove" @touchend="lbTouchEnd">
       <img :src="lbSrc" class="lb-img" :style="lbStyle" @click.stop @touchend.stop @dblclick="lbDblClick" />
       <button class="lb-close" @click.stop="closeLb()"><SvgIcon name="close" size="1.2em" /></button>
+      <template v-if="lbMulti">
+        <button class="lb-nav lb-prev" @click.stop="lbPrev"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg></button>
+        <button class="lb-nav lb-next" @click.stop="lbNext"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 6 15 12 9 18"/></svg></button>
+        <div class="lb-counter">{{ lbCounter }}</div>
+      </template>
     </div>
   </Teleport>
 </template>
@@ -137,7 +142,7 @@ const year = new Date().getFullYear()
 .gem.filled { background: #c4973d; border: 1.5px solid #c4973d; }
 
 .main-title {
-  font-size: 1.85rem;
+  font-size: 1.35rem;
   font-weight: 700;
   color: #1a1a1a;
   line-height: 1.3;
@@ -211,4 +216,9 @@ const year = new Date().getFullYear()
 .lb-img { object-fit: contain; max-width: 95vw; max-height: 95vh; display: block; }
 .lb-close { position: fixed; top: 1rem; right: 1rem; width: 36px; height: 36px; background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); color: #fff; border-radius: 50%; font-size: 1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 10000; }
 .lb-close:hover { background: rgba(255,255,255,0.25); }
+.lb-nav { position: fixed; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.2); color: #fff; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 10000; transition: background 0.2s; }
+.lb-nav:hover { background: rgba(0,0,0,0.75); }
+.lb-prev { left: 0.75rem; }
+.lb-next { right: 0.75rem; }
+.lb-counter { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.6); color: #fff; font-size: 0.85rem; padding: 0.3rem 0.8rem; border-radius: 1rem; z-index: 10000; letter-spacing: 0.05em; }
 </style>

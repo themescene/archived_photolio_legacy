@@ -35,13 +35,13 @@ const handleResize = () => { isLandscape.value = window.innerWidth > window.inne
 onMounted(() => window.addEventListener('resize', handleResize))
 onUnmounted(() => window.removeEventListener('resize', handleResize))
 
-const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: closeLb, onWheel: lbWheel, onTouchStart: lbTouchStart, onTouchMove: lbTouchMove, onTouchEnd: lbTouchEnd, onDblClick: lbDblClick } = useLightbox()
+const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, hasMultiple: lbMulti, counterText: lbCounter, open: openLb, close: closeLb, prev: lbPrev, next: lbNext, onWheel: lbWheel, onTouchStart: lbTouchStart, onTouchMove: lbTouchMove, onTouchEnd: lbTouchEnd, onDblClick: lbDblClick } = useLightbox()
 </script>
 
 <template>
   <div class="card food-card" :class="[isLandscape ? 'landscape' : 'portrait', themeStore.isDark ? 'is-dark' : 'is-light']">
     <!-- 图片区域 -->
-    <div class="image-section" @click="openLb(currentImage)">
+    <div class="image-section" @click="openLb(currentImage, props.images, props.currentImageIndex)">
       <img :src="currentImage" class="card-img" alt="" loading="lazy" />
       <slot name="image-overlay" />
       <div class="zoom-hint"><SvgIcon name="zoom" size="1.2em" /></div>
@@ -68,10 +68,15 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
       @click="closeLb()"
       @wheel.prevent="lbWheel"
       @touchstart="lbTouchStart"
-      @touchmove.prevent="lbTouchMove"
+      @touchmove="lbTouchMove"
       @touchend="lbTouchEnd">
       <img :src="lbSrc" class="lb-img" :style="lbStyle" @click.stop @touchend.stop @dblclick="lbDblClick" />
       <button class="lb-close" @click.stop="closeLb()"><SvgIcon name="close" size="1.2em" /></button>
+      <template v-if="lbMulti">
+        <button class="lb-nav lb-prev" @click.stop="lbPrev"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg></button>
+        <button class="lb-nav lb-next" @click.stop="lbNext"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 6 15 12 9 18"/></svg></button>
+        <div class="lb-counter">{{ lbCounter }}</div>
+      </template>
     </div>
   </Teleport>
 </template>
@@ -181,12 +186,12 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
 
 .main-title {
   font-family: 'Ma Shan Zheng', 'Zhi Mang Xing', cursive, serif;
-  font-size: 2rem;
+  font-size: 1.5rem;
   font-weight: 400;
   color: #8b4513;
   margin-bottom: 1rem;
   line-height: 1.4;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
 }
 
 .divider-line {
@@ -282,4 +287,9 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, open: openLb, close: c
   z-index: 10000;
 }
 .lb-close:hover { background: rgba(255, 255, 255, 0.25); }
+.lb-nav { position: fixed; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.2); color: #fff; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 10000; transition: background 0.2s; }
+.lb-nav:hover { background: rgba(0,0,0,0.75); }
+.lb-prev { left: 0.75rem; }
+.lb-next { right: 0.75rem; }
+.lb-counter { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.6); color: #fff; font-size: 0.85rem; padding: 0.3rem 0.8rem; border-radius: 1rem; z-index: 10000; letter-spacing: 0.05em; }
 </style>

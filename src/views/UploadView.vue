@@ -652,7 +652,7 @@ const _uploadAdditionalMedia = async (firstImageIdx: number) => {
           }
           // >50MB 给出提示（但继续上传）
           if (item.file.size > VIDEO_WARN_BYTES) {
-            errorMessage.value = `视频较大（${sizeMB}MB），上传和转码可能需要数分钟，请保持页面不要关闭`
+            errorMessage.value = langStore.tf('sm_video_large_warn', sizeMB)
           }
           const isIosWechat = /MicroMessenger/i.test(navigator.userAgent) && /iPhone/i.test(navigator.userAgent)
           // iOS 微信 WKWebView 必须先将整个 HEVC 文件读入内存才能上传，
@@ -1134,6 +1134,18 @@ const appendQuestion = (question: string) => {
     textContent.value += '\n' + question
   } else {
     textContent.value = question
+  }
+}
+
+// 删除已选媒体项
+const handleRemoveMedia = (index: number) => {
+  if (index < 0 || index >= selectedMediaFiles.value.length) return
+  const item = selectedMediaFiles.value[index]
+  if (item) URL.revokeObjectURL(item.previewUrl)
+  selectedMediaFiles.value = selectedMediaFiles.value.filter((_, i) => i !== index)
+  // 如果全部删除，回退到上传页面
+  if (selectedMediaFiles.value.length === 0) {
+    currentView.value = 'UPLOAD'
   }
 }
 
@@ -1692,6 +1704,7 @@ watch(activeTab, (tab) => {
           :additional-media-items="additionalMediaItems"
           @append-question="appendQuestion"
           @analysis-change="imageAnalysis = $event"
+          @remove-media="handleRemoveMedia"
         />
 
         <div class="editor-main-card">

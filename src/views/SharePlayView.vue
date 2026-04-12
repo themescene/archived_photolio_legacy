@@ -112,7 +112,7 @@ const {
 } = usePlayer(reportData)
 
 // ── 视频播放 ──
-const isVideoMuted = ref(true) // 默认静音确保 autoplay 在 Edge/Chrome 生效
+const isVideoMuted = ref(false) // 默认有声；若 autoplay 失败则自动降级为静音
 
 /** Teleport 全屏状态：视频覆盖层直接挂在 body，绕过模板卡片的 CSS transform 限制 */
 const isVideoExpanded = ref(false)
@@ -230,13 +230,20 @@ const handleVideoError = () => {
 }
 const isCurrentVideoErrored = computed(() => videoErroredUrls.value.has(currentImageUrl.value))
 
-// ── 手机端 autoplay 被拦截时的兜底 ──
+// ── 手机端 autoplay 被拦截时的兜底：先尝试有声，失败则静音重试 ──
 const onInlineVideoLoadedData = (e: Event) => {
   const video = e.target as HTMLVideoElement
   video.play().then(() => {
     inlineAutoplayBlocked.value = false
   }).catch(() => {
-    inlineAutoplayBlocked.value = true
+    // 有声 autoplay 失败 → 降级为静音重试
+    isVideoMuted.value = true
+    video.muted = true
+    video.play().then(() => {
+      inlineAutoplayBlocked.value = false
+    }).catch(() => {
+      inlineAutoplayBlocked.value = true
+    })
   })
 }
 
@@ -1108,16 +1115,19 @@ onMounted(async () => {
 /* 多图切换按钮 */
 .image-nav-buttons {
   position: absolute; top: 0; bottom: 0; left: 0; right: 0;
-  display: flex; justify-content: space-between; align-items: center;
-  padding: 0 0.5rem; pointer-events: none; z-index: 50;
+  display: flex; justify-content: space-between; align-items: center; padding: 0 8px;
+  pointer-events: none; z-index: 60;
 }
 .image-nav-btn {
-  pointer-events: auto; width: 36px; height: 36px; border-radius: 50%;
-  background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.3); color: white;
+  pointer-events: auto;
+  width: 40px; height: 40px; border-radius: 50%;
+  background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.25); color: white;
   cursor: pointer; display: flex; align-items: center; justify-content: center;
-  transition: all 0.2s ease; backdrop-filter: blur(4px);
+  transition: background 0.2s ease; backdrop-filter: blur(4px);
+  -webkit-tap-highlight-color: transparent; padding: 0; flex-shrink: 0;
 }
 .image-nav-btn:hover { background: rgba(0,0,0,0.7); }
+.image-nav-btn:active { background: rgba(0,0,0,0.8); }
 
 /* ====== 控制栏 ====== */
 .controls {
