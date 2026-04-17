@@ -295,6 +295,13 @@ export function usePlayer(reportData: Ref<AnnualReportData | null>) {
     hasTouchMoved.value = false
   }
 
+  /** iOS 原生滚动接管时发出 touchcancel，重置触摸状态防止脏数据残留 */
+  const handleTouchCancel = () => {
+    touchStartX.value = 0
+    touchEndX.value = 0
+    hasTouchMoved.value = false
+  }
+
   // ==================== 工具 ====================
 
   const formatTime = (seconds: number) => {
@@ -347,6 +354,7 @@ export function usePlayer(reportData: Ref<AnnualReportData | null>) {
     handleTouchStart,
     handleTouchMove,
     handleTouchEnd,
+    handleTouchCancel,
 
     // Utils
     formatTime,

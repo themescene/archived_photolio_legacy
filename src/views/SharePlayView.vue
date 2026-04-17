@@ -108,7 +108,8 @@ const {
   startImageRotation,
   handleTouchStart,
   handleTouchMove,
-  handleTouchEnd
+  handleTouchEnd,
+  handleTouchCancel
 } = usePlayer(reportData)
 
 // ── 视频播放 ──
@@ -633,7 +634,8 @@ onMounted(async () => {
           :class="currentEpisode?.template_id ? `tpl-${currentEpisode.template_id}` : ''"
           @touchstart="handleTouchStart"
           @touchmove="handleTouchMove"
-          @touchend="handleTouchEnd">
+          @touchend="handleTouchEnd"
+          @touchcancel="handleTouchCancel">
           <div class="card-container">
             <Transition name="slide" mode="out-in">
               <div v-if="currentTemplateComponent && currentEpisode"
@@ -683,8 +685,8 @@ onMounted(async () => {
               </svg>
             </button>
             <div v-if="playableImages.length > 1" class="image-nav-buttons">
-              <button @click="previousImage" class="image-nav-btn" aria-label="上一张图片"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
-              <button @click="nextImage" class="image-nav-btn" aria-label="下一张图片"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
+              <button @touchstart.stop @touchend.stop @click="previousImage" class="image-nav-btn" aria-label="上一张图片"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
+              <button @touchstart.stop @touchend.stop @click="nextImage" class="image-nav-btn" aria-label="下一张图片"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
             </div>
           </div>
           <!-- 竖屏评论区 -->
@@ -695,7 +697,8 @@ onMounted(async () => {
         <div v-if="isLandscape" class="card-container"
           @touchstart="handleTouchStart"
           @touchmove="handleTouchMove"
-          @touchend="handleTouchEnd">
+          @touchend="handleTouchEnd"
+          @touchcancel="handleTouchCancel">
           <Transition name="slide" mode="out-in">
             <div v-if="currentTemplateComponent && currentEpisode"
               :key="currentEpisodeIndex"
@@ -747,8 +750,8 @@ onMounted(async () => {
             </svg>
           </button>
           <div v-if="playableImages.length > 1" class="image-nav-buttons">
-            <button @click="previousImage" class="image-nav-btn" aria-label="上一张图片"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
-            <button @click="nextImage" class="image-nav-btn" aria-label="下一张图片"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
+            <button @touchstart.stop @touchend.stop @click="previousImage" class="image-nav-btn" aria-label="上一张图片"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
+            <button @touchstart.stop @touchend.stop @click="nextImage" class="image-nav-btn" aria-label="下一张图片"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
           </div>
         </div>
 
@@ -781,7 +784,6 @@ onMounted(async () => {
             <button v-if="authStore.isLoggedIn && !editPerms?.is_owner && !savedToCollection" @click="saveToCollection" class="ctrl-btn collect-btn" :disabled="isSavingToCollection">{{ isSavingToCollection ? t('share_like_loading') : t('share_like') }}</button>
             <span v-if="savedToCollection" class="ctrl-saved-hint">{{ t('share_liked_hint') }}</span>
             <button v-if="(isGroupMode || editPerms?.is_owner) && authStore.isLoggedIn" @click="goAddChapter" class="ctrl-btn add-chapter-btn">{{ t('play_add_chapter') }}</button>
-            <a href="/?action=upload" class="ctrl-btn create-btn">{{ t('share_create_mine') }}</a>
           </div>
         </div>
       </div>
@@ -1148,7 +1150,7 @@ onMounted(async () => {
 .episode-ind { font-size: 0.78rem; font-weight: 600; color: #4b5563; padding: 0.25rem 0.6rem; background: rgba(102,126,234,0.12); border-radius: 6px; }
 .img-ind { font-size: 0.72rem; color: rgba(0,0,0,0.45); }
 .ctrl-main { display: flex; align-items: center; justify-content: center; gap: 0.5rem; flex-wrap: wrap; }
-.ctrl-footer { display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
+.ctrl-footer { display: flex; align-items: center; justify-content: center; gap: 0.5rem; flex-wrap: wrap; }
 
 .ctrl-btn {
   padding: 0.4rem 0.85rem; background: rgba(0,0,0,0.05);

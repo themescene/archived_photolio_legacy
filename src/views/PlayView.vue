@@ -50,6 +50,7 @@ const {
   handleTouchStart,
   handleTouchMove,
   handleTouchEnd,
+  handleTouchCancel,
   formatTime
 } = usePlayer(reportData)
 
@@ -568,7 +569,8 @@ onMounted(() => {
         :class="currentEpisode?.template_id ? `tpl-${currentEpisode.template_id}` : ''"
         @touchstart="handleTouchStart"
         @touchmove="handleTouchMove"
-        @touchend="handleTouchEnd">
+        @touchend="handleTouchEnd"
+        @touchcancel="handleTouchCancel">
         <div class="card-container">
           <Transition name="slide" mode="out-in">
             <div v-if="currentTemplateComponent && currentEpisode"
@@ -619,10 +621,10 @@ onMounted(() => {
             </svg>
           </button>
           <div v-if="playableImages.length > 1" class="image-nav-buttons">
-            <button @click="previousImage" class="image-nav-btn" aria-label="上一张图片">
+            <button @touchstart.stop @touchend.stop @click="previousImage" class="image-nav-btn" aria-label="上一张图片">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
             </button>
-            <button @click="nextImage" class="image-nav-btn" aria-label="下一张图片">
+            <button @touchstart.stop @touchend.stop @click="nextImage" class="image-nav-btn" aria-label="下一张图片">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
             </button>
           </div>
@@ -635,7 +637,8 @@ onMounted(() => {
       <div v-if="isLandscape" class="card-container"
         @touchstart="handleTouchStart"
         @touchmove="handleTouchMove"
-        @touchend="handleTouchEnd">
+        @touchend="handleTouchEnd"
+        @touchcancel="handleTouchCancel">
         <Transition name="slide" mode="out-in">
           <div v-if="currentTemplateComponent && currentEpisode"
             :key="currentEpisodeIndex"
@@ -688,10 +691,10 @@ onMounted(() => {
           </svg>
         </button>
         <div v-if="playableImages.length > 1" class="image-nav-buttons">
-          <button @click="previousImage" class="image-nav-btn" aria-label="上一张图片">
+          <button @touchstart.stop @touchend.stop @click="previousImage" class="image-nav-btn" aria-label="上一张图片">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
           </button>
-          <button @click="nextImage" class="image-nav-btn" aria-label="下一张图片">
+          <button @touchstart.stop @touchend.stop @click="nextImage" class="image-nav-btn" aria-label="下一张图片">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
           </button>
         </div>
@@ -1314,6 +1317,7 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
+  flex-wrap: wrap;
 }
 
 .ctrl-btn {
