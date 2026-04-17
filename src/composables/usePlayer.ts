@@ -47,6 +47,7 @@ export function usePlayer(reportData: Ref<AnnualReportData | null>) {
   // 触摸滑动
   const touchStartX = ref(0)
   const touchEndX = ref(0)
+  const hasTouchMoved = ref(false) // 标记是否真正发生了滑动（区分点击与滑动）
 
   // ==================== Computed ====================
 
@@ -254,17 +255,29 @@ export function usePlayer(reportData: Ref<AnnualReportData | null>) {
 
   const handleTouchStart = (e: TouchEvent) => {
     const touch = e.touches[0]
-    if (touch) touchStartX.value = touch.clientX
+    if (touch) {
+      touchStartX.value = touch.clientX
+      hasTouchMoved.value = false
+    }
   }
 
   const handleTouchMove = (e: TouchEvent) => {
     const touch = e.touches[0]
-    if (touch) touchEndX.value = touch.clientX
+    if (touch) {
+      touchEndX.value = touch.clientX
+      hasTouchMoved.value = true
+    }
   }
 
   const handleTouchEnd = () => {
     if (playableImages.value.length <= 1) return
     if (touchStartX.value === 0) return
+    // 仅在手指真正滑动时才触发切换，避免点击导航按钮时与 click 事件重复触发
+    if (!hasTouchMoved.value) {
+      touchStartX.value = 0
+      touchEndX.value = 0
+      return
+    }
 
     const swipeThreshold = 50
     const diff = touchStartX.value - touchEndX.value
@@ -279,6 +292,7 @@ export function usePlayer(reportData: Ref<AnnualReportData | null>) {
 
     touchStartX.value = 0
     touchEndX.value = 0
+    hasTouchMoved.value = false
   }
 
   // ==================== 工具 ====================

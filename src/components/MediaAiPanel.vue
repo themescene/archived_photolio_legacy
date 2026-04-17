@@ -33,6 +33,7 @@ const emit = defineEmits<{
   appendQuestion: [q: string]
   analysisChange: [analysis: ImageAnalysis | null]
   removeMedia: [index: number]
+  addMedia: [files: File[]]
 }>()
 
 // Long-press handling for mobile delete
@@ -63,6 +64,15 @@ const confirmRemove = (idx: number) => {
   }
 }
 const cancelRemove = () => { longPressIndex.value = -1 }
+
+// 添加图片入口
+const addInputRef = ref<HTMLInputElement | null>(null)
+const triggerAddInput = () => addInputRef.value?.click()
+const onAddFiles = (e: Event) => {
+  const files = Array.from((e.target as HTMLInputElement).files || [])
+  if (files.length > 0) emit('addMedia', files)
+  ;(e.target as HTMLInputElement).value = ''
+}
 
 const reportStore = useReportStore()
 const langStore = useLangStore()
@@ -329,11 +339,16 @@ watch(videoResultByIndex, (newVal) => {
         </template>
         <img v-else :src="item.previewUrl" class="map-thumb-el" alt="" />
         <span v-if="item.type === 'video'" class="map-thumb-overlay">▶</span>
-        <!-- Desktop delete button -->
-        <button v-if="!isMobile" class="map-thumb-del" @click.stop="confirmRemove(idx)" title="Delete">
+        <!-- Delete button (always visible) -->
+        <button class="map-thumb-del" @click.stop="confirmRemove(idx)" title="Delete">
           <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2"><line x1="2" y1="2" x2="10" y2="10"/><line x1="10" y1="2" x2="2" y2="10"/></svg>
         </button>
       </div>
+      <!-- 添加图片按钮 -->
+      <div class="map-thumb map-thumb-add" @click="triggerAddInput" :title="t('map_add_image')">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      </div>
+      <input ref="addInputRef" type="file" accept="image/*,video/*" multiple style="display:none" @change="onAddFiles" />
     </div>
     <!-- Long-press delete confirmation (mobile) -->
     <Teleport to="body">
@@ -535,7 +550,7 @@ watch(videoResultByIndex, (newVal) => {
   font-size: 1rem;
   pointer-events: none;
 }
-/* Delete button on thumbnail (desktop) */
+/* Delete button on thumbnail (always visible) */
 .map-thumb-del {
   position: absolute;
   top: 2px;
@@ -547,15 +562,30 @@ watch(videoResultByIndex, (newVal) => {
   border: none;
   color: white;
   cursor: pointer;
-  display: none;
+  display: flex;
   align-items: center;
   justify-content: center;
   padding: 0;
   z-index: 5;
   transition: background 0.15s;
 }
-.map-thumb:hover .map-thumb-del { display: flex; }
 .map-thumb-del:hover { background: rgba(200,0,0,0.9); }
+/* 添加图片按钮 */
+.map-thumb-add {
+  background: rgba(128,128,128,0.15);
+  border: 1.5px dashed rgba(128,128,128,0.5);
+  color: rgba(128,128,128,0.8);
+  cursor: pointer;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.map-thumb-add:hover {
+  background: rgba(128,128,128,0.25);
+  border-color: rgba(128,128,128,0.8);
+  color: rgba(128,128,128,1);
+}
 /* Long-press visual feedback */
 .map-thumb-longpress {
   border-color: rgba(200,0,0,0.8) !important;

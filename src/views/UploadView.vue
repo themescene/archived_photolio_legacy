@@ -1149,6 +1149,47 @@ const handleRemoveMedia = (index: number) => {
   }
 }
 
+// 追加图片/视频到当前选择（"+" 按钮触发）
+const handleAddMedia = async (files: File[]) => {
+  for (const file of files) {
+    const type: 'image' | 'video' = file.type.startsWith('video/') ? 'video' : 'image'
+    const previewUrl = URL.createObjectURL(file)
+    const startOrder = selectedMediaFiles.value.length  // 新项的 display_order
+    selectedMediaFiles.value.push({ file, type, previewUrl })
+
+    if (type === 'image') {
+      try {
+        const useOriginal = reportStore.originalQuality && canSkipCompression(file)
+        const imageToUpload = useOriginal ? file : (await compressImageForUpload(file)).highQuality
+        const form = new FormData()
+        form.append('session_id', reportStore.sessionId)
+        form.append('image', imageToUpload)
+        form.append('analyze', '0')
+        const uploadUrl = reportStore.originalQuality ? `${API_BASE}/upload-image?original=true` : `${API_BASE}/upload-image`
+        const res = await fetch(uploadUrl, { method: 'POST', body: form })
+        const j = await res.json()
+        if (j.status === 'success') {
+          const ep = reportStore.reportData?.episodes[0]
+          if (ep) {
+            // 报告已生成：直接写入 episode.images
+            ep.images.push({ image_url: j.data.image_url, display_order: startOrder, media_type: 'image' })
+            ep.images.sort((a, b) => a.display_order - b.display_order)
+            if (ep.images.length > 1 && ep.image_transition.type === 'static') {
+              ep.image_transition = { type: 'dissolve', interval: 5 }
+            }
+          } else {
+            // 报告未生成：加入待合并列表
+            additionalMediaItems.value.push({ url: j.data.image_url, media_type: 'image', display_order: startOrder })
+          }
+        }
+      } catch (e) {
+        console.error('追加图片上传失败', e)
+      }
+    }
+    // 视频追加暂不支持（视频需要转码流程，复杂度高）
+  }
+}
+
 // ==================== 完成生成 ====================
 const isGenerating = ref(false)
 
@@ -1705,6 +1746,7 @@ watch(activeTab, (tab) => {
           @append-question="appendQuestion"
           @analysis-change="imageAnalysis = $event"
           @remove-media="handleRemoveMedia"
+          @add-media="handleAddMedia"
         />
 
         <div class="editor-main-card">
