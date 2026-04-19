@@ -37,6 +37,9 @@ authControlRef.value?.openPanel()
 
 **注意：`.circle-btn` 已在 `login.css` 全局定义**，其他组件（Buttons.vue 等）无需重复声明，直接使用即可。
 
+## iOS Safari 卡顿问题
+- [iOS 卡顿根因与修复](project_ios_performance.md) — PlayView onMounted 同步 startPlay 导致 iOS 冻结，已多次回归，修复方案见文件
+
 ## 已完成的架构拆分（全部在 `src/components/globals/`）
 - auth 逻辑 → `src/components/auth/AuthControl.vue`（auth/login.css 非 scoped）
 - 标题+打字机 → `globals/PageHeader.vue`（styles/globals/header.css 非 scoped）

@@ -1117,7 +1117,10 @@ const _generateReport = async () => {
       const ep = findCurrentEp()
       if (ep) (ep.copywriting as any).original_body = snapshotOriginalText
     }
-    if (shouldNavigate) router.push('/play')
+    if (shouldNavigate) {
+      reportStore.releaseRoundFiles()
+      router.push('/play')
+    }
   } catch (e: any) {
     errorMessage.value = `生成回忆失败：${(e as any).message || '请重试'}`
   } finally {
@@ -1212,6 +1215,7 @@ const _runGenerateAndNavigate = async (setup?: () => void) => {
     const videoPromise = _additionalMediaUploadPromise.value?.catch(() => {}) ?? Promise.resolve()
     await Promise.all([reportStore.generateReport(), videoPromise])
     _patchEpisodeWithAdditionalMedia()
+    reportStore.releaseRoundFiles()
     router.push('/play')
   } catch (e: any) {
     errorMessage.value = e.message || '生成失败，请重试'
@@ -1252,6 +1256,7 @@ const handleFinish = async () => {
       isGenerating.value = false
     }
     _patchEpisodeWithAdditionalMedia()
+    reportStore.releaseRoundFiles()
     router.push('/play')
     return
   }
@@ -1520,7 +1525,7 @@ watch(activeTab, (tab) => {
           <!-- 未登录时，显示刚生成的回忆预览 -->
           <div v-if="!authStore.isLoggedIn && reportStore.reportData"
             class="pending-preview-card"
-            @click="router.push('/play')">
+            @click="() => { reportStore.releaseRoundFiles(); router.push('/play') }">
             <div class="pending-preview-inner">
               <div class="pending-badge">{{ t('badge_unsaved') }}</div>
               <div class="pending-title">{{ reportStore.reportData.report_title || (langStore.lang === 'en' ? 'New Memory' : '新回忆') }}</div>

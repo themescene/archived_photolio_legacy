@@ -497,8 +497,15 @@ onMounted(() => {
     showOriginalQualityTip.value = true
     setTimeout(() => { showOriginalQualityTip.value = false }, 3000)
   }
-  startPlay()  // 直接跳过封面，进入成品展示
+  startCoverRotation()
   autoSaveShare()
+  // iOS Safari: defer startPlay to the next macrotask so the cover page paints first
+  // and UploadView finishes teardown before the heavy player UI mounts.
+  // Calling startPlay() synchronously caused a render stall on iOS because Vue was
+  // simultaneously unmounting UploadView and mounting the full player template.
+  setTimeout(() => {
+    if (!hasStarted.value) startPlay()
+  }, 0)
 })
 </script>
 

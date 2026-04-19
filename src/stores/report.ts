@@ -606,6 +606,22 @@ export const useReportStore = defineStore('report', () => {
 
   // ==================== 重置 ====================
 
+  // Free File objects and blob URLs from rounds after report generation.
+  // Call before navigating to /play to reduce memory pressure on iOS Safari.
+  // Server URLs (image_urls, audio_url) and metadata are preserved.
+  const releaseRoundFiles = () => {
+    rounds.value.forEach((round) => {
+      if (round.audioPreviewUrl) {
+        URL.revokeObjectURL(round.audioPreviewUrl)
+        round.audioPreviewUrl = undefined
+      }
+      round.imagePreviewUrls?.forEach((url) => URL.revokeObjectURL(url))
+      round.imagePreviewUrls = []
+      round.audioFile = null
+      round.imageFiles = []
+    })
+  }
+
   // 重置所有数据
   const reset = () => {
     // 清理所有预览URLs
@@ -713,6 +729,7 @@ export const useReportStore = defineStore('report', () => {
 
     // Reset
     reset,
-    resetCurrentRound
+    resetCurrentRound,
+    releaseRoundFiles
   }
 })
