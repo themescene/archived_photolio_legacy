@@ -329,9 +329,16 @@ const formatNfcDate = (iso: string) => {
 
 // ==================== 预置链接管理 ====================
 const PRESET_LIST_KEY = 'pianyu_preset_list'
+const PRESET_COPIED_KEY = 'pianyu_preset_copied_ids'
 const presetList = ref<PresetLink[]>([])
 const presetLoading = ref(false)
-const presetCopiedId = ref<string | null>(null)
+// 持久化"已复制"状态（用于NFC批量烧录时追踪哪些链接已写入卡片）
+const presetCopiedIds = ref<Set<string>>((() => {
+  try {
+    const stored = localStorage.getItem(PRESET_COPIED_KEY)
+    return new Set<string>(stored ? JSON.parse(stored) : [])
+  } catch { return new Set<string>() }
+})())
 const presetBatchCount = ref(3)
 const presetShowBatchInput = ref(false)
 const showUploadMoreModes = ref(true)
@@ -385,8 +392,8 @@ const copyPresetUrl = async (presetId: string) => {
     document.execCommand('copy')
     document.body.removeChild(el)
   }
-  presetCopiedId.value = presetId
-  setTimeout(() => { presetCopiedId.value = null }, 2000)
+  presetCopiedIds.value.add(presetId)
+  try { localStorage.setItem(PRESET_COPIED_KEY, JSON.stringify([...presetCopiedIds.value])) } catch { /* silent */ }
 }
 
 const deletePreset = async (presetId: string) => {
@@ -1622,8 +1629,8 @@ watch(activeTab, (tab) => {
                 </div>
               </div>
               <div class="card-actions-bar">
-                <button class="card-action-btn card-share-btn" @click.stop="copyPresetUrl(preset.preset_id)">
-                  {{ presetCopiedId === preset.preset_id ? t('btn_copied') : t('btn_copy_link') }}
+                <button class="card-action-btn card-share-btn" :class="{ 'btn-copied-state': presetCopiedIds.has(preset.preset_id) }" @click.stop="copyPresetUrl(preset.preset_id)">
+                  {{ presetCopiedIds.has(preset.preset_id) ? t('btn_copied') : t('btn_copy_link') }}
                 </button>
                 <button v-if="preset.status === 'filled'" class="card-action-btn card-delete-btn" @click.stop="unbindPreset(preset.preset_id)">{{ t('btn_replace') }}</button>
                 <button v-if="preset.status === 'empty'" class="card-action-btn card-delete-btn" @click.stop="deletePreset(preset.preset_id)">{{ t('btn_delete') }}</button>

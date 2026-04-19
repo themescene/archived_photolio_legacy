@@ -1151,6 +1151,10 @@
 .is-light .card-delete-btn { background: rgba(253,251,248,0.92); color: #cc3333; box-shadow: 0 1px 4px rgba(61,46,31,0.1); }
 .is-light .card-delete-btn:active { background: rgba(255,220,220,0.95); }
 
+/* 预置链接已复制状态（持久标记） */
+.is-dark .btn-copied-state { background: rgba(80,200,120,0.25) !important; color: #7ee8a2 !important; }
+.is-light .btn-copied-state { background: rgba(40,160,80,0.12) !important; color: #2a7a40 !important; }
+
 .delete-modal-overlay {
   position: fixed;
   inset: 0;
