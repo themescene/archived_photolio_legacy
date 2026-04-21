@@ -1718,19 +1718,6 @@ watch(activeTab, (tab) => {
 
       <UploadDropzone v-if="currentView === 'UPLOAD'" @file-change="handleMediaSelect" />
 
-      <!-- 上传页底部：模式快捷开关 -->
-      <div v-if="currentView === 'UPLOAD'" class="upload-settings-bar">
-        <label class="upload-toggle-row" @click.prevent="reportStore.originalQuality = !reportStore.originalQuality; if (reportStore.originalQuality) fetchOriginalQualityUsage()">
-          <span class="upload-toggle-label">{{ t('pill_original_mode') }}</span>
-          <span class="upload-toggle-track" :class="{ on: reportStore.originalQuality }">
-            <span class="upload-toggle-thumb"></span>
-          </span>
-        </label>
-        <span v-if="reportStore.originalQuality && originalQualityUsage" class="upload-settings-usage">
-          {{ t('settings_usage_hint') }} {{ originalQualityUsage.limit - originalQualityUsage.used_today }}/{{ originalQualityUsage.limit }} {{ t('settings_usage_unit') }}
-        </span>
-      </div>
-
       <!-- 上传页：更多玩法 -->
       <div v-if="currentView === 'UPLOAD'" class="upload-more-modes-wrapper" :class="themeStore.isDark ? 'is-dark' : 'is-light'">
         <button class="upload-more-modes-toggle" @click="showUploadMoreModes = !showUploadMoreModes">
@@ -1867,8 +1854,8 @@ watch(activeTab, (tab) => {
               <div class="settings-btn-wrapper">
                 <button
                   class="settings-gear-btn"
-                  :class="{ 'has-changes': reportStore.originalQuality || !reportStore.autoPlayAudio }"
-                  @click="settingsPanelOpen = !settingsPanelOpen; if (settingsPanelOpen) fetchOriginalQualityUsage()"
+                  :class="{ 'has-changes': !reportStore.autoPlayAudio }"
+                  @click="settingsPanelOpen = !settingsPanelOpen"
                   :title="t('settings_title')"
                 ><SvgIcon name="gear" size="1.1em" /></button>
 
@@ -1876,21 +1863,6 @@ watch(activeTab, (tab) => {
                 <div v-if="settingsPanelOpen" class="settings-backdrop" @click="settingsPanelOpen = false"></div>
                 <div v-if="settingsPanelOpen" class="settings-panel">
                   <div class="settings-panel-title">{{ t('settings_title') }}</div>
-
-                  <!-- 原图模式 -->
-                  <label class="settings-toggle-row">
-                    <span class="settings-label">{{ t('settings_original_mode') }}</span>
-                    <input type="checkbox" v-model="reportStore.originalQuality" class="settings-checkbox">
-                    <span class="settings-toggle-track" :class="{ on: reportStore.originalQuality }">
-                      <span class="settings-toggle-thumb"></span>
-                    </span>
-                  </label>
-                  <div class="settings-hint">
-                    {{ t('settings_original_hint') }}
-                    <template v-if="originalQualityUsage">
-                      <br>{{ t('settings_usage_hint') }} <strong>{{ originalQualityUsage.limit - originalQualityUsage.used_today }}</strong>/{{ originalQualityUsage.limit }} {{ t('settings_usage_unit') }}
-                    </template>
-                  </div>
 
                   <!-- 语音自动播放 -->
                   <label class="settings-toggle-row">
