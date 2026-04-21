@@ -225,14 +225,17 @@ defineExpose({ openPanel })
   </button>
 
   <!-- ══════════════ 登录/注册/找回密码 面板 ══════════════ -->
-  <div v-if="showAuthPanel" class="auth-overlay" @click.self="showAuthPanel = false">
+  <div v-if="showAuthPanel" class="auth-overlay">
     <div class="auth-panel" :class="themeStore.isDark ? 'is-dark' : 'is-light'">
 
       <!-- 登录 / 注册 模式 -->
       <template v-if="authMode === 'login' || authMode === 'register'">
-        <div class="auth-tabs">
-          <button :class="{ active: authMode === 'login' }" @click="switchMode('login')">{{ t('share_login') }}</button>
-          <button :class="{ active: authMode === 'register' }" @click="switchMode('register')">{{ t('share_register') }}</button>
+        <div class="auth-tabs-row">
+          <div class="auth-tabs">
+            <button :class="{ active: authMode === 'login' }" @click="switchMode('login')">{{ t('share_login') }}</button>
+            <button :class="{ active: authMode === 'register' }" @click="switchMode('register')">{{ t('share_register') }}</button>
+          </div>
+          <button class="auth-close-btn" @click="showAuthPanel = false">✕</button>
         </div>
         <input v-model="authUsername" type="text" :placeholder="t('share_username')" class="auth-input" @keyup.enter="handleQuickAuth" />
         <input v-model="authPassword" type="password" :placeholder="t('share_password')" class="auth-input" @keyup.enter="handleQuickAuth" />
@@ -261,6 +264,7 @@ defineExpose({ openPanel })
           <button class="auth-back-btn" @click="switchMode('forgot')">{{ t('auth_back') }}</button>
           <span class="auth-panel-title">重置密码</span>
         </div>
+        <input v-model="forgotUsername" type="text" :placeholder="t('share_username')" class="auth-input" />
         <input v-model="forgotNewPassword" type="password" :placeholder="t('auth_new_password_placeholder')" class="auth-input" />
         <input v-model="forgotConfirmPassword" type="password" :placeholder="t('auth_confirm_password_placeholder')" class="auth-input" @keyup.enter="handleDevReset" />
         <p v-if="authError" class="auth-error">{{ authError }}</p>
@@ -287,7 +291,7 @@ defineExpose({ openPanel })
   </div>
 
   <!-- ══════════════ 头像 & 资料编辑弹窗 ══════════════ -->
-  <div v-if="showProfileModal" class="auth-overlay" @click.self="showProfileModal = false">
+  <div v-if="showProfileModal" class="auth-overlay">
     <div class="auth-panel profile-modal" :class="themeStore.isDark ? 'is-dark' : 'is-light'">
       <div class="auth-header-row">
         <span class="auth-panel-title">{{ t('profile_title') }}</span>
