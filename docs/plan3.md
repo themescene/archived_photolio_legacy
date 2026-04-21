@@ -264,7 +264,7 @@ src/views/NotFoundView.vue      # 404 兜底页面（新建）
   - **验证**：断网情况下完成上传 → preset bind 失败 → 显示 toast；恢复网络后再次扫 NFC → 应重新进入上传页（因 preset 仍是 empty，localStorage 残留供下次尝试）
   - **风险**：**低**（await 不会阻断主流程，share 已成功保存）
 
-- [ ] **I2** · 视频上传闭包修复（防止大体积视频被保存到错误的画匣子）
+- [x] **I2** · 视频上传闭包修复（防止大体积视频被保存到错误的画匣子） ✓ done
   - **读取文件**：`src/views/UploadView.vue`（重点：`_uploadAdditionalMedia()`、`_patchEpisodeWithAdditionalMedia()`、`handleMediaSelect()`、`generateReport()` 调用处）
   - **问题**：视频文件上传耗时长，上传完成时 `reportStore.reportData` 可能已被 reset；`_patchEpisodeWithAdditionalMedia` 依赖 `reportStore.reportData.episodes[0]`，如果 store 已重置则 patch 到错误位置。
   - **改动清单**：
@@ -359,9 +359,9 @@ J1 (独立，改 UploadView.vue 删除 toggle UI)
 
 ## 当前状态
 
-**已完成**：F1、G1、H1、H2、I1 — 忘记密码重构；NotFoundView + catchall 路由；PlayView.vue 和 SharePlayView.vue 弹窗时隐藏视频；PlayView.vue preset bind 改为 await，失败时显示红色 toast（4 秒自动消失，可点击关闭）。
+**已完成**：F1、G1、H1、H2、I1、I2 — 忘记密码重构；NotFoundView + catchall 路由；PlayView.vue 和 SharePlayView.vue 弹窗时隐藏视频；preset bind 改为 await；视频上传新增 `_uploadLockedSessionId` 闭包保护，防止大体积视频写入错误画匣子。
 
-**下一次执行**：I2 — UploadView.vue 视频上传闭包修复（防止大体积视频被保存到错误画匣子）。
+**下一次执行**：J1 — 删除 UploadView.vue 中原图模式 toggle UI（UPLOAD 底部 + COMPOSE 设置面板）。
 
 ---
 

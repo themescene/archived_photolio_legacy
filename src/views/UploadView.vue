@@ -539,6 +539,7 @@ const additionalMediaItems = ref<{
   duration?: number
 }[]>([])
 const _additionalMediaUploadPromise = ref<Promise<void> | null>(null)
+let _uploadLockedSessionId = ''
 /** 视频正在服务器处理（转码+提帧+AI分析）时为 true，完成/失败后置 false */
 const isVideoUploading = ref(false)
 /** 视频上传/转码失败标记，阻止点击"完成"——用户必须重新上传或删除视频 */
@@ -626,6 +627,10 @@ const _xhrUploadVideo = (url: string, form: FormData, signal: AbortSignal): Prom
 
 /** 后台上传额外媒体文件（不阻塞 UI，遇错提示用户） */
 const _uploadAdditionalMedia = async (firstImageIdx: number) => {
+  // 锁定当前 sessionId，防止视频长时间上传后 store 已重置导致 patch 到错误画匣子
+  const lockedSessionId = reportStore.sessionId
+  _uploadLockedSessionId = lockedSessionId
+
   // 如果本次选择中含视频，立即置 isVideoUploading，让"完成"按钮禁用
   const hasVideos = selectedMediaFiles.value.some(m => m.type === 'video')
   if (hasVideos) isVideoUploading.value = true
@@ -642,7 +647,7 @@ const _uploadAdditionalMedia = async (firstImageIdx: number) => {
           const useOriginal = reportStore.originalQuality && canSkipCompression(item.file)
           const imageToUpload = useOriginal ? item.file : (await compressImageForUpload(item.file)).highQuality
           const form = new FormData()
-          form.append('session_id', reportStore.sessionId)
+          form.append('session_id', lockedSessionId)
           form.append('image', imageToUpload)
           form.append('analyze', '0')
           const uploadUrl = reportStore.originalQuality ? `${API_BASE}/upload-image?original=true` : `${API_BASE}/upload-image`
@@ -675,7 +680,7 @@ const _uploadAdditionalMedia = async (firstImageIdx: number) => {
           const uploadTimeout = setTimeout(() => uploadAbort.abort(), 600_000)
           try {
             const form = new FormData()
-            form.append('session_id', reportStore.sessionId)
+            form.append('session_id', lockedSessionId)
             form.append('video', item.file)
             videoUploadProgress.value = 0
             const videoUrl = `${VIDEO_API_BASE}/upload-video`
@@ -752,6 +757,8 @@ const _isVideoUrl = (url: string) =>
 /** 将额外媒体合并到第一个 episode 的 images 数组（仅执行一次，执行后清空列表防止重复写入） */
 const _patchEpisodeWithAdditionalMedia = () => {
   if (additionalMediaItems.value.length === 0) return
+  // 若 sessionId 已变更（用户开启了新的上传流程），跳过 patch 防止媒体写入错误画匣子
+  if (_uploadLockedSessionId && _uploadLockedSessionId !== reportStore.sessionId) return
   const ep = reportStore.reportData?.episodes[0]
   if (!ep) return
 
