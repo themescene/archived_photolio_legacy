@@ -346,6 +346,7 @@ const shareInfo = ref<ShareInfo | null>(null)
 const isSaving = ref(false)
 const shareError = ref('')
 const copySuccess = ref(false)
+const showBindError = ref(false)
 const fullShareUrl = ref('')
 const showOriginalQualityTip = ref(false)
 
@@ -408,18 +409,25 @@ const autoSaveShare = async () => {
     const result = await reportStore.saveShare()
     shareInfo.value = result
     fullShareUrl.value = buildShareUrl(result.share_url)
-    // preset 模式：保存后自动绑定 preset → share（不阻断主流程）
+    // preset 模式：保存后自动绑定 preset → share
     const pendingPreset = localStorage.getItem('pianyu_active_preset')
     if (pendingPreset) {
-      fetch(`${API_BASE}/preset/${pendingPreset}/bind`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ share_id: result.share_id, bound_type: 'share' })
-      }).then(() => {
-        localStorage.removeItem('pianyu_active_preset')
-      }).catch((e) => {
-        console.warn('preset bind 失败，share 已保存成功', e)
-      })
+      try {
+        const bindRes = await fetch(`${API_BASE}/preset/${pendingPreset}/bind`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ share_id: result.share_id, bound_type: 'share' })
+        })
+        if (bindRes.ok) {
+          localStorage.removeItem('pianyu_active_preset')
+        } else {
+          showBindError.value = true
+          setTimeout(() => { showBindError.value = false }, 4000)
+        }
+      } catch {
+        showBindError.value = true
+        setTimeout(() => { showBindError.value = false }, 4000)
+      }
     }
     // 加载群组上下文（若此画匣子属于某群组）
     const gid = result.group_id || null
@@ -521,6 +529,13 @@ onMounted(() => {
     <Transition name="fade">
       <div v-if="showOriginalQualityTip" class="original-quality-tip" @click="showOriginalQualityTip = false">
         {{ t('play_hd_tip') }}
+      </div>
+    </Transition>
+
+    <!-- Preset 绑定失败提示 -->
+    <Transition name="fade">
+      <div v-if="showBindError" class="original-quality-tip" style="background:rgba(200,60,60,0.92)" @click="showBindError = false">
+        链接绑定失败，画匣子已保存，请下次打开此链接时重试
       </div>
     </Transition>
 

@@ -196,7 +196,7 @@ src/views/NotFoundView.vue      # 404 兜底页面（新建）
 
 ### H 阶段：视频浮层 z-index Bug 修复
 
-- [ ] **H1** · PlayView.vue 视频元素弹窗时隐藏
+- [x] **H1** · PlayView.vue 视频元素弹窗时隐藏 ✓ done
   - **读取文件**：`src/views/PlayView.vue`（全文，重点找：video 渲染、ShareModal 打开状态变量、所有 modal/overlay 的 ref）
   - **改动清单**：
     1. 找到所有控制弹窗显示的 `ref`：
@@ -216,7 +216,7 @@ src/views/NotFoundView.vue      # 404 兜底页面（新建）
   - **验证**：进入含视频的画匣子 → 点击分享按钮 → 弹窗中不应出现视频画面
   - **风险**：**低**（纯显示控制，不影响播放逻辑）
 
-- [ ] **H2** · SharePlayView.vue 视频元素弹窗时隐藏（同 H1）
+- [x] **H2** · SharePlayView.vue 视频元素弹窗时隐藏（同 H1） ✓ done
   - **读取文件**：`src/views/SharePlayView.vue`（全文，重点找：video 渲染、所有 modal ref）
   - 与 H1 完全同样的修改逻辑，应用到 `SharePlayView.vue`
   - **风险**：**低**
@@ -225,7 +225,7 @@ src/views/NotFoundView.vue      # 404 兜底页面（新建）
 
 ### I 阶段：Preset 状态路由修复
 
-- [ ] **I1** · PlayView.vue 的 preset bind 改为 await + 错误提示
+- [x] **I1** · PlayView.vue 的 preset bind 改为 await + 错误提示 ✓ done
   - **读取文件**：`src/views/PlayView.vue`（重点：lines 400–420，`saveShare()` 调用和 preset bind 代码块）
   - **改动清单**：
     1. 找到 fire-and-forget 的 preset bind 代码（约 lines 407–418）：
@@ -359,9 +359,9 @@ J1 (独立，改 UploadView.vue 删除 toggle UI)
 
 ## 当前状态
 
-**已完成**：F1、G1 — 忘记密码重构完成；新建 `NotFoundView.vue`，路由末尾追加 `/:pathMatch(.*)*` catchall。
+**已完成**：F1、G1、H1、H2、I1 — 忘记密码重构；NotFoundView + catchall 路由；PlayView.vue 和 SharePlayView.vue 弹窗时隐藏视频；PlayView.vue preset bind 改为 await，失败时显示红色 toast（4 秒自动消失，可点击关闭）。
 
-**下一次执行**：H1 — PlayView.vue 视频元素弹窗时用 v-show 隐藏。
+**下一次执行**：I2 — UploadView.vue 视频上传闭包修复（防止大体积视频被保存到错误画匣子）。
 
 ---
 
