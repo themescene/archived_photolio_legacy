@@ -319,6 +319,11 @@ const openShareModal = (tab: TabKey = 'share') => {
 const showInviteViewModal = ref(false)
 const showInviteEditModal = ref(false)
 
+const isAnyModalOpen = computed(() =>
+  showShareModal.value || showInviteViewModal.value || showInviteEditModal.value ||
+  showLoginPrompt.value || showChapterPanel.value
+)
+
 // 调试：查看 reportData
 watch(showInviteViewModal, (show) => {
   if (show) {
@@ -602,7 +607,7 @@ onMounted(() => {
                     </div>
                   </template>
                   <template v-else>
-                    <video v-show="!isCurrentVideoErrored" :key="currentImageUrl" class="video-in-slot" :src="currentImageUrl" :poster="currentVideoPoster" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline webkit-playsinline x5-playsinline x5-video-player-type="h5-page" @ended="handleVideoEnded" @loadeddata="onInlineVideoLoadedData" @loadedmetadata="onVideoMetadata" @error="handleVideoError" />
+                    <video v-show="!isCurrentVideoErrored && !isAnyModalOpen" :key="currentImageUrl" class="video-in-slot" :src="currentImageUrl" :poster="currentVideoPoster" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline webkit-playsinline x5-playsinline x5-video-player-type="h5-page" @ended="handleVideoEnded" @loadeddata="onInlineVideoLoadedData" @loadedmetadata="onVideoMetadata" @error="handleVideoError" />
                     <div v-if="isCurrentVideoErrored" class="video-in-slot video-load-error">
                       <img v-if="currentVideoPoster" :src="currentVideoPoster" class="android-wechat-poster-img" />
                       <button @click.stop="enterVideoFullscreen" class="video-error-play-btn">{{ t('play_format_error') }}</button>
@@ -618,7 +623,7 @@ onMounted(() => {
               </div>
             </div>
           </Transition>
-          <button v-if="isCurrentItemVideo && !inlineAutoplayBlocked" class="mute-btn" @click="isVideoMuted = !isVideoMuted" aria-label="切换静音">
+          <button v-if="isCurrentItemVideo && !inlineAutoplayBlocked" v-show="!isAnyModalOpen" class="mute-btn" @click="isVideoMuted = !isVideoMuted" aria-label="切换静音">
             <img :src="isVideoMuted ? iconMute : iconUnmute" class="mute-icon" alt="" />
           </button>
           <button v-if="isCurrentItemVideo" class="fullscreen-btn" @click="enterVideoFullscreen" aria-label="全屏播放">
@@ -669,7 +674,7 @@ onMounted(() => {
                   </div>
                 </template>
                 <template v-else>
-                  <video v-show="!isCurrentVideoErrored" :key="currentImageUrl" class="video-in-slot" :src="currentImageUrl" :poster="currentVideoPoster" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline webkit-playsinline x5-playsinline x5-video-player-type="h5-page" @click.stop @ended="handleVideoEnded" @loadeddata="onInlineVideoLoadedData" @loadedmetadata="onVideoMetadata" @error="handleVideoError" />
+                  <video v-show="!isCurrentVideoErrored && !isAnyModalOpen" :key="currentImageUrl" class="video-in-slot" :src="currentImageUrl" :poster="currentVideoPoster" :muted="isVideoMuted" :volume="isPlaying ? 0.7 : 1.0" autoplay playsinline webkit-playsinline x5-playsinline x5-video-player-type="h5-page" @click.stop @ended="handleVideoEnded" @loadeddata="onInlineVideoLoadedData" @loadedmetadata="onVideoMetadata" @error="handleVideoError" />
                   <div v-if="isCurrentVideoErrored" class="video-in-slot video-load-error">
                     <img v-if="currentVideoPoster" :src="currentVideoPoster" class="android-wechat-poster-img" />
                     <button @click.stop="enterVideoFullscreen" class="video-error-play-btn">{{ t('play_format_error') }}</button>
@@ -688,7 +693,7 @@ onMounted(() => {
             </div>
           </div>
         </Transition>
-        <button v-if="isCurrentItemVideo && !inlineAutoplayBlocked" class="mute-btn" @click="isVideoMuted = !isVideoMuted" aria-label="切换静音">
+        <button v-if="isCurrentItemVideo && !inlineAutoplayBlocked" v-show="!isAnyModalOpen" class="mute-btn" @click="isVideoMuted = !isVideoMuted" aria-label="切换静音">
           <img :src="isVideoMuted ? iconMute : iconUnmute" class="mute-icon" alt="" />
         </button>
         <button v-if="isCurrentItemVideo" class="fullscreen-btn" @click="enterVideoFullscreen" aria-label="全屏播放">
