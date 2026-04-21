@@ -170,7 +170,7 @@ src/views/NotFoundView.vue      # 404 兜底页面（新建）
 
 ### G 阶段：404 兜底页面
 
-- [ ] **G1** · 新建 `NotFoundView.vue` + 注册路由
+- [x] **G1** · 新建 `NotFoundView.vue` + 注册路由 ✓ done
   - **读取文件**：`src/router/index.ts`（全文）；参考 `src/views/PresetView.vue` 了解样式风格
   - **改动清单**：
     1. **新建** `src/views/NotFoundView.vue`：
@@ -359,9 +359,9 @@ J1 (独立，改 UploadView.vue 删除 toggle UI)
 
 ## 当前状态
 
-**已完成**：F1 — 重构「忘记密码」前端交互逻辑：普通用户只填用户名→直接跳转联系客服页，输入 test25 则进入开发者密码重置表单（`forgot-dev` mode）。
+**已完成**：F1、G1 — 忘记密码重构完成；新建 `NotFoundView.vue`，路由末尾追加 `/:pathMatch(.*)*` catchall。
 
-**下一次执行**：G1 — 新建 NotFoundView.vue + 注册 404 兜底路由。
+**下一次执行**：H1 — PlayView.vue 视频元素弹窗时用 v-show 隐藏。
 
 ---
 
