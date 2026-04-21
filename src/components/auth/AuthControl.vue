@@ -21,8 +21,8 @@ const showUserMenu = ref(false)
 
 // ── 登录/注册/找回密码 面板 ──
 const showAuthPanel = ref(false)
-// mode: 'login' | 'register' | 'forgot' | 'forgot-contact'
-const authMode = ref<'login' | 'register' | 'forgot' | 'forgot-contact'>('login')
+// mode: 'login' | 'register' | 'forgot' | 'forgot-contact' | 'forgot-dev'
+const authMode = ref<'login' | 'register' | 'forgot' | 'forgot-contact' | 'forgot-dev'>('login')
 
 const authUsername = ref('')
 const authPassword = ref('')
@@ -99,13 +99,24 @@ const handleQuickAuth = async () => {
 }
 
 // ── 找回密码 ──
-const handleForgotPassword = async () => {
+const handleForgotPassword = () => {
   authError.value = ''
   authSuccess.value = ''
   if (!forgotUsername.value.trim()) {
     authError.value = t('auth_username_required')
     return
   }
+  if (forgotUsername.value.trim() === 'test25') {
+    authMode.value = 'forgot-dev'
+  } else {
+    switchMode('forgot-contact')
+  }
+}
+
+// 开发者彩蛋：实际密码重置
+const handleDevReset = async () => {
+  authError.value = ''
+  authSuccess.value = ''
   if (!forgotNewPassword.value) {
     authError.value = t('auth_new_password_required')
     return
@@ -143,7 +154,7 @@ const openForgot = () => {
   authMode.value = 'forgot'
 }
 
-const switchMode = (mode: 'login' | 'register' | 'forgot' | 'forgot-contact') => {
+const switchMode = (mode: 'login' | 'register' | 'forgot' | 'forgot-contact' | 'forgot-dev') => {
   authMode.value = mode
   authError.value = ''
   authSuccess.value = ''
@@ -238,16 +249,25 @@ defineExpose({ openPanel })
           <button class="auth-back-btn" @click="switchMode('login')">{{ t('auth_back') }}</button>
           <span class="auth-panel-title">{{ t('auth_forgot_title') }}</span>
         </div>
-        <p class="auth-hint">{{ t('auth_forgot_hint') }}</p>
-        <input v-model="forgotUsername" type="text" :placeholder="t('share_username')" class="auth-input" />
+        <p class="auth-hint">输入你的用户名，我们将引导你联系客服找回密码</p>
+        <input v-model="forgotUsername" type="text" :placeholder="t('share_username')" class="auth-input" @keyup.enter="handleForgotPassword" />
+        <p v-if="authError" class="auth-error">{{ authError }}</p>
+        <button @click="handleForgotPassword" class="auth-submit-btn">完成</button>
+      </template>
+
+      <!-- 开发者彩蛋：密码重置表单（用户名 = test25） -->
+      <template v-else-if="authMode === 'forgot-dev'">
+        <div class="auth-header-row">
+          <button class="auth-back-btn" @click="switchMode('forgot')">{{ t('auth_back') }}</button>
+          <span class="auth-panel-title">重置密码</span>
+        </div>
         <input v-model="forgotNewPassword" type="password" :placeholder="t('auth_new_password_placeholder')" class="auth-input" />
-        <input v-model="forgotConfirmPassword" type="password" :placeholder="t('auth_confirm_password_placeholder')" class="auth-input" @keyup.enter="handleForgotPassword" />
+        <input v-model="forgotConfirmPassword" type="password" :placeholder="t('auth_confirm_password_placeholder')" class="auth-input" @keyup.enter="handleDevReset" />
         <p v-if="authError" class="auth-error">{{ authError }}</p>
         <p v-if="authSuccess" class="auth-success">{{ authSuccess }}</p>
-        <button @click="handleForgotPassword" :disabled="authLoading" class="auth-submit-btn">
+        <button @click="handleDevReset" :disabled="authLoading" class="auth-submit-btn">
           {{ authLoading ? t('auth_resetting') : t('auth_reset_btn') }}
         </button>
-        <button class="auth-text-link" @click="switchMode('forgot-contact')">{{ t('auth_forgot_username_link') }}</button>
       </template>
 
       <!-- 联系开发者 模式（忘记用户名） -->
