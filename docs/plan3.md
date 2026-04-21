@@ -288,7 +288,7 @@ src/views/NotFoundView.vue      # 404 兜底页面（新建）
 
 ### J 阶段：原图模式 UI 下线
 
-- [ ] **J1** · 删除 UPLOAD 页和 COMPOSE 设置面板里的原图模式 toggle
+- [x] **J1** · 删除 UPLOAD 页和 COMPOSE 设置面板里的原图模式 toggle ✓ done
   - **读取文件**：`src/views/UploadView.vue`（重点：lines 1714–1725 的 `.upload-settings-bar`；lines 1859–1887 的 settingsPanelOpen 面板；lines 1860–1866 的设置按钮）
   - **改动清单**：
     1. **删除 UPLOAD 底部的原图 toggle**（约 lines 1716–1725）：
@@ -359,9 +359,9 @@ J1 (独立，改 UploadView.vue 删除 toggle UI)
 
 ## 当前状态
 
-**已完成**：F1、G1、H1、H2、I1、I2 — 忘记密码重构；NotFoundView + catchall 路由；PlayView.vue 和 SharePlayView.vue 弹窗时隐藏视频；preset bind 改为 await；视频上传新增 `_uploadLockedSessionId` 闭包保护，防止大体积视频写入错误画匣子。
+**已完成**：F1、G1、H1、H2、I1、I2、J1 — 忘记密码重构；NotFoundView + catchall 路由；PlayView.vue 和 SharePlayView.vue 弹窗时隐藏视频；preset bind 改为 await；视频上传新增闭包保护防止大体积视频写入错误画匣子；删除原图模式 toggle UI（UPLOAD 底部 + COMPOSE 设置面板）。
 
-**下一次执行**：J1 — 删除 UploadView.vue 中原图模式 toggle UI（UPLOAD 底部 + COMPOSE 设置面板）。
+**下一次执行**：plan3.md 所有任务已全部完成。
 
 ---
 
