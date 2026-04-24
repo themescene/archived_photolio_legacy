@@ -62,6 +62,16 @@ const router = createRouter({
       component: () => import('../views/NfcVideoView.vue'),
     },
     {
+      path: '/nfc-audio',
+      name: 'nfcAudio',
+      component: () => import('../views/NfcAudioPlayerView.vue'),
+    },
+    {
+      path: '/nfc-dl',
+      name: 'nfcDl',
+      component: () => import('../views/NfcFileDownloadView.vue'),
+    },
+    {
       path: '/p/:presetId',
       name: 'preset',
       component: () => import('../views/PresetView.vue'),

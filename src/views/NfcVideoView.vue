@@ -30,9 +30,19 @@ const thumbnailUrl = ref('')
 const compressionInfo = ref('')
 const copied = ref(false)
 
+// 生成供 NFC 写入/preset 绑定的包装 URL（音频/文件）
+const buildNfcUrl = (type: 'audio' | 'file', rawUrl: string, fileName: string, duration?: number) => {
+  const base = window.location.origin
+  if (type === 'audio') {
+    return `${base}/nfc-audio?url=${encodeURIComponent(rawUrl)}&title=${encodeURIComponent(fileName)}&duration=${Math.round(duration || 0)}`
+  }
+  return `${base}/nfc-dl?url=${encodeURIComponent(rawUrl)}&name=${encodeURIComponent(fileName)}`
+}
+
 // ── 历史记录 ──
 interface NfcRecord {
-  url: string
+  url: string        // 原始文件 URL（用于历史记录内联播放）
+  nfc_url?: string   // 包装页 URL（用于写入 NFC / preset 绑定，仅音频/文件有）
   title: string
   created_at: string
   size_mb: number
@@ -361,6 +371,7 @@ const uploadAudio = async (file: File) => {
 
     const newRecord: NfcRecord = {
       url: j.data.audio_url,
+      nfc_url: buildNfcUrl('audio', j.data.audio_url, file.name, j.data.duration),
       title: file.name,
       created_at: new Date().toISOString(),
       size_mb: j.data.size_mb || file.size / (1024 * 1024),
@@ -399,6 +410,7 @@ const uploadFile = async (file: File) => {
 
     const newRecord: NfcRecord = {
       url: j.data.file_url,
+      nfc_url: buildNfcUrl('file', j.data.file_url, file.name),
       title: file.name,
       created_at: new Date().toISOString(),
       size_mb: j.data.size_mb || file.size / (1024 * 1024),
@@ -445,13 +457,15 @@ const addToHistory = async (record: NfcRecord) => {
   const pendingPreset = localStorage.getItem('pianyu_active_preset')
   if (pendingPreset && record.url) {
     const nfcMediaType = record.type || 'video'
+    // 音频/文件用包装页 URL，视频直接用原始 URL
+    const bindUrl = record.nfc_url || record.url
     try {
       await fetch(`${API_BASE}/preset/${pendingPreset}/bind`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           bound_type: 'nfc',
-          bound_url: record.url,
+          bound_url: bindUrl,
           nfc_media_type: nfcMediaType
         })
       })
@@ -615,15 +629,6 @@ onMounted(() => {
             <!-- Info -->
             <div v-if="compressionInfo" class="nfc-compression">{{ compressionInfo }}</div>
 
-            <!-- URL + Copy -->
-            <div class="nfc-url-box">
-              <input class="nfc-url-input" :value="resultUrl" readonly @click="($event.target as HTMLInputElement).select()" />
-              <button class="nfc-copy-btn" @click="copyUrl(resultUrl)">
-                {{ copied ? t('nfc_copied') : t('nfc_copy_link') }}
-              </button>
-            </div>
-
-            <p class="nfc-hint">{{ activeMode === 'video' ? t('nfc_hint_video') : activeMode === 'audio' ? t('nfc_hint_audio') : t('nfc_hint_file') }}</p>
           </div>
         </section>
 
@@ -645,7 +650,7 @@ onMounted(() => {
                 </div>
               </div>
               <div class="nfc-history-actions" @click.stop>
-                <button class="nfc-history-copy" @click="copyUrl(item.url)" :title="t('nfc_copy_link_title')">
+                <button class="nfc-history-copy" @click="copyUrl(item.nfc_url || item.url)" :title="t('nfc_copy_link_title')">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
                 </button>
                 <button class="nfc-history-del" @click="removeHistory(idx)" :title="t('nfc_del_record')">
