@@ -1324,6 +1324,12 @@ const startNfcMode = () => {
   router.push('/nfc-video')
 }
 
+// NFC UID 模式：?preset= 参数是 14 位 UID（04 开头）时，隐藏 NFC 模式按钮，防止套娃
+const isNfcUidPreset = computed(() => {
+  const p = route.query.preset as string | undefined
+  return !!(p && /^04[0-9A-Fa-f]{12}$/i.test(p))
+})
+
 // preset 模式：未登录时拦截创建，登录后自动继续
 const pendingPresetCreate = ref(false)
 
@@ -1601,8 +1607,8 @@ watch(activeTab, (tab) => {
             </div>
           </template>
 
-          <!-- 春联 -->
-          <template v-if="authStore.isLoggedIn && myActivities.length > 0">
+          <!-- 对联默契挑战记录：活动已过期，暂时不渲染，代码保留明年使用 -->
+          <!-- <template v-if="authStore.isLoggedIn && myActivities.length > 0">
             <div v-if="nfcVideoList.length > 0" class="more-modes-section-label">{{ t('section_couplet') }}</div>
             <div v-for="share in myActivities" :key="share.share_id" class="card-wrapper">
               <CollectionCard
@@ -1616,7 +1622,7 @@ watch(activeTab, (tab) => {
                 <button class="card-action-btn card-delete-btn" @click.stop="confirmDeleteShare(share.share_id, $event)">{{ t('btn_delete') }}</button>
               </div>
             </div>
-          </template>
+          </template> -->
 
           <!-- 预置链接 -->
           <template v-if="authStore.isLoggedIn">
@@ -1718,27 +1724,29 @@ watch(activeTab, (tab) => {
 
       <UploadDropzone v-if="currentView === 'UPLOAD'" @file-change="handleMediaSelect" />
 
-      <!-- 上传页：更多玩法 -->
-      <div v-if="currentView === 'UPLOAD'" class="upload-more-modes-wrapper" :class="themeStore.isDark ? 'is-dark' : 'is-light'">
+      <!-- 上传页：更多玩法（NFC uid 绑定流程中整体隐藏，防止套娃） -->
+      <div v-if="currentView === 'UPLOAD' && !isNfcUidPreset" class="upload-more-modes-wrapper" :class="themeStore.isDark ? 'is-dark' : 'is-light'">
         <button class="upload-more-modes-toggle" @click="showUploadMoreModes = !showUploadMoreModes">
           <span>{{ t('btn_more_modes') }}</span>
           <svg class="upload-more-modes-arrow" :class="{ open: showUploadMoreModes }" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 8 10 12 14 8"/></svg>
         </button>
         <div v-if="showUploadMoreModes" class="upload-more-modes-list">
-          <button class="upload-mode-item" @click="startNfcMode">
+          <!-- NFC 模式：uid 绑定流程中隐藏，防止从画匣子再套跳 NFC，造成参数丢失 -->
+          <button v-if="!isNfcUidPreset" class="upload-mode-item" @click="startNfcMode">
             <span class="upload-mode-icon"><SvgIcon name="phone" size="1.3rem" /></span>
             <div class="upload-mode-info">
               <span class="upload-mode-name">{{ t('upload_nfc_name') }}</span>
               <span class="upload-mode-desc">{{ t('upload_nfc_desc') }}</span>
             </div>
           </button>
-          <button class="upload-mode-item" @click="startCoupletGame">
+          <!-- 对联默契挑战：活动已过期，暂时不渲染，代码保留明年使用 -->
+          <!-- <button class="upload-mode-item" @click="startCoupletGame">
             <span class="upload-mode-icon"><SvgIcon name="red-envelope" size="1.3rem" /></span>
             <div class="upload-mode-info">
               <span class="upload-mode-name">{{ t('upload_couplet_name') }}</span>
               <span class="upload-mode-desc">{{ t('upload_couplet_desc') }}</span>
             </div>
-          </button>
+          </button> -->
         </div>
       </div>
 

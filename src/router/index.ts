@@ -16,6 +16,12 @@ const router = createRouter({
       component: () => import('../views/PlayView.vue'),
     },
     {
+      // NFC UID Mirroring 落地页：处理 /share/?uid=04XXXX 格式的 URL
+      path: '/share/',
+      name: 'nfcUidLanding',
+      component: () => import('../views/NfcUidLandingView.vue'),
+    },
+    {
       path: '/share/:shareId',
       name: 'share',
       component: () => import('../views/SharePlayView.vue'),

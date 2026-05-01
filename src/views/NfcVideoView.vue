@@ -1,11 +1,19 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { useThemeStore } from '@/stores/theme'
 import { useLangStore } from '@/stores/lang'
 import { VIDEO_API_BASE, API_BASE } from '@/constants/api'
 
 const router = useRouter()
+const route = useRoute()
+
+// ── NFC UID 绑定模式（从 /share/?uid= 落地页跳转来）──
+const UID_RE = /^04[0-9A-Fa-f]{12}$/i
+const nfcUid = computed(() => {
+  const uid = (route.query.uid as string || '').trim().toUpperCase()
+  return UID_RE.test(uid) ? uid : ''
+})
 const themeStore = useThemeStore()
 const langStore = useLangStore()
 const t = (key: Parameters<typeof langStore.t>[0]) => langStore.t(key)
@@ -453,14 +461,14 @@ const addToHistory = async (record: NfcRecord) => {
   saveHistory()
   saveToServer(record)  // 登录用户保存到 __nfc__ 历史（fire-and-forget）
 
-  // preset 模式：直接绑定 raw URL，不经过画匣子
+  // preset / uid 模式：直接绑定 raw URL，不经过画匣子
   const pendingPreset = localStorage.getItem('pianyu_active_preset')
   if (pendingPreset && record.url) {
     const nfcMediaType = record.type || 'video'
     // 音频/文件用包装页 URL，视频直接用原始 URL
     const bindUrl = record.nfc_url || record.url
     try {
-      await fetch(`${API_BASE}/preset/${pendingPreset}/bind`, {
+      const bindRes = await fetch(`${API_BASE}/preset/${pendingPreset}/bind`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -469,7 +477,17 @@ const addToHistory = async (record: NfcRecord) => {
           nfc_media_type: nfcMediaType
         })
       })
-      localStorage.removeItem('pianyu_active_preset')
+      const bindJson = await bindRes.json()
+      if (bindJson.status === 'success') {
+        localStorage.removeItem('pianyu_active_preset')
+        // uid 绑定模式：显示成功提示，然后跳转到内容页
+        if (nfcUid.value) {
+          bindSucceeded.value = true
+          setTimeout(() => {
+            router.replace({ name: 'nfcUidLanding', query: { uid: nfcUid.value } })
+          }, 1500)
+        }
+      }
     } catch (e) {
       console.warn('preset bind 失败', e)
     }
@@ -520,23 +538,92 @@ const switchMode = (mode: NfcMode) => {
   copied.value = false
 }
 
-onMounted(() => {
+// ── 图文模式：跳转到 UploadView，携带 uid 作为 preset 参数 ──
+const goToImageText = () => {
+  if (!nfcUid.value) return
+  // 用 router.push 而非 replace，保留历史记录让用户可以按浏览器返回回来
+  router.push({ path: '/', query: { preset: nfcUid.value } })
+}
+
+// ── 绑定成功状态（uid 模式上传完成后显示） ──
+const bindSucceeded = ref(false)
+
+// ── 修改 NFC 匣子（重新绑定）──
+const showRebindPanel = ref(false)
+const rebindInputUrl = ref('')
+const rebindLoading = ref(false)
+const rebindError = ref('')
+
+const extractUidFromUrl = (url: string): string => {
+  // 兼容 ?uid=04XX...（含=）和 ?uid04XX...（= 被覆盖）两种格式
+  const m = url.match(/[?&]uid[=]?(04[0-9A-Fa-f]{12})/i)
+  return m?.[1]?.toUpperCase() ?? ''
+}
+
+const doRebind = async () => {
+  const uid = extractUidFromUrl(rebindInputUrl.value.trim())
+  if (!uid) {
+    rebindError.value = 'URL 无效，请粘贴碰一碰打开的完整链接'
+    return
+  }
+  rebindLoading.value = true
+  rebindError.value = ''
+  try {
+    const res = await fetch(`${API_BASE}/nfc/${uid}/reset`, { method: 'POST' })
+    const j = await res.json()
+    if (j.status !== 'success') {
+      rebindError.value = j.message || '重置失败，请重试'
+      return
+    }
+    // 重置成功：存 uid 并跳转到绑定流程
+    localStorage.setItem('pianyu_active_preset', uid)
+    router.push({ name: 'nfcVideo', query: { uid } })
+  } catch {
+    rebindError.value = '网络错误，请检查连接后重试'
+  } finally {
+    rebindLoading.value = false
+  }
+}
+
+onMounted(async () => {
   loadHistory()
   loadServerHistory()
+
+  if (nfcUid.value) {
+    // 先检查该 uid 是否已绑定，已绑定则直接跳转到内容，不展示上传界面
+    try {
+      const res = await fetch(`${API_BASE}/nfc/${nfcUid.value}`)
+      const json = await res.json()
+      if (json.data?.status === 'filled') {
+        // 已有内容：走落地页跳转逻辑
+        router.replace({ name: 'nfcUidLanding', query: { uid: nfcUid.value } })
+        return
+      }
+    } catch { /* 网络异常时继续显示上传界面 */ }
+    // 未绑定：写入 localStorage 保证上传完成后能自动绑定
+    localStorage.setItem('pianyu_active_preset', nfcUid.value)
+  }
 })
 </script>
 
 <template>
   <div class="nfc-video-page" :class="themeStore.isDark ? 'is-dark' : 'is-light'">
     <!-- 微信提示 -->
-    <div v-if="isWeChat" class="nfc-wechat-block">
+    <div v-if="!bindSucceeded && isWeChat" class="nfc-wechat-block">
       <div class="nfc-wechat-icon">&#x1F6AB;</div>
       <h2>{{ t('nfc_wechat_open') }}</h2>
       <p>{{ t('nfc_wechat_unsupported') }}</p>
       <p class="nfc-wechat-hint">{{ t('nfc_wechat_instruction') }}</p>
     </div>
 
-    <template v-else>
+    <!-- 绑定成功覆盖层（uid 模式上传后显示） -->
+    <div v-if="bindSucceeded" class="nfc-bind-success">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="9 12 11 14 15 10"/></svg>
+      <p>绑定成功！</p>
+      <span>正在跳转到内容...</span>
+    </div>
+
+    <template v-else-if="!isWeChat">
       <!-- Header -->
       <header class="nfc-header">
         <button class="nfc-back-btn" @click="router.push('/')">
@@ -545,7 +632,13 @@ onMounted(() => {
         <h1 class="nfc-title">NFC</h1>
       </header>
 
-      <!-- Mode Tabs -->
+      <!-- uid 绑定模式提示条 -->
+      <div v-if="nfcUid" class="nfc-uid-banner">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-4 0v2"/><path d="M12 12v3"/></svg>
+        正在为 NFC 卡片绑定内容
+      </div>
+
+      <!-- Mode Tabs + 图文按钮 -->
       <div class="nfc-mode-tabs">
         <button
           v-for="m in (['video', 'audio', 'file'] as NfcMode[])" :key="m"
@@ -555,6 +648,15 @@ onMounted(() => {
           @click="switchMode(m)"
         >
           {{ m === 'video' ? t('nfc_type_video') : m === 'audio' ? t('nfc_type_audio') : t('nfc_type_file') }}
+        </button>
+        <!-- 图文按钮：仅 uid 绑定模式下显示 -->
+        <button
+          v-if="nfcUid"
+          class="nfc-mode-tab nfc-mode-tab-text"
+          :disabled="isBusy"
+          @click="goToImageText"
+        >
+          图文
         </button>
       </div>
 
@@ -680,6 +782,28 @@ onMounted(() => {
                 </a>
               </div>
             </div>
+          </div>
+        </section>
+        <!-- 修改 NFC 匣子（uid 绑定模式下隐藏：当前就是在绑定，不该同时改别的卡） -->
+        <section v-if="!nfcUid" class="nfc-rebind-section">
+          <button class="nfc-rebind-toggle" @click="showRebindPanel = !showRebindPanel">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            修改 NFC 匣子内容
+            <svg class="nfc-rebind-arrow" :class="{ open: showRebindPanel }" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 8 10 12 14 8"/></svg>
+          </button>
+          <div v-if="showRebindPanel" class="nfc-rebind-panel">
+            <p class="nfc-rebind-hint">粘贴碰一碰打开的链接，将为该 NFC 卡片更换绑定内容</p>
+            <input
+              v-model="rebindInputUrl"
+              class="nfc-rebind-input"
+              type="text"
+              placeholder="https://pian-yu.com/share/?uid=04..."
+              @keydown.enter="doRebind"
+            />
+            <div v-if="rebindError" class="nfc-rebind-error">{{ rebindError }}</div>
+            <button class="nfc-rebind-btn" :disabled="rebindLoading || !rebindInputUrl.trim()" @click="doRebind">
+              {{ rebindLoading ? '处理中...' : '确认更换' }}
+            </button>
           </div>
         </section>
       </main>
@@ -907,4 +1031,126 @@ onMounted(() => {
   background: #4361ee; color: white; transition: background 0.15s;
 }
 .nfc-dl-link:hover { background: #3451de; }
+
+/* 绑定成功覆盖层 */
+.nfc-bind-success {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  background: rgba(0,0,0,0.85);
+  z-index: 100;
+}
+.nfc-bind-success p {
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: #10b981;
+  margin: 0;
+}
+.nfc-bind-success span {
+  font-size: 0.9rem;
+  color: rgba(255,255,255,0.6);
+}
+
+/* uid 绑定模式提示条 */
+.nfc-uid-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.4rem 0.75rem;
+  border-radius: 8px;
+  margin-bottom: 0.5rem;
+  max-width: 480px;
+  margin-left: auto;
+  margin-right: auto;
+  background: rgba(67,97,238,0.1);
+  color: #4361ee;
+}
+
+/* 图文按钮（特殊样式，区分于音视频模式） */
+.nfc-mode-tab-text {
+  flex: none;
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+.is-dark .nfc-mode-tab-text { border-color: rgba(16,185,129,0.4); color: #10b981; }
+.is-dark .nfc-mode-tab-text:hover:not(:disabled) { background: rgba(16,185,129,0.1); border-color: #10b981; }
+.is-light .nfc-mode-tab-text { border-color: rgba(5,150,105,0.4); color: #059669; }
+.is-light .nfc-mode-tab-text:hover:not(:disabled) { background: rgba(5,150,105,0.06); border-color: #059669; }
+
+/* 修改 NFC 匣子 */
+.nfc-rebind-section {
+  margin-top: 2.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid;
+}
+.is-dark .nfc-rebind-section { border-color: rgba(255,255,255,0.08); }
+.is-light .nfc-rebind-section { border-color: rgba(0,0,0,0.08); }
+
+.nfc-rebind-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 500;
+  padding: 0;
+}
+.is-dark .nfc-rebind-toggle { color: rgba(255,255,255,0.45); }
+.is-dark .nfc-rebind-toggle:hover { color: rgba(255,255,255,0.7); }
+.is-light .nfc-rebind-toggle { color: rgba(0,0,0,0.4); }
+.is-light .nfc-rebind-toggle:hover { color: rgba(0,0,0,0.65); }
+
+.nfc-rebind-arrow { transition: transform 0.2s; margin-left: auto; }
+.nfc-rebind-arrow.open { transform: rotate(180deg); }
+
+.nfc-rebind-panel {
+  margin-top: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.nfc-rebind-hint {
+  font-size: 0.8rem;
+  opacity: 0.55;
+  margin: 0;
+  line-height: 1.4;
+}
+.nfc-rebind-input {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid;
+  font-size: 0.85rem;
+  font-family: monospace;
+  outline: none;
+  box-sizing: border-box;
+}
+.is-dark .nfc-rebind-input { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.15); color: #e5e5e5; }
+.is-light .nfc-rebind-input { background: white; border-color: rgba(0,0,0,0.12); color: #1a1a1a; }
+.nfc-rebind-error {
+  font-size: 0.82rem;
+  color: #ef4444;
+}
+.nfc-rebind-btn {
+  align-self: flex-start;
+  padding: 0.5rem 1.2rem;
+  border: none;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  background: #4361ee;
+  color: white;
+  transition: background 0.15s;
+}
+.nfc-rebind-btn:hover:not(:disabled) { background: #3451de; }
+.nfc-rebind-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 </style>
