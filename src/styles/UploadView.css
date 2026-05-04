@@ -1796,3 +1796,13 @@
   padding: 4px 8px;
   line-height: 1;
 }
+
+
+/* NFC 图文直跳遮罩 */
+.auto-pick-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+}
+.is-dark .auto-pick-overlay  { background: rgb(16, 9, 3); }
+.is-light .auto-pick-overlay { background: rgb(247, 243, 238); }

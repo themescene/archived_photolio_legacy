@@ -17,6 +17,8 @@ const isIosWechat = computed(() => isWechat.value && /iPhone/i.test(navigator.us
 const openMediaPicker = () => mediaInput.value?.click()
 const openVideoPicker = () => videoInput.value?.click()
 
+defineExpose({ openMediaPicker })
+
 const onDragOver = () => { isDragging.value = true }
 const onDragLeave = (e: DragEvent) => {
   // 仅在真正离开本元素时重置（子元素触发 dragleave 时不重置）

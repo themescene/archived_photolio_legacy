@@ -76,7 +76,9 @@ let bgTimer: number | null = null
 
 // ==================== 用户认证（已拆分至 AuthControl 组件） ====================
 const authControlRef = ref<InstanceType<typeof AuthControl> | null>(null)
+const dropzoneRef = ref<InstanceType<typeof UploadDropzone> | null>(null)
 const isSavingMemory = ref(false) // 登录后"正在保存您的回忆"遮罩（由 AuthControl emit 触发）
+const autoPickPending = ref(false) // NFC 图文直跳时隐藏上传界面直到文件选择器打开
 
 // ==================== 预置链接 ====================
 const activePresetId = ref<string | null>(null)
@@ -550,6 +552,7 @@ const showMediaHint = ref(false)
 const _onlyVideosUploaded = ref(false)
 
 const handleMediaSelect = async (event: Event) => {
+  autoPickPending.value = false
   const target = event.target as HTMLInputElement
   const files = Array.from(target.files || [])
   if (files.length === 0) return
@@ -1423,6 +1426,12 @@ onMounted(() => {
 
   if (route.query.action === 'upload') {
     currentView.value = 'UPLOAD'
+    autoPickPending.value = true
+    nextTick(() => {
+      dropzoneRef.value?.openMediaPicker()
+      const onFocus = () => { autoPickPending.value = false; window.removeEventListener('focus', onFocus) }
+      window.addEventListener('focus', onFocus)
+    })
   }
 
   // preset 模式：仅从 URL ?preset= 参数读取并写入 localStorage
@@ -1485,6 +1494,9 @@ watch(activeTab, (tab) => {
     </div>
 
     <Notification :show-caching="false" :show-saving="isSavingMemory" />
+
+    <!-- NFC 图文直跳遮罩：隐藏上传界面直到文件选择器弹出 -->
+    <div v-if="autoPickPending" class="auto-pick-overlay"></div>
 
     <div class="main-content-scroll-area">
       
@@ -1722,7 +1734,7 @@ watch(activeTab, (tab) => {
         />
       </div>
 
-      <UploadDropzone v-if="currentView === 'UPLOAD'" @file-change="handleMediaSelect" />
+      <UploadDropzone ref="dropzoneRef" v-if="currentView === 'UPLOAD'" @file-change="handleMediaSelect" />
 
       <!-- 上传页：更多玩法（NFC uid 绑定流程中整体隐藏，防止套娃） -->
       <div v-if="currentView === 'UPLOAD' && !isNfcUidPreset" class="upload-more-modes-wrapper" :class="themeStore.isDark ? 'is-dark' : 'is-light'">
