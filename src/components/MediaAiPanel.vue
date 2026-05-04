@@ -251,8 +251,37 @@ function initAnalysis() {
 
 onMounted(initAnalysis)
 
-// Re-initialize when media list changes (user re-selects files)
-watch(() => props.selectedMediaFiles, initAnalysis, { deep: false })
+// 监听文件列表变化：重新选择文件时全量初始化；删除文件时仅重映射缓存避免重复上传
+watch(() => props.selectedMediaFiles, (newFiles, oldFiles) => {
+  // 新选文件或追加（数量增加）：全量初始化
+  if (!oldFiles || newFiles.length >= oldFiles.length) {
+    initAnalysis()
+    return
+  }
+  // 删除操作：将分析缓存按新索引重映射，不重新触发 analyzeImage 上传
+  const newCache = new Map<number, ImageAnalysis>()
+  for (let ni = 0; ni < newFiles.length; ni++) {
+    const oi = oldFiles.findIndex(m => m.file === newFiles[ni]?.file)
+    if (oi >= 0 && analysisCache.value.has(oi)) {
+      newCache.set(ni, analysisCache.value.get(oi)!)
+    }
+  }
+  analysisCache.value = newCache
+  videoAnalyzing.value = new Set()
+  // 若被删除的是"主图"（最初通过 analyzeImage 上传的第一张图），则重新分析新的第一张图
+  // 以更新 currentRound.image_urls，确保生成报告时使用正确的图片 URL
+  const oldFirstIdx = oldFiles.findIndex(m => m.type === 'image')
+  const oldPrimaryFile = oldFirstIdx >= 0 ? oldFiles[oldFirstIdx]?.file : null
+  const primaryDeleted = oldPrimaryFile != null && !newFiles.some(m => m.file === oldPrimaryFile)
+  const newFirstIdx = newFiles.findIndex(m => m.type === 'image')
+  if (primaryDeleted && newFirstIdx >= 0) {
+    activeIndex.value = newFirstIdx
+    analyzeForIndex(newFirstIdx, true)
+  } else {
+    activeIndex.value = Math.min(activeIndex.value, Math.max(0, newFiles.length - 1))
+    emit('analysisChange', analysisCache.value.get(activeIndex.value) ?? null)
+  }
+}, { deep: false })
 
 // When server video upload finishes, trigger full AI analysis for ALL completed video indices
 watch(videoResultByIndex, (newVal) => {

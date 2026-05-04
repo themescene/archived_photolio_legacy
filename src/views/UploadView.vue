@@ -628,20 +628,28 @@ const _xhrUploadVideo = (url: string, form: FormData, signal: AbortSignal): Prom
   })
 }
 
+// 用于取消旧上传循环：每次启动新循环时递增，旧循环检测到不匹配后退出
+let _uploadGeneration = 0
+
 /** 后台上传额外媒体文件（不阻塞 UI，遇错提示用户） */
 const _uploadAdditionalMedia = async (firstImageIdx: number) => {
+  const myGen = ++_uploadGeneration
   // 锁定当前 sessionId，防止视频长时间上传后 store 已重置导致 patch 到错误画匣子
   const lockedSessionId = reportStore.sessionId
   _uploadLockedSessionId = lockedSessionId
 
+  // 在循环开始前快照文件列表，避免删除操作替换数组引用后索引偏移读取错误文件
+  const snapshot = [...selectedMediaFiles.value]
+
   // 如果本次选择中含视频，立即置 isVideoUploading，让"完成"按钮禁用
-  const hasVideos = selectedMediaFiles.value.some(m => m.type === 'video')
+  const hasVideos = snapshot.some(m => m.type === 'video')
   if (hasVideos) isVideoUploading.value = true
 
   let orderIdx = 1
   try {
-    for (let i = 0; i < selectedMediaFiles.value.length; i++) {
-      const item = selectedMediaFiles.value[i]
+    for (let i = 0; i < snapshot.length; i++) {
+      if (myGen !== _uploadGeneration) return  // 被新一轮删除触发的上传取代，中止
+      const item = snapshot[i]
       if (!item) continue
       if (i === firstImageIdx && item.type === 'image') continue // 已由 analyzeImage 上传
 
@@ -655,6 +663,7 @@ const _uploadAdditionalMedia = async (firstImageIdx: number) => {
           form.append('analyze', '0')
           const uploadUrl = reportStore.originalQuality ? `${API_BASE}/upload-image?original=true` : `${API_BASE}/upload-image`
           const res = await fetch(uploadUrl, { method: 'POST', body: form })
+          if (myGen !== _uploadGeneration) return
           const j = await res.json()
           if (j.status === 'success') {
             additionalMediaItems.value.push({ url: j.data.image_url, media_type: 'image', display_order: orderIdx++ })
@@ -700,6 +709,7 @@ const _uploadAdditionalMedia = async (firstImageIdx: number) => {
             let done = false
             for (let attempt = 0; attempt < 200; attempt++) {
               await new Promise(r => setTimeout(r, 3000))
+              if (myGen !== _uploadGeneration) return
               try {
                 const sr = await fetch(`${VIDEO_API_BASE}/video-status/${jobId}`)
                 const sj = await sr.json()
@@ -1166,7 +1176,13 @@ const handleRemoveMedia = (index: number) => {
   // 如果全部删除，回退到上传页面
   if (selectedMediaFiles.value.length === 0) {
     currentView.value = 'UPLOAD'
+    return
   }
+  // 清除旧上传结果，以正确的新文件集重新启动额外媒体上传
+  // （旧的 _uploadAdditionalMedia 循环会被 _uploadGeneration 机制检测后自动退出）
+  additionalMediaItems.value = []
+  const newFirstIdx = selectedMediaFiles.value.findIndex(m => m.type === 'image')
+  _additionalMediaUploadPromise.value = _uploadAdditionalMedia(newFirstIdx)
 }
 
 // 追加图片/视频到当前选择（"+" 按钮触发）
