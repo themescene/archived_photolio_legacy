@@ -63,9 +63,16 @@ const router = createRouter({
       props: true,
     },
     {
+      // NFC 内容类型选择落地页
       path: '/nfc-video',
       name: 'nfcVideo',
-      component: () => import('../views/NfcVideoView.vue'),
+      component: () => import('../views/NfcLandingView.vue'),
+    },
+    {
+      // NFC 上传历史记录页
+      path: '/nfc-history',
+      name: 'nfcHistory',
+      component: () => import('../views/NfcHistoryView.vue'),
     },
     {
       path: '/nfc-audio',

@@ -506,6 +506,14 @@ const translations = {
     nfc_err_upload: '上传失败',
     nfc_err_network: '网络错误，请检查网络连接',
     nfc_err_timeout: '上传超时，请检查网络或文件大小',
+    nfc_collection_name: '图文',
+    nfc_collection_desc: '支持图片、视频、文字混合创作，后续可继续编辑添加内容。',
+    nfc_card_video_desc: '上传一个视频，碰一碰即可直接播放。内容提交后不可修改，请确认后上传。',
+    nfc_card_audio_desc: '上传一段音频，碰一碰即可直接收听。内容提交后不可修改，请确认后上传。',
+    nfc_card_file_desc: '上传一个文件，碰一碰即可查看或下载。内容提交后不可修改，请确认后上传。',
+    nfc_btn_upload_again: '继续上传',
+    nfc_btn_view_history: '查看历史',
+    nfc_history_empty: '暂无上传记录',
 
     // Share image export preview
     share_img_hint: '长按图片即可保存或分享',
@@ -1084,6 +1092,14 @@ const translations = {
     nfc_err_upload: 'Upload failed',
     nfc_err_network: 'Network error, check your connection',
     nfc_err_timeout: 'Upload timed out. Check network or file size.',
+    nfc_collection_name: '图文',
+    nfc_collection_desc: 'Mix images, videos and text. Editable — add more content anytime.',
+    nfc_card_video_desc: 'Upload a video. Tap to play instantly. Cannot be modified after submission.',
+    nfc_card_audio_desc: 'Upload audio. Tap to listen instantly. Cannot be modified after submission.',
+    nfc_card_file_desc: 'Upload a file. Tap to view or download. Cannot be modified after submission.',
+    nfc_btn_upload_again: 'Upload Another',
+    nfc_btn_view_history: 'View History',
+    nfc_history_empty: 'No upload records yet',
 
     // Share image export preview
     share_img_hint: 'Long press to save or share',

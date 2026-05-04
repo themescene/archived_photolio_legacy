@@ -7,24 +7,39 @@ import { VIDEO_API_BASE, API_BASE } from '@/constants/api'
 
 const router = useRouter()
 const route = useRoute()
-
-// ── NFC UID 绑定模式（从 /share/?uid= 落地页跳转来）──
-const UID_RE = /^04[0-9A-Fa-f]{12}$/i
-const nfcUid = computed(() => {
-  const uid = (route.query.uid as string || '').trim().toUpperCase()
-  return UID_RE.test(uid) ? uid : ''
-})
 const themeStore = useThemeStore()
 const langStore = useLangStore()
 const t = (key: Parameters<typeof langStore.t>[0]) => langStore.t(key)
 const tf = (key: Parameters<typeof langStore.tf>[0], ...args: (string | number)[]) => langStore.tf(key, ...args)
 
-// ── 微信检测 ──
+// ── NFC UID 绑定模式 ──
+const UID_RE = /^04[0-9A-Fa-f]{12}$/i
+const nfcUid = computed(() => {
+  const uid = (route.query.uid as string || '').trim().toUpperCase()
+  return UID_RE.test(uid) ? uid : ''
+})
+
+// ── 当前上传模式（来自路由 query） ──
+type NfcMode = 'video' | 'audio' | 'file'
+const activeMode = computed<NfcMode>(() => {
+  const m = route.query.mode as string
+  return (m === 'audio' || m === 'file') ? m : 'video'
+})
+
+const modeLabel = computed(() => {
+  if (activeMode.value === 'audio') return t('nfc_type_audio')
+  if (activeMode.value === 'file') return t('nfc_type_file')
+  return t('nfc_type_video')
+})
+
 const isWeChat = /MicroMessenger/i.test(navigator.userAgent)
 
-// ── 模式切换 ──
-type NfcMode = 'video' | 'audio' | 'file'
-const activeMode = ref<NfcMode>('video')
+// ── 返回 Landing ──
+const goBack = () => {
+  const q: Record<string, string> = {}
+  if (nfcUid.value) q.uid = nfcUid.value
+  router.push({ name: 'nfcVideo', query: Object.keys(q).length ? q : undefined })
+}
 
 // ── 上传状态 ──
 const uploadProgress = ref<number | null>(null)
@@ -34,11 +49,12 @@ const errorMsg = ref('')
 
 // ── 结果 ──
 const resultUrl = ref('')
+const resultNfcUrl = ref('')  // 音频/文件的包装页 URL，视频为空
 const thumbnailUrl = ref('')
 const compressionInfo = ref('')
 const copied = ref(false)
 
-// 生成供 NFC 写入/preset 绑定的包装 URL（音频/文件）
+// 生成供 NFC 写入的包装 URL
 const buildNfcUrl = (type: 'audio' | 'file', rawUrl: string, fileName: string, duration?: number) => {
   const base = window.location.origin
   if (type === 'audio') {
@@ -47,10 +63,10 @@ const buildNfcUrl = (type: 'audio' | 'file', rawUrl: string, fileName: string, d
   return `${base}/nfc-dl?url=${encodeURIComponent(rawUrl)}&name=${encodeURIComponent(fileName)}`
 }
 
-// ── 历史记录 ──
+// ── 历史记录持久化（只写，不展示） ──
 interface NfcRecord {
-  url: string        // 原始文件 URL（用于历史记录内联播放）
-  nfc_url?: string   // 包装页 URL（用于写入 NFC / preset 绑定，仅音频/文件有）
+  url: string
+  nfc_url?: string
   title: string
   created_at: string
   size_mb: number
@@ -60,43 +76,21 @@ interface NfcRecord {
 }
 
 const STORAGE_KEY = 'pianyu_nfc_videos'
-const historyList = ref<NfcRecord[]>([])
 
-const loadHistory = () => {
+const loadHistoryList = (): NfcRecord[] => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw) historyList.value = JSON.parse(raw)
-  } catch { /* silent */ }
+    return raw ? JSON.parse(raw) : []
+  } catch { return [] }
 }
 
-const saveHistory = () => {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(historyList.value))
-  } catch { /* silent */ }
+const saveHistoryList = (list: NfcRecord[]) => {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)) } catch {}
 }
 
-const NFC_DELETED_KEY = 'pianyu_nfc_deleted'
-const _getNfcDeleted = (): string[] => {
-  try { return JSON.parse(localStorage.getItem(NFC_DELETED_KEY) || '[]') } catch { return [] }
-}
-
-const removeHistory = (idx: number) => {
-  const removed = historyList.value[idx]
-  historyList.value.splice(idx, 1)
-  saveHistory()
-  // 加入删除黑名单，防止服务器同步重新添加
-  if (removed?.url) {
-    const deleted = _getNfcDeleted()
-    deleted.push(removed.url)
-    try { localStorage.setItem(NFC_DELETED_KEY, JSON.stringify(deleted.slice(-50))) } catch {}
-  }
-}
-
-// ── 服务器同步（画匣子）──
-const NFC_PREFIXES = ['NFC视频:', 'NFC音频:', 'NFC文件:'] as const
+// ── 服务器同步 ──
 const prefixForType = (mode: string) => mode === 'audio' ? 'NFC音频' : mode === 'file' ? 'NFC文件' : 'NFC视频'
 
-// 保存到服务器（仅登录用户，用于 NFC 历史记录管理，与 preset 逻辑分离）
 const saveToServer = async (record: NfcRecord) => {
   try {
     const token = localStorage.getItem('auth_token')
@@ -109,21 +103,17 @@ const saveToServer = async (record: NfcRecord) => {
       report_title: `${prefix}: ${record.title}`,
       total_duration: record.duration || 0,
       episodes: [{
-        episode_id: 0,
-        round_index: 0,
+        episode_id: 0, round_index: 0,
         template_id: `nfc_${mediaType}`,
         audio_url: mediaType === 'audio' ? record.url : '',
-        audio_start_time: 0,
-        audio_duration: record.duration || 0,
+        audio_start_time: 0, audio_duration: record.duration || 0,
         images: mediaType !== 'audio' ? [{
-          media_type: mediaType,
-          image_url: record.url,
+          media_type: mediaType, image_url: record.url,
           thumbnail_url: record.thumbnail || '',
         }] : [],
         image_transition: { type: 'static' as const, interval: 0 },
         copywriting: {
-          h1: prefix,
-          h2: record.title,
+          h1: prefix, h2: record.title,
           body: `大小: ${record.size_mb.toFixed(1)}MB${record.duration ? ` · 时长: ${Math.round(record.duration)}s` : ''}`
         }
       }],
@@ -132,91 +122,13 @@ const saveToServer = async (record: NfcRecord) => {
 
     await fetch(`${API_BASE}/save-share`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      },
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
       body: JSON.stringify({
-        session_id: `nfc_${Date.now()}`,
-        report: reportData,
+        session_id: `nfc_${Date.now()}`, report: reportData,
         cover_thumbnail: record.thumbnail || '',
-        nfc_fullscreen: true,
-        group_id: '__nfc__',
+        nfc_fullscreen: true, group_id: '__nfc__',
       })
     })
-  } catch { /* silent */ }
-}
-
-const loadServerHistory = async () => {
-  try {
-    const token = localStorage.getItem('auth_token')
-    if (!token) return
-
-    const res = await fetch('/api/user/shares', {
-      headers: { 'Authorization': `Bearer ${token}` }
-    })
-    if (!res.ok) return
-
-    const json = await res.json()
-    const shares = json.data?.shares || []
-
-    const deleted = _getNfcDeleted()
-    const serverRecords: NfcRecord[] = []
-    for (const s of shares) {
-      if (!s.is_owner) continue  // 只展示自己创建的 NFC 记录
-      const matchedPrefix = NFC_PREFIXES.find(p => s.report_title?.startsWith(p))
-      if (!matchedPrefix) continue
-
-      try {
-        const detailRes = await fetch(`/api/share/${s.share_id}`, {
-          headers: { 'Authorization': `Bearer ${token}` }
-        })
-        if (!detailRes.ok) continue
-        const detail = await detailRes.json()
-        const ep = detail.data?.report?.episodes?.[0]
-        if (!ep) continue
-
-        // 提取 URL：视频/文件在 images[0]，音频在 audio_url
-        const img = ep.images?.[0]
-        let itemUrl = ''
-        let itemThumb: string | undefined
-        let itemType: 'video' | 'audio' | 'file' = 'video'
-
-        if (matchedPrefix === 'NFC音频:') {
-          itemUrl = ep.audio_url || ''
-          itemType = 'audio'
-        } else if (matchedPrefix === 'NFC文件:') {
-          itemUrl = typeof img === 'string' ? img : img?.image_url || ''
-          itemType = 'file'
-        } else {
-          itemUrl = typeof img === 'string' ? img : img?.image_url || ''
-          itemThumb = typeof img === 'object' ? img?.thumbnail_url : undefined
-          itemType = 'video'
-        }
-        if (!itemUrl) continue
-        if (deleted.includes(itemUrl)) continue
-
-        const exists = historyList.value.some(h => h.url === itemUrl)
-        if (exists) continue
-
-        serverRecords.push({
-          url: itemUrl,
-          title: ep.copywriting?.h2 || s.report_title.replace(matchedPrefix + ' ', ''),
-          created_at: s.created_at,
-          size_mb: 0,
-          duration: null,
-          thumbnail: itemThumb,
-          type: itemType,
-        })
-      } catch { /* skip */ }
-    }
-
-    if (serverRecords.length > 0) {
-      historyList.value.push(...serverRecords)
-      historyList.value.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-      if (historyList.value.length > 20) historyList.value.length = 20
-      saveHistory()
-    }
   } catch { /* silent */ }
 }
 
@@ -246,19 +158,14 @@ const handleFileSelect = async (e: Event) => {
   if (!file) return
   input.value = ''
 
-  // 类型校验
   if (activeMode.value === 'video' && !file.type.startsWith('video/')) {
-    errorMsg.value = t('nfc_err_video_type')
-    return
+    errorMsg.value = t('nfc_err_video_type'); return
   }
   if (activeMode.value === 'audio' && !file.type.startsWith('audio/')) {
-    errorMsg.value = t('nfc_err_audio_type')
-    return
+    errorMsg.value = t('nfc_err_audio_type'); return
   }
-
   if (file.size > maxBytesForMode.value) {
-    errorMsg.value = tf('nfc_err_too_large', Math.round(maxBytesForMode.value / 1024 / 1024))
-    return
+    errorMsg.value = tf('nfc_err_too_large', Math.round(maxBytesForMode.value / 1024 / 1024)); return
   }
 
   errorMsg.value = ''
@@ -267,39 +174,31 @@ const handleFileSelect = async (e: Event) => {
   compressionInfo.value = ''
   copied.value = false
 
-  if (activeMode.value === 'video') {
-    await uploadVideo(file)
-  } else if (activeMode.value === 'audio') {
-    await uploadAudio(file)
-  } else {
-    await uploadFile(file)
-  }
+  if (activeMode.value === 'video') await uploadVideo(file)
+  else if (activeMode.value === 'audio') await uploadAudio(file)
+  else await uploadFile(file)
 }
 
 // ── 视频上传 ──
 const uploadVideo = async (file: File) => {
   isUploading.value = true
   uploadProgress.value = 0
-
   try {
     const form = new FormData()
     form.append('video', file)
-
     const { text } = await xhrUpload(`${VIDEO_API_BASE}/upload-video`, form, 'video')
-
     uploadProgress.value = null
     const j = JSON.parse(text)
     if (j.status !== 'success' || !j.data?.job_id) {
       errorMsg.value = j.message || t('nfc_err_video_upload')
-      isUploading.value = false
-      return
+      isUploading.value = false; return
     }
 
     isTranscoding.value = true
     const jobId: string = j.data.job_id
     const origSizeMb = file.size / (1024 * 1024)
-
     let consecutiveErrors = 0
+
     for (let attempt = 0; attempt < 200; attempt++) {
       await new Promise((r) => setTimeout(r, 3000))
       try {
@@ -312,134 +211,96 @@ const uploadVideo = async (file: File) => {
         if (sj.data?.status === 'done') {
           resultUrl.value = sj.data.video_url
           thumbnailUrl.value = sj.data.thumbnail_url || ''
-
           if (sj.data.original_size_mb && sj.data.output_size_mb) {
             const ratio = (sj.data.original_size_mb / sj.data.output_size_mb).toFixed(1)
             compressionInfo.value = `${sj.data.original_size_mb}MB → ${sj.data.output_size_mb}MB (${ratio}${t('nfc_x_compressed')}) ${sj.data.resolution || ''} ${sj.data.bitrate_kbps ? sj.data.bitrate_kbps + 'kbps' : ''}`
           } else {
             compressionInfo.value = `${origSizeMb.toFixed(1)}MB ${t('nfc_transcoded_done')}`
           }
-
-          const newRecord: NfcRecord = {
-            url: sj.data.video_url,
-            title: file.name,
+          addToHistory({
+            url: sj.data.video_url, title: file.name,
             created_at: new Date().toISOString(),
             size_mb: sj.data.output_size_mb || origSizeMb,
             duration: sj.data.duration || null,
-            thumbnail: sj.data.thumbnail_url || undefined,
-            type: 'video',
-          }
-          addToHistory(newRecord)
+            thumbnail: sj.data.thumbnail_url || undefined, type: 'video',
+          })
           break
         } else if (sj.data?.status === 'error') {
-          errorMsg.value = sj.data.message || t('nfc_err_transcode')
-          break
+          errorMsg.value = sj.data.message || t('nfc_err_transcode'); break
         }
       } catch {
         consecutiveErrors++
-        if (consecutiveErrors >= 5) {
-          errorMsg.value = t('nfc_err_server')
-          break
-        }
+        if (consecutiveErrors >= 5) { errorMsg.value = t('nfc_err_server'); break }
       }
     }
-
-    if (!resultUrl.value && !errorMsg.value) {
-      errorMsg.value = t('nfc_err_transcode_timeout')
-    }
+    if (!resultUrl.value && !errorMsg.value) errorMsg.value = t('nfc_err_transcode_timeout')
   } catch (err: unknown) {
     errorMsg.value = err instanceof Error ? err.message : t('nfc_err_upload')
   } finally {
-    isUploading.value = false
-    isTranscoding.value = false
-    uploadProgress.value = null
+    isUploading.value = false; isTranscoding.value = false; uploadProgress.value = null
   }
 }
 
 // ── 音频上传 ──
 const uploadAudio = async (file: File) => {
-  isUploading.value = true
-  uploadProgress.value = 0
-
+  isUploading.value = true; uploadProgress.value = 0
   try {
     const form = new FormData()
     form.append('audio', file)
-
     const { text } = await xhrUpload(`${VIDEO_API_BASE}/upload-nfc-audio`, form, 'audio')
-
     uploadProgress.value = null
     const j = JSON.parse(text)
     if (j.status !== 'success' || !j.data?.audio_url) {
-      errorMsg.value = j.message || t('nfc_err_audio_upload')
-      return
+      errorMsg.value = j.message || t('nfc_err_audio_upload'); return
     }
-
     resultUrl.value = j.data.audio_url
+    resultNfcUrl.value = buildNfcUrl('audio', j.data.audio_url, file.name, j.data.duration)
     compressionInfo.value = `${j.data.size_mb}MB${j.data.duration ? ` · ${Math.round(j.data.duration)}s` : ''}`
-
-    const newRecord: NfcRecord = {
+    addToHistory({
       url: j.data.audio_url,
-      nfc_url: buildNfcUrl('audio', j.data.audio_url, file.name, j.data.duration),
-      title: file.name,
-      created_at: new Date().toISOString(),
+      nfc_url: resultNfcUrl.value,
+      title: file.name, created_at: new Date().toISOString(),
       size_mb: j.data.size_mb || file.size / (1024 * 1024),
-      duration: j.data.duration || null,
-      type: 'audio',
-    }
-    addToHistory(newRecord)
+      duration: j.data.duration || null, type: 'audio',
+    })
   } catch (err: unknown) {
     errorMsg.value = err instanceof Error ? err.message : t('nfc_err_upload')
   } finally {
-    isUploading.value = false
-    uploadProgress.value = null
+    isUploading.value = false; uploadProgress.value = null
   }
 }
 
 // ── 文件上传 ──
 const uploadFile = async (file: File) => {
-  isUploading.value = true
-  uploadProgress.value = 0
-
+  isUploading.value = true; uploadProgress.value = 0
   try {
     const form = new FormData()
     form.append('file', file)
-
     const { text } = await xhrUpload(`${VIDEO_API_BASE}/upload-nfc-file`, form, 'file')
-
     uploadProgress.value = null
     const j = JSON.parse(text)
     if (j.status !== 'success' || !j.data?.file_url) {
-      errorMsg.value = j.message || t('nfc_err_file_upload')
-      return
+      errorMsg.value = j.message || t('nfc_err_file_upload'); return
     }
-
     resultUrl.value = j.data.file_url
+    resultNfcUrl.value = buildNfcUrl('file', j.data.file_url, file.name)
     compressionInfo.value = `${j.data.size_mb}MB`
-
-    const newRecord: NfcRecord = {
+    addToHistory({
       url: j.data.file_url,
-      nfc_url: buildNfcUrl('file', j.data.file_url, file.name),
-      title: file.name,
-      created_at: new Date().toISOString(),
+      nfc_url: resultNfcUrl.value,
+      title: file.name, created_at: new Date().toISOString(),
       size_mb: j.data.size_mb || file.size / (1024 * 1024),
-      duration: null,
-      type: 'file',
-    }
-    addToHistory(newRecord)
+      duration: null, type: 'file',
+    })
   } catch (err: unknown) {
     errorMsg.value = err instanceof Error ? err.message : t('nfc_err_upload')
   } finally {
-    isUploading.value = false
-    uploadProgress.value = null
+    isUploading.value = false; uploadProgress.value = null
   }
 }
 
-// ── 公共 XHR 上传（带进度）──
-const UPLOAD_TIMEOUT: Record<NfcMode, number> = {
-  video: 600000,  // 10min：500MB 大视频在慢速网络也够
-  audio:  180000, // 3min：上限 50MB
-  file:   300000, // 5min：上限 200MB
-}
+// ── XHR 上传（带进度）──
+const UPLOAD_TIMEOUT: Record<NfcMode, number> = { video: 600000, audio: 180000, file: 300000 }
 const xhrUpload = (url: string, form: FormData, mode: NfcMode = activeMode.value) =>
   new Promise<{ status: number; text: string }>((resolve, reject) => {
     const xhr = new XMLHttpRequest()
@@ -454,33 +315,29 @@ const xhrUpload = (url: string, form: FormData, mode: NfcMode = activeMode.value
     xhr.send(form)
   })
 
-// ── 添加历史记录 + 同步 + preset 绑定 ──
-const addToHistory = async (record: NfcRecord) => {
-  historyList.value.unshift(record)
-  if (historyList.value.length > 20) historyList.value.pop()
-  saveHistory()
-  saveToServer(record)  // 登录用户保存到 __nfc__ 历史（fire-and-forget）
+// ── 添加历史 + 同步 + preset 绑定 ──
+const bindSucceeded = ref(false)
 
-  // preset / uid 模式：直接绑定 raw URL，不经过画匣子
+const addToHistory = async (record: NfcRecord) => {
+  const list = loadHistoryList()
+  list.unshift(record)
+  if (list.length > 20) list.pop()
+  saveHistoryList(list)
+  saveToServer(record)
+
   const pendingPreset = localStorage.getItem('pianyu_active_preset')
   if (pendingPreset && record.url) {
     const nfcMediaType = record.type || 'video'
-    // 音频/文件用包装页 URL，视频直接用原始 URL
     const bindUrl = record.nfc_url || record.url
     try {
       const bindRes = await fetch(`${API_BASE}/preset/${pendingPreset}/bind`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          bound_type: 'nfc',
-          bound_url: bindUrl,
-          nfc_media_type: nfcMediaType
-        })
+        body: JSON.stringify({ bound_type: 'nfc', bound_url: bindUrl, nfc_media_type: nfcMediaType })
       })
       const bindJson = await bindRes.json()
       if (bindJson.status === 'success') {
         localStorage.removeItem('pianyu_active_preset')
-        // uid 绑定模式：显示成功提示，然后跳转到内容页
         if (nfcUid.value) {
           bindSucceeded.value = true
           setTimeout(() => {
@@ -497,117 +354,34 @@ const addToHistory = async (record: NfcRecord) => {
 const copyUrl = async (url: string) => {
   try {
     await navigator.clipboard.writeText(url)
-    copied.value = true
-    setTimeout(() => { copied.value = false }, 2000)
+    copied.value = true; setTimeout(() => { copied.value = false }, 2000)
   } catch {
     const input = document.createElement('input')
     input.value = url
-    document.body.appendChild(input)
-    input.select()
-    document.execCommand('copy')
-    document.body.removeChild(input)
-    copied.value = true
-    setTimeout(() => { copied.value = false }, 2000)
+    document.body.appendChild(input); input.select()
+    document.execCommand('copy'); document.body.removeChild(input)
+    copied.value = true; setTimeout(() => { copied.value = false }, 2000)
   }
 }
 
-const formatDate = (iso: string) => {
-  try {
-    const d = new Date(iso)
-    return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`
-  } catch { return '' }
-}
-
-const typeLabel = (type?: string) => type === 'audio' ? langStore.t('nfc_type_audio') : type === 'file' ? langStore.t('nfc_type_file') : langStore.t('nfc_type_video')
-
-// ── 历史记录内联播放 ──
-const playingIdx = ref<number | null>(null)
-const togglePlay = (idx: number) => {
-  playingIdx.value = playingIdx.value === idx ? null : idx
+const uploadAgain = () => {
+  resultUrl.value = ''; resultNfcUrl.value = ''; thumbnailUrl.value = ''
+  compressionInfo.value = ''; errorMsg.value = ''; copied.value = false
 }
 
 const isBusy = computed(() => isUploading.value || isTranscoding.value)
 
-const switchMode = (mode: NfcMode) => {
-  if (isBusy.value) return
-  activeMode.value = mode
-  errorMsg.value = ''
-  resultUrl.value = ''
-  thumbnailUrl.value = ''
-  compressionInfo.value = ''
-  copied.value = false
-}
-
-// ── 图文模式：跳转到 UploadView，携带 uid 作为 preset 参数 ──
-const goToImageText = () => {
-  if (!nfcUid.value) return
-  // 用 router.push 而非 replace，保留历史记录让用户可以按浏览器返回回来
-  router.push({ path: '/', query: { preset: nfcUid.value } })
-}
-
-// ── 绑定成功状态（uid 模式上传完成后显示） ──
-const bindSucceeded = ref(false)
-
-// ── 修改 NFC 匣子（重新绑定）──
-const showRebindPanel = ref(false)
-const rebindInputUrl = ref('')
-const rebindLoading = ref(false)
-const rebindError = ref('')
-
-const extractUidFromUrl = (url: string): string => {
-  // 兼容 ?uid=04XX...（含=）和 ?uid04XX...（= 被覆盖）两种格式
-  const m = url.match(/[?&]uid[=]?(04[0-9A-Fa-f]{12})/i)
-  return m?.[1]?.toUpperCase() ?? ''
-}
-
-const doRebind = async () => {
-  const uid = extractUidFromUrl(rebindInputUrl.value.trim())
-  if (!uid) {
-    rebindError.value = 'URL 无效，请粘贴碰一碰打开的完整链接'
-    return
-  }
-  rebindLoading.value = true
-  rebindError.value = ''
-  try {
-    const res = await fetch(`${API_BASE}/nfc/${uid}/reset`, { method: 'POST' })
-    const j = await res.json()
-    if (j.status !== 'success') {
-      rebindError.value = j.message || '重置失败，请重试'
-      return
-    }
-    // 重置成功：存 uid 并跳转到绑定流程
-    localStorage.setItem('pianyu_active_preset', uid)
-    router.push({ name: 'nfcVideo', query: { uid } })
-  } catch {
-    rebindError.value = '网络错误，请检查连接后重试'
-  } finally {
-    rebindLoading.value = false
-  }
-}
-
-onMounted(async () => {
-  loadHistory()
-  loadServerHistory()
-
-  if (nfcUid.value) {
-    // 先检查该 uid 是否已绑定，已绑定则直接跳转到内容，不展示上传界面
-    try {
-      const res = await fetch(`${API_BASE}/nfc/${nfcUid.value}`)
-      const json = await res.json()
-      if (json.data?.status === 'filled') {
-        // 已有内容：走落地页跳转逻辑
-        router.replace({ name: 'nfcUidLanding', query: { uid: nfcUid.value } })
-        return
-      }
-    } catch { /* 网络异常时继续显示上传界面 */ }
-    // 未绑定：写入 localStorage 保证上传完成后能自动绑定
+// 上传页不再需要检查 UID 状态：Landing 已经处理过
+onMounted(() => {
+  if (nfcUid.value && !localStorage.getItem('pianyu_active_preset')) {
     localStorage.setItem('pianyu_active_preset', nfcUid.value)
   }
 })
 </script>
 
 <template>
-  <div class="nfc-video-page" :class="themeStore.isDark ? 'is-dark' : 'is-light'">
+  <div class="nfc-upload-page" :class="themeStore.isDark ? 'is-dark' : 'is-light'">
+
     <!-- 微信提示 -->
     <div v-if="!bindSucceeded && isWeChat" class="nfc-wechat-block">
       <div class="nfc-wechat-icon">&#x1F6AB;</div>
@@ -616,9 +390,11 @@ onMounted(async () => {
       <p class="nfc-wechat-hint">{{ t('nfc_wechat_instruction') }}</p>
     </div>
 
-    <!-- 绑定成功覆盖层（uid 模式上传后显示） -->
+    <!-- 绑定成功覆盖层 -->
     <div v-if="bindSucceeded" class="nfc-bind-success">
-      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="9 12 11 14 15 10"/></svg>
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#6B9B6A" stroke-width="2">
+        <circle cx="12" cy="12" r="10"/><polyline points="9 12 11 14 15 10"/>
+      </svg>
       <p>绑定成功！</p>
       <span>正在跳转到内容...</span>
     </div>
@@ -626,42 +402,27 @@ onMounted(async () => {
     <template v-else-if="!isWeChat">
       <!-- Header -->
       <header class="nfc-header">
-        <button class="nfc-back-btn" @click="router.push('/')">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+        <button class="nfc-back-btn" @click="goBack">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"/>
+          </svg>
         </button>
-        <h1 class="nfc-title">NFC</h1>
+        <h1 class="nfc-title">NFC · {{ modeLabel }}</h1>
+        <button class="nfc-history-btn" @click="router.push({ name: 'nfcHistory' })" title="上传记录">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="10"/>
+          </svg>
+        </button>
       </header>
 
-      <!-- uid 绑定模式提示条 -->
+      <!-- UID 绑定提示条 -->
       <div v-if="nfcUid" class="nfc-uid-banner">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-4 0v2"/><path d="M12 12v3"/></svg>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-4 0v2"/></svg>
         正在为 NFC 卡片绑定内容
       </div>
 
-      <!-- Mode Tabs + 图文按钮 -->
-      <div class="nfc-mode-tabs">
-        <button
-          v-for="m in (['video', 'audio', 'file'] as NfcMode[])" :key="m"
-          class="nfc-mode-tab"
-          :class="{ active: activeMode === m }"
-          :disabled="isBusy && activeMode !== m"
-          @click="switchMode(m)"
-        >
-          {{ m === 'video' ? t('nfc_type_video') : m === 'audio' ? t('nfc_type_audio') : t('nfc_type_file') }}
-        </button>
-        <!-- 图文按钮：仅 uid 绑定模式下显示 -->
-        <button
-          v-if="nfcUid"
-          class="nfc-mode-tab nfc-mode-tab-text"
-          :disabled="isBusy"
-          @click="goToImageText"
-        >
-          图文
-        </button>
-      </div>
-
       <main class="nfc-main">
-        <!-- Upload Section -->
+        <!-- 上传区 -->
         <section class="nfc-upload-section">
           <p class="nfc-desc">
             <template v-if="activeMode === 'video'">{{ t('nfc_desc_video') }}</template>
@@ -669,141 +430,94 @@ onMounted(async () => {
             <template v-else>{{ t('nfc_desc_file') }}</template>
           </p>
 
-          <input
-            ref="fileInput"
-            type="file"
-            :accept="acceptForMode"
-            style="display: none"
-            @change="handleFileSelect"
-          />
+          <input ref="fileInput" type="file" :accept="acceptForMode" style="display:none" @change="handleFileSelect" />
 
-          <button class="nfc-upload-btn" :disabled="isBusy" @click="triggerFileSelect">
-            {{ isBusy ? t('nfc_btn_processing') : activeMode === 'video' ? t('nfc_btn_select_video') : activeMode === 'audio' ? t('nfc_btn_select_audio') : t('nfc_btn_select_file') }}
-          </button>
-
-          <!-- Upload Progress -->
-          <div v-if="uploadProgress !== null" class="nfc-progress-section">
-            <div class="nfc-progress-label">{{ tf('nfc_progress_uploading', uploadProgress) }}</div>
-            <div class="nfc-progress-track">
-              <div class="nfc-progress-fill" :style="{ width: uploadProgress + '%' }"></div>
+          <!-- 上传区域（未上传 / 上传中） -->
+          <div v-if="!resultUrl" class="nfc-dropzone" :class="{ busy: isBusy }" @click="!isBusy && triggerFileSelect()">
+            <div class="nfc-dropzone-icon">
+              <svg v-if="!isBusy" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+              <div v-else class="nfc-spinner"></div>
             </div>
+
+            <div v-if="!isBusy" class="nfc-dropzone-text">
+              {{ activeMode === 'audio' ? t('nfc_btn_select_audio') : activeMode === 'file' ? t('nfc_btn_select_file') : t('nfc_btn_select_video') }}
+            </div>
+
+            <!-- 进度 -->
+            <template v-if="uploadProgress !== null">
+              <div class="nfc-progress-label">{{ tf('nfc_progress_uploading', uploadProgress) }}</div>
+              <div class="nfc-progress-track">
+                <div class="nfc-progress-fill" :style="{ width: uploadProgress + '%' }"></div>
+              </div>
+            </template>
+
+            <!-- 转码 -->
+            <div v-if="isTranscoding" class="nfc-dropzone-hint">{{ t('nfc_transcoding_hint') }}</div>
           </div>
 
-          <!-- Transcoding (video only) -->
-          <div v-if="isTranscoding" class="nfc-transcoding">
-            <div class="nfc-spinner"></div>
-            <span>{{ t('nfc_transcoding_hint') }}</span>
-          </div>
-
-          <!-- Error -->
+          <!-- 错误 -->
           <div v-if="errorMsg" class="nfc-error">{{ errorMsg }}</div>
 
-          <!-- Result -->
+          <!-- 上传成功 -->
           <div v-if="resultUrl" class="nfc-result">
-            <div class="nfc-result-header">{{ t('nfc_upload_done') }}</div>
+            <div class="nfc-result-badge">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              {{ t('nfc_upload_done') }}
+            </div>
 
-            <!-- Video Preview -->
+            <!-- 视频预览 -->
             <video
               v-if="activeMode === 'video'"
               :src="resultUrl"
               :poster="thumbnailUrl || undefined"
-              controls
-              autoplay
-              playsinline
+              controls autoplay playsinline
               class="nfc-preview-video"
             ></video>
 
-            <!-- Audio Preview -->
+            <!-- 音频预览 -->
             <audio
               v-else-if="activeMode === 'audio'"
               :src="resultUrl"
-              controls
-              autoplay
+              controls autoplay
               class="nfc-preview-audio"
             ></audio>
 
-            <!-- File Info -->
-            <div v-else class="nfc-file-info">
-              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            <!-- 文件信息 -->
+            <div v-else class="nfc-file-card">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+              </svg>
               <span>{{ t('nfc_file_uploaded') }}</span>
             </div>
 
-            <!-- Info -->
             <div v-if="compressionInfo" class="nfc-compression">{{ compressionInfo }}</div>
 
-          </div>
-        </section>
+            <!-- URL 复制区 -->
+            <div class="nfc-url-row">
+              <input
+                :value="resultNfcUrl || resultUrl"
+                readonly class="nfc-url-input"
+              />
+              <button class="nfc-copy-btn" @click="copyUrl(resultNfcUrl || resultUrl)">
+                {{ copied ? t('nfc_copied') : t('nfc_copy_link') }}
+              </button>
+            </div>
 
-        <!-- History -->
-        <section v-if="historyList.length > 0" class="nfc-history-section">
-          <h3 class="nfc-history-title">{{ t('nfc_history_title') }}</h3>
-          <div v-for="(item, idx) in historyList" :key="item.url + idx" class="nfc-history-card">
-            <div class="nfc-history-item" @click="togglePlay(idx)">
-              <div class="nfc-history-thumb" v-if="item.thumbnail">
-                <img :src="item.thumbnail" alt="" />
-              </div>
-              <div v-else class="nfc-history-type-badge">{{ typeLabel(item.type) }}</div>
-              <div class="nfc-history-info">
-                <div class="nfc-history-name">{{ item.title }}</div>
-                <div class="nfc-history-meta">
-                  {{ formatDate(item.created_at) }}
-                  {{ item.size_mb ? ` · ${item.size_mb.toFixed(1)}MB` : '' }}
-                  {{ item.duration ? ` · ${Math.round(item.duration)}s` : '' }}
-                </div>
-              </div>
-              <div class="nfc-history-actions" @click.stop>
-                <button class="nfc-history-copy" @click="copyUrl(item.nfc_url || item.url)" :title="t('nfc_copy_link_title')">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                </button>
-                <button class="nfc-history-del" @click="removeHistory(idx)" :title="t('nfc_del_record')">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                </button>
-              </div>
+            <p class="nfc-hint">
+              <template v-if="activeMode === 'video'">{{ t('nfc_hint_video') }}</template>
+              <template v-else-if="activeMode === 'audio'">{{ t('nfc_hint_audio') }}</template>
+              <template v-else>{{ t('nfc_hint_file') }}</template>
+            </p>
+
+            <!-- 成功后操作 -->
+            <div class="nfc-success-actions">
+              <button class="nfc-action-secondary" @click="uploadAgain">{{ t('nfc_btn_upload_again') }}</button>
+              <button class="nfc-action-primary" @click="router.push({ name: 'nfcHistory' })">{{ t('nfc_btn_view_history') }}</button>
             </div>
-            <!-- Inline player -->
-            <div v-if="playingIdx === idx" class="nfc-history-player">
-              <video
-                v-if="!item.type || item.type === 'video'"
-                :src="item.url"
-                :poster="item.thumbnail || undefined"
-                controls autoplay playsinline
-                class="nfc-history-video"
-              ></video>
-              <audio
-                v-else-if="item.type === 'audio'"
-                :src="item.url"
-                controls autoplay
-                class="nfc-history-audio"
-              ></audio>
-              <div v-else class="nfc-history-file-dl">
-                <a :href="item.url" target="_blank" rel="noopener" class="nfc-dl-link">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                  {{ t('nfc_dl_file') }}
-                </a>
-              </div>
-            </div>
-          </div>
-        </section>
-        <!-- 修改 NFC 匣子（uid 绑定模式下隐藏：当前就是在绑定，不该同时改别的卡） -->
-        <section v-if="!nfcUid" class="nfc-rebind-section">
-          <button class="nfc-rebind-toggle" @click="showRebindPanel = !showRebindPanel">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-            修改 NFC 匣子内容
-            <svg class="nfc-rebind-arrow" :class="{ open: showRebindPanel }" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 8 10 12 14 8"/></svg>
-          </button>
-          <div v-if="showRebindPanel" class="nfc-rebind-panel">
-            <p class="nfc-rebind-hint">粘贴碰一碰打开的链接，将为该 NFC 卡片更换绑定内容</p>
-            <input
-              v-model="rebindInputUrl"
-              class="nfc-rebind-input"
-              type="text"
-              placeholder="https://pian-yu.com/share/?uid=04..."
-              @keydown.enter="doRebind"
-            />
-            <div v-if="rebindError" class="nfc-rebind-error">{{ rebindError }}</div>
-            <button class="nfc-rebind-btn" :disabled="rebindLoading || !rebindInputUrl.trim()" @click="doRebind">
-              {{ rebindLoading ? '处理中...' : '确认更换' }}
-            </button>
           </div>
         </section>
       </main>
@@ -812,345 +526,220 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.nfc-video-page {
+/* ── 页面 ── */
+.nfc-upload-page {
   min-height: 100dvh;
-  padding: 0 1rem 2rem;
-  font-family: system-ui, -apple-system, sans-serif;
+  padding: 0 1rem 3rem;
+  font-family: "Source Han Sans CN", "Noto Sans CJK SC", "Microsoft YaHei", -apple-system, sans-serif;
 }
-.is-dark.nfc-video-page { background: #0f0f0f; color: #e5e5e5; }
-.is-light.nfc-video-page { background: #f8f9fa; color: #1a1a1a; }
+.is-light.nfc-upload-page { background: #F0E9DF; color: #2C2218; }
+.is-dark.nfc-upload-page  { background: #1C1410; color: #F7F3EE; }
 
-/* Header */
+/* ── Header ── */
 .nfc-header {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 1rem 0 0.5rem;
+  display: flex; align-items: center; gap: 0.5rem;
+  padding: 1rem 0 0.75rem;
 }
-.nfc-back-btn {
-  background: none; border: none; cursor: pointer;
+.nfc-back-btn, .nfc-history-btn {
   width: 36px; height: 36px; border-radius: 50%;
+  border: none; background: none; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0; transition: background 0.15s;
+}
+.is-light .nfc-back-btn, .is-light .nfc-history-btn { color: #3D2E1F; }
+.is-light .nfc-back-btn:hover, .is-light .nfc-history-btn:hover { background: rgba(61,46,31,0.08); }
+.is-dark .nfc-back-btn, .is-dark .nfc-history-btn { color: #C4A882; }
+.is-dark .nfc-back-btn:hover, .is-dark .nfc-history-btn:hover { background: rgba(196,168,130,0.12); }
+
+.nfc-title {
+  flex: 1; font-size: 1.2rem; font-weight: 700; margin: 0;
+}
+.is-light .nfc-title { color: #2C2218; }
+.is-dark .nfc-title  { color: #F7F3EE; }
+
+/* ── UID banner ── */
+.nfc-uid-banner {
+  display: flex; align-items: center; gap: 0.45rem;
+  font-size: 0.8rem; font-weight: 600;
+  padding: 0.45rem 0.85rem; border-radius: 10px;
+  margin-bottom: 1rem; max-width: 460px;
+  margin-left: auto; margin-right: auto;
+}
+.is-light .nfc-uid-banner { background: rgba(61,46,31,0.08); color: #5C4033; }
+.is-dark .nfc-uid-banner  { background: rgba(196,168,130,0.12); color: #C4A882; }
+
+/* ── Main ── */
+.nfc-main { max-width: 460px; margin: 0 auto; }
+
+/* ── 描述文字 ── */
+.nfc-desc {
+  font-size: 0.88rem; line-height: 1.6; margin: 0 0 1.25rem;
+}
+.is-light .nfc-desc { color: #7A6B5D; }
+.is-dark .nfc-desc  { color: rgba(247,243,238,0.5); }
+
+/* ── 上传区域 ── */
+.nfc-dropzone {
+  width: 100%; min-height: 160px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 0.6rem; border-radius: 16px; border: 2px dashed;
+  cursor: pointer; padding: 2rem 1rem;
+  transition: border-color 0.15s, background 0.15s;
+}
+.nfc-dropzone.busy { cursor: default; }
+
+.is-light .nfc-dropzone { border-color: rgba(61,46,31,0.2); background: rgba(255,255,255,0.6); }
+.is-light .nfc-dropzone:not(.busy):hover { border-color: rgba(61,46,31,0.4); background: #FFFFFF; }
+.is-dark .nfc-dropzone { border-color: rgba(255,255,255,0.15); background: rgba(255,255,255,0.03); }
+.is-dark .nfc-dropzone:not(.busy):hover { border-color: rgba(255,255,255,0.3); background: rgba(255,255,255,0.06); }
+
+.nfc-dropzone-icon {
+  width: 52px; height: 52px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
 }
-.is-dark .nfc-back-btn { color: #ccc; }
-.is-dark .nfc-back-btn:hover { background: rgba(255,255,255,0.1); }
-.is-light .nfc-back-btn { color: #333; }
-.is-light .nfc-back-btn:hover { background: rgba(0,0,0,0.06); }
-.nfc-title {
-  font-size: 1.3rem; font-weight: 700; margin: 0;
-}
+.is-light .nfc-dropzone-icon { background: #EDE4D8; color: #6B4E37; }
+.is-dark .nfc-dropzone-icon  { background: rgba(255,255,255,0.08); color: rgba(247,243,238,0.7); }
 
-/* Mode Tabs */
-.nfc-mode-tabs {
-  display: flex; gap: 0.5rem; margin: 0.5rem 0 1rem;
-  max-width: 480px; margin-left: auto; margin-right: auto;
+.nfc-dropzone-text {
+  font-size: 0.95rem; font-weight: 600;
 }
-.nfc-mode-tab {
-  flex: 1; padding: 0.55rem 0; border: 1.5px solid; border-radius: 8px;
-  font-size: 0.88rem; font-weight: 600; cursor: pointer; transition: all 0.15s;
-  background: transparent;
-}
-.is-dark .nfc-mode-tab { border-color: rgba(255,255,255,0.15); color: rgba(255,255,255,0.5); }
-.is-dark .nfc-mode-tab.active { border-color: #4361ee; color: #4361ee; background: rgba(67,97,238,0.1); }
-.is-dark .nfc-mode-tab:hover:not(:disabled):not(.active) { border-color: rgba(255,255,255,0.3); color: rgba(255,255,255,0.8); }
-.is-light .nfc-mode-tab { border-color: rgba(0,0,0,0.12); color: rgba(0,0,0,0.4); }
-.is-light .nfc-mode-tab.active { border-color: #4361ee; color: #4361ee; background: rgba(67,97,238,0.06); }
-.is-light .nfc-mode-tab:hover:not(:disabled):not(.active) { border-color: rgba(0,0,0,0.25); color: rgba(0,0,0,0.7); }
-.nfc-mode-tab:disabled { opacity: 0.4; cursor: not-allowed; }
+.is-light .nfc-dropzone-text { color: #2C2218; }
+.is-dark .nfc-dropzone-text  { color: #F7F3EE; }
 
-/* Main */
-.nfc-main { max-width: 480px; margin: 0 auto; }
+.nfc-dropzone-hint { font-size: 0.8rem; }
+.is-light .nfc-dropzone-hint { color: rgba(44,34,24,0.5); }
+.is-dark .nfc-dropzone-hint  { color: rgba(247,243,238,0.45); }
 
-/* Upload Section */
-.nfc-upload-section { margin-bottom: 2rem; }
-.nfc-desc {
-  font-size: 0.88rem; opacity: 0.6; margin: 0 0 1.2rem; line-height: 1.5;
-}
-.nfc-upload-btn {
-  width: 100%; padding: 0.9rem; border: 2px dashed; border-radius: 12px;
-  font-size: 1rem; font-weight: 600; cursor: pointer; transition: all 0.15s;
-}
-.is-dark .nfc-upload-btn { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.2); color: #e5e5e5; }
-.is-dark .nfc-upload-btn:hover:not(:disabled) { border-color: rgba(255,255,255,0.4); background: rgba(255,255,255,0.08); }
-.is-light .nfc-upload-btn { background: white; border-color: rgba(0,0,0,0.15); color: #1a1a1a; }
-.is-light .nfc-upload-btn:hover:not(:disabled) { border-color: rgba(0,0,0,0.3); background: rgba(0,0,0,0.02); }
-.nfc-upload-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-
-/* Progress */
-.nfc-progress-section { margin-top: 1rem; }
-.nfc-progress-label { font-size: 0.82rem; margin-bottom: 0.4rem; opacity: 0.7; }
+/* ── 进度条 ── */
+.nfc-progress-label { font-size: 0.82rem; opacity: 0.65; }
 .nfc-progress-track {
-  height: 6px; border-radius: 3px; overflow: hidden;
+  width: 180px; height: 5px; border-radius: 3px; overflow: hidden;
 }
-.is-dark .nfc-progress-track { background: rgba(255,255,255,0.1); }
-.is-light .nfc-progress-track { background: rgba(0,0,0,0.08); }
+.is-light .nfc-progress-track { background: rgba(61,46,31,0.1); }
+.is-dark .nfc-progress-track  { background: rgba(255,255,255,0.1); }
 .nfc-progress-fill {
   height: 100%; border-radius: 3px; transition: width 0.3s ease;
-  background: linear-gradient(90deg, #4361ee, #7c3aed);
 }
+.is-light .nfc-progress-fill { background: #3D2E1F; }
+.is-dark .nfc-progress-fill  { background: #C4A882; }
 
-/* Transcoding */
-.nfc-transcoding {
-  display: flex; align-items: center; gap: 0.6rem;
-  margin-top: 1rem; font-size: 0.85rem; opacity: 0.7;
-}
+/* ── Spinner ── */
 .nfc-spinner {
-  width: 18px; height: 18px; border: 2px solid transparent; border-top-color: currentColor;
-  border-radius: 50%; animation: nfc-spin 0.8s linear infinite;
+  width: 22px; height: 22px; border: 2.5px solid transparent;
+  border-top-color: currentColor; border-radius: 50%;
+  animation: nfc-spin 0.8s linear infinite;
 }
 @keyframes nfc-spin { to { transform: rotate(360deg); } }
 
-/* Error */
+/* ── 错误 ── */
 .nfc-error {
-  margin-top: 0.8rem; padding: 0.6rem 0.8rem; border-radius: 8px;
+  margin-top: 0.9rem; padding: 0.65rem 0.9rem; border-radius: 10px;
   font-size: 0.85rem;
 }
-.is-dark .nfc-error { background: rgba(255,80,80,0.12); color: #ff8888; }
-.is-light .nfc-error { background: rgba(220,50,50,0.08); color: #c03030; }
+.is-light .nfc-error { background: rgba(180,67,42,0.08); color: #B5432A; }
+.is-dark .nfc-error  { background: rgba(255,100,80,0.1); color: #FF8877; }
 
-/* Result */
-.nfc-result {
-  margin-top: 1.2rem; padding: 1rem; border-radius: 12px;
+/* ── 上传结果区 ── */
+.nfc-result { margin-top: 1.25rem; display: flex; flex-direction: column; gap: 0.9rem; }
+
+.nfc-result-badge {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  font-size: 0.85rem; font-weight: 600; padding: 0.35rem 0.75rem;
+  border-radius: 20px; width: fit-content;
 }
-.is-dark .nfc-result { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); }
-.is-light .nfc-result { background: white; border: 1px solid rgba(0,0,0,0.08); box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
-.nfc-result-header {
-  font-size: 0.95rem; font-weight: 600; margin-bottom: 0.8rem;
-  color: #10b981;
-}
+.is-light .nfc-result-badge { background: rgba(107,154,106,0.12); color: #476946; }
+.is-dark .nfc-result-badge  { background: rgba(107,154,106,0.15); color: #8BBB8A; }
+
 .nfc-preview-video {
-  width: 100%; max-height: 240px; border-radius: 8px; object-fit: contain; margin-bottom: 0.8rem;
+  width: 100%; max-height: 240px; border-radius: 12px; object-fit: contain;
 }
-.is-dark .nfc-preview-video { background: #000; }
-.is-light .nfc-preview-video { background: #f0f0f0; }
-.nfc-preview-audio {
-  width: 100%; margin-bottom: 0.8rem;
-}
-.nfc-file-info {
-  display: flex; align-items: center; gap: 0.6rem;
-  margin-bottom: 0.8rem; padding: 1rem; border-radius: 8px;
+.is-light .nfc-preview-video { background: #EDE4D8; }
+.is-dark .nfc-preview-video  { background: #0C0A07; }
+
+.nfc-preview-audio { width: 100%; }
+
+.nfc-file-card {
+  display: flex; align-items: center; gap: 0.75rem;
+  padding: 1rem 1.1rem; border-radius: 12px;
   font-size: 0.9rem; font-weight: 500;
 }
-.is-dark .nfc-file-info { background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.7); }
-.is-light .nfc-file-info { background: rgba(0,0,0,0.03); color: rgba(0,0,0,0.6); }
-.nfc-compression {
-  font-size: 0.78rem; opacity: 0.6; margin-bottom: 0.8rem; word-break: break-all;
-}
-.nfc-url-box {
-  display: flex; gap: 0.5rem; margin-bottom: 0.6rem;
-}
-.nfc-url-input {
-  flex: 1; padding: 0.55rem 0.7rem; border-radius: 8px; border: 1px solid;
-  font-size: 0.82rem; font-family: monospace; outline: none;
-}
-.is-dark .nfc-url-input { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.15); color: #e5e5e5; }
-.is-light .nfc-url-input { background: #f8f9fa; border-color: rgba(0,0,0,0.12); color: #1a1a1a; }
-.nfc-copy-btn {
-  padding: 0.55rem 1rem; border: none; border-radius: 8px;
-  font-size: 0.85rem; font-weight: 600; cursor: pointer; white-space: nowrap;
-  background: #4361ee; color: white; transition: background 0.15s;
-}
-.nfc-copy-btn:hover { background: #3451de; }
-.nfc-hint {
-  font-size: 0.8rem; opacity: 0.5; margin: 0; line-height: 1.4;
-}
+.is-light .nfc-file-card { background: rgba(61,46,31,0.05); color: #5C4033; }
+.is-dark .nfc-file-card  { background: rgba(255,255,255,0.05); color: rgba(247,243,238,0.65); }
 
-/* WeChat Block */
-.nfc-wechat-block {
+.nfc-compression {
+  font-size: 0.78rem; line-height: 1.4; word-break: break-all;
+}
+.is-light .nfc-compression { color: rgba(44,34,24,0.45); }
+.is-dark .nfc-compression  { color: rgba(247,243,238,0.4); }
+
+/* ── URL 行 ── */
+.nfc-url-row { display: flex; gap: 0.5rem; }
+.nfc-url-input {
+  flex: 1; padding: 0.6rem 0.75rem; border-radius: 10px; border: 1px solid;
+  font-size: 0.8rem; font-family: monospace; outline: none;
+}
+.is-light .nfc-url-input {
+  background: #FDFBF8; border-color: rgba(61,46,31,0.15); color: #2C2218;
+}
+.is-dark .nfc-url-input {
+  background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.12); color: #F7F3EE;
+}
+.nfc-copy-btn {
+  padding: 0.6rem 0.95rem; border: none; border-radius: 10px;
+  font-size: 0.82rem; font-weight: 600; cursor: pointer; white-space: nowrap;
+  transition: opacity 0.15s;
+}
+.is-light .nfc-copy-btn { background: #3D2E1F; color: #F7F3EE; }
+.is-dark .nfc-copy-btn  { background: #C4A882; color: #1C1410; }
+
+/* ── 提示文字 ── */
+.nfc-hint { font-size: 0.8rem; line-height: 1.5; margin: 0; }
+.is-light .nfc-hint { color: rgba(44,34,24,0.45); }
+.is-dark .nfc-hint  { color: rgba(247,243,238,0.4); }
+
+/* ── 成功后操作按钮 ── */
+.nfc-success-actions {
+  display: flex; gap: 0.65rem; margin-top: 0.25rem;
+}
+.nfc-action-secondary, .nfc-action-primary {
+  flex: 1; padding: 0.75rem; border-radius: 12px;
+  font-size: 0.9rem; font-weight: 600; cursor: pointer;
+  border: 1px solid; transition: opacity 0.15s;
+}
+.nfc-action-secondary {
+  background: transparent;
+}
+.is-light .nfc-action-secondary { border-color: rgba(61,46,31,0.2); color: #3D2E1F; }
+.is-dark .nfc-action-secondary  { border-color: rgba(196,168,130,0.3); color: #C4A882; }
+.is-light .nfc-action-secondary:hover { background: rgba(61,46,31,0.04); }
+.is-dark .nfc-action-secondary:hover  { background: rgba(196,168,130,0.08); }
+
+.is-light .nfc-action-primary { background: #3D2E1F; border-color: #3D2E1F; color: #F7F3EE; }
+.is-dark .nfc-action-primary  { background: #C4A882; border-color: #C4A882; color: #1C1410; }
+.nfc-action-primary:hover { opacity: 0.88; }
+
+/* ── 绑定成功覆盖 ── */
+.nfc-bind-success {
+  position: fixed; inset: 0;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  min-height: 60vh; text-align: center; padding: 2rem;
+  gap: 0.8rem; z-index: 100;
+}
+.is-light .nfc-bind-success { background: rgba(240,233,223,0.95); }
+.is-dark .nfc-bind-success  { background: rgba(28,20,16,0.95); }
+.nfc-bind-success p { font-size: 1.4rem; font-weight: 700; margin: 0; }
+.is-light .nfc-bind-success p { color: #476946; }
+.is-dark .nfc-bind-success p  { color: #8BBB8A; }
+.nfc-bind-success span { font-size: 0.9rem; }
+.is-light .nfc-bind-success span { color: rgba(44,34,24,0.5); }
+.is-dark .nfc-bind-success span  { color: rgba(247,243,238,0.5); }
+
+/* ── 微信提示 ── */
+.nfc-wechat-block {
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; min-height: 65vh; text-align: center; padding: 2rem;
 }
 .nfc-wechat-icon { font-size: 3rem; margin-bottom: 1rem; }
 .nfc-wechat-block h2 { font-size: 1.3rem; margin: 0 0 0.5rem; }
 .nfc-wechat-block p { font-size: 0.9rem; opacity: 0.6; margin: 0.3rem 0; }
 .nfc-wechat-hint { margin-top: 1rem !important; opacity: 0.8 !important; font-weight: 500; }
-
-/* History */
-.nfc-history-section { margin-top: 1.5rem; }
-.nfc-history-title {
-  font-size: 1rem; font-weight: 600; margin: 0 0 0.8rem; opacity: 0.8;
-}
-.nfc-history-card {
-  border-bottom: 1px solid;
-}
-.is-dark .nfc-history-card { border-bottom-color: rgba(255,255,255,0.06); }
-.is-light .nfc-history-card { border-bottom-color: rgba(0,0,0,0.06); }
-.nfc-history-item {
-  display: flex; align-items: center; gap: 0.7rem;
-  padding: 0.6rem 0; cursor: pointer;
-}
-.nfc-history-item:hover { opacity: 0.85; }
-.nfc-history-thumb {
-  width: 48px; height: 36px; border-radius: 4px; overflow: hidden; flex-shrink: 0;
-}
-.nfc-history-thumb img { width: 100%; height: 100%; object-fit: cover; }
-.nfc-history-type-badge {
-  width: 48px; height: 36px; border-radius: 4px; flex-shrink: 0;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 0.7rem; font-weight: 600;
-}
-.is-dark .nfc-history-type-badge { background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.5); }
-.is-light .nfc-history-type-badge { background: rgba(0,0,0,0.05); color: rgba(0,0,0,0.4); }
-.nfc-history-info { flex: 1; min-width: 0; }
-.nfc-history-name {
-  font-size: 0.85rem; font-weight: 500;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.nfc-history-meta { font-size: 0.75rem; opacity: 0.5; margin-top: 2px; }
-.nfc-history-actions { display: flex; gap: 0.3rem; flex-shrink: 0; }
-.nfc-history-copy, .nfc-history-del {
-  background: none; border: none; cursor: pointer; padding: 6px;
-  border-radius: 6px; display: flex; align-items: center; justify-content: center;
-}
-.is-dark .nfc-history-copy, .is-dark .nfc-history-del { color: rgba(255,255,255,0.5); }
-.is-dark .nfc-history-copy:hover { color: #4361ee; background: rgba(67,97,238,0.1); }
-.is-dark .nfc-history-del:hover { color: #ef4444; background: rgba(239,68,68,0.1); }
-.is-light .nfc-history-copy, .is-light .nfc-history-del { color: rgba(0,0,0,0.4); }
-.is-light .nfc-history-copy:hover { color: #4361ee; background: rgba(67,97,238,0.06); }
-.is-light .nfc-history-del:hover { color: #ef4444; background: rgba(239,68,68,0.06); }
-
-/* Inline player */
-.nfc-history-player {
-  padding: 0.5rem 0 0.8rem;
-}
-.nfc-history-video {
-  width: 100%; max-height: 220px; border-radius: 8px; object-fit: contain;
-}
-.is-dark .nfc-history-video { background: #000; }
-.is-light .nfc-history-video { background: #f0f0f0; }
-.nfc-history-audio {
-  width: 100%;
-}
-.nfc-history-file-dl {
-  padding: 0.5rem 0;
-}
-.nfc-dl-link {
-  display: inline-flex; align-items: center; gap: 0.4rem;
-  padding: 0.5rem 1rem; border-radius: 8px;
-  font-size: 0.88rem; font-weight: 500; text-decoration: none;
-  background: #4361ee; color: white; transition: background 0.15s;
-}
-.nfc-dl-link:hover { background: #3451de; }
-
-/* 绑定成功覆盖层 */
-.nfc-bind-success {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  background: rgba(0,0,0,0.85);
-  z-index: 100;
-}
-.nfc-bind-success p {
-  font-size: 1.4rem;
-  font-weight: 700;
-  color: #10b981;
-  margin: 0;
-}
-.nfc-bind-success span {
-  font-size: 0.9rem;
-  color: rgba(255,255,255,0.6);
-}
-
-/* uid 绑定模式提示条 */
-.nfc-uid-banner {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.8rem;
-  font-weight: 600;
-  padding: 0.4rem 0.75rem;
-  border-radius: 8px;
-  margin-bottom: 0.5rem;
-  max-width: 480px;
-  margin-left: auto;
-  margin-right: auto;
-  background: rgba(67,97,238,0.1);
-  color: #4361ee;
-}
-
-/* 图文按钮（特殊样式，区分于音视频模式） */
-.nfc-mode-tab-text {
-  flex: none;
-  padding-left: 1rem;
-  padding-right: 1rem;
-}
-.is-dark .nfc-mode-tab-text { border-color: rgba(16,185,129,0.4); color: #10b981; }
-.is-dark .nfc-mode-tab-text:hover:not(:disabled) { background: rgba(16,185,129,0.1); border-color: #10b981; }
-.is-light .nfc-mode-tab-text { border-color: rgba(5,150,105,0.4); color: #059669; }
-.is-light .nfc-mode-tab-text:hover:not(:disabled) { background: rgba(5,150,105,0.06); border-color: #059669; }
-
-/* 修改 NFC 匣子 */
-.nfc-rebind-section {
-  margin-top: 2.5rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid;
-}
-.is-dark .nfc-rebind-section { border-color: rgba(255,255,255,0.08); }
-.is-light .nfc-rebind-section { border-color: rgba(0,0,0,0.08); }
-
-.nfc-rebind-toggle {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-size: 0.85rem;
-  font-weight: 500;
-  padding: 0;
-}
-.is-dark .nfc-rebind-toggle { color: rgba(255,255,255,0.45); }
-.is-dark .nfc-rebind-toggle:hover { color: rgba(255,255,255,0.7); }
-.is-light .nfc-rebind-toggle { color: rgba(0,0,0,0.4); }
-.is-light .nfc-rebind-toggle:hover { color: rgba(0,0,0,0.65); }
-
-.nfc-rebind-arrow { transition: transform 0.2s; margin-left: auto; }
-.nfc-rebind-arrow.open { transform: rotate(180deg); }
-
-.nfc-rebind-panel {
-  margin-top: 1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-}
-.nfc-rebind-hint {
-  font-size: 0.8rem;
-  opacity: 0.55;
-  margin: 0;
-  line-height: 1.4;
-}
-.nfc-rebind-input {
-  width: 100%;
-  padding: 0.6rem 0.75rem;
-  border-radius: 8px;
-  border: 1px solid;
-  font-size: 0.85rem;
-  font-family: monospace;
-  outline: none;
-  box-sizing: border-box;
-}
-.is-dark .nfc-rebind-input { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.15); color: #e5e5e5; }
-.is-light .nfc-rebind-input { background: white; border-color: rgba(0,0,0,0.12); color: #1a1a1a; }
-.nfc-rebind-error {
-  font-size: 0.82rem;
-  color: #ef4444;
-}
-.nfc-rebind-btn {
-  align-self: flex-start;
-  padding: 0.5rem 1.2rem;
-  border: none;
-  border-radius: 8px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  cursor: pointer;
-  background: #4361ee;
-  color: white;
-  transition: background 0.15s;
-}
-.nfc-rebind-btn:hover:not(:disabled) { background: #3451de; }
-.nfc-rebind-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 </style>

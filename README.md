@@ -1,6 +1,6 @@
 # 画匣子 — 前端
 
-基于 Vue 3.5 + TypeScript + Vite 7 + Pinia 构建。用户拍一张图、说几句话，AI 把它变成一段有温度的文字，最终生成可分享的年度故事。还支持对联默契挑战、NFC 直链展播（视频/音频/文件）、群组协同创作等玩法。
+基于 Vue 3.5 + TypeScript + Vite 7 + Pinia 构建。用户拍一张图、说几句话，AI 把它变成一段有温度的文字，最终生成可分享的年度故事。还支持 NFC UID Mirroring 碰一碰直链展播（视频/音频/文件/图文）、群组协同创作等玩法。对联默契挑战代码保留，暂时隐藏（节日活动已过期）。
 
 ---
 
@@ -18,8 +18,9 @@ annualreport/
 │   │   ├── SharePlayView.vue     # 分享链接对应的只读播放页（支持邀请入组）
 │   │   ├── GroupView.vue         # 群组片语集列表页（/group/:groupId）
 │   │   ├── MySharesView.vue      # 片语库（已登录时，仅个人片语；支持多选合并）
-│   │   ├── NfcVideoView.vue      # NFC 直链展播页（视频/音频/文件三模式，内联播放，多端同步）
-│   │   ├── CoupletGameView.vue   # 对联默契挑战 — 游戏主页
+│   │   ├── NfcVideoView.vue      # NFC 直链展播页（视频/音频/文件三模式 + NFC UID 绑定模式）
+│   │   ├── NfcUidLandingView.vue # NFC UID 落地页（/share/?uid= 入口，首次→绑定流程，已绑→内容）
+│   │   ├── CoupletGameView.vue   # 对联默契挑战 — 游戏主页（暂时隐藏，代码保留）
 │   │   └── CoupletDisplayView.vue# 对联展示页（/couplet/:shareId）
 │   │
 │   ├── components/
@@ -124,16 +125,18 @@ annualreport/
 
 | 玩法 | 说明 |
 |------|------|
-| **NFC 直链展播** | 上传视频/音频/文件 → 生成直链 → 写入 NFC 标签 → 碰一碰播放。三模式：视频（服务端转码 H.264）、音频（50MB，自动播放）、文件（200MB，任意格式）。多端同步，数据存服务器。 |
-| **对联默契挑战** | 用户A上传照片 → AI 生成上联 → 分享给好友 → 用户B上传照片 → AI 对下联+横批 → 展示完整春联 |
+| **NFC UID Mirroring 碰一碰** | NTAG 213/215/216 芯片写入 `https://pian-yu.com/share/?uid=00000000000000`，芯片出厂烧录的 7 字节 UID 在传输时自动替换占位符（NXP UID Mirroring 技术）。首次扫描：后端自动注册空壳→前端跳转绑定流程；再次扫描：直接播放已绑定内容。支持绑定视频/音频/文件直链或图文画匣子。 |
+| **NFC 直链展播** | 手动模式：上传视频/音频/文件 → 生成直链 → 写入 NFC 标签。三模式：视频（H.264 转码）、音频（50MB）、文件（200MB）。多端同步，数据存服务器。 |
+| **对联默契挑战** | *(代码保留，暂时隐藏)* 用户A上传照片 → AI 生成上联 → 分享给好友 → 用户B上传照片 → AI 对下联+横批 → 展示完整春联 |
 | **原图模式** | 图片不压缩，保留完整画质上传 |
-| **NFC 展播模式** | 片语级全屏播放，配合 NFC 标签碰一碰即播 |
 
 ---
 
 ## 核心页面说明
 
 ### UploadView.vue — 主入口
+
+当路由携带 `?preset=<14位NFC UID>` 参数时（`isNfcUidPreset` computed），隐藏「更多玩法」区域（含 NFC 按钮），防止在 NFC 绑定流程中嵌套进入 NFC 模式形成套娃。对联默契挑战入口已注释隐藏（代码保留，供下次节日活动启用）。
 
 内部用一个状态机管理三个视图：
 
@@ -161,9 +164,31 @@ HOME 三 Tab：
 - 横屏：卡片铺满（左图58% + 右文42%）→ 控制栏 fixed
 - 视频 HEVC 降级：Android WeChat 显示封面+点击播放覆盖；非 WeChat 浏览器 HEVC 失败时显示降级 UI
 
-### NfcVideoView.vue — NFC 直链展播
+### NfcVideoView.vue — NFC 直链展播 / UID 绑定
 
-三种上传模式（视频/音频/文件），上传后生成直链 URL。历史记录同时存 localStorage 和服务器（通过 `/api/save-share` + `group_id: '__nfc__'`），实现多端同步。NFC 记录不会出现在画匣子主页（后端 `group_id` 过滤 + 前端 `NFC视频:/NFC音频:/NFC文件:` 标题前缀过滤双重保证）。历史列表支持内联播放：视频/音频点击展开播放器，文件点击下载。
+三种上传模式（视频/音频/文件）+ 图文模式（跳转 UploadView）。历史记录同时存 localStorage 和服务器（通过 `/api/save-share` + `group_id: '__nfc__'`），实现多端同步。NFC 记录不会出现在画匣子主页（后端 `group_id` 过滤 + 前端 `NFC视频:/NFC音频:/NFC文件:` 标题前缀过滤双重保证）。历史列表支持内联播放：视频/音频点击展开播放器，文件点击下载。
+
+**NFC UID 绑定模式**（`/nfc-video?uid=<UID>`）：
+
+- 页面顶部显示蓝色 UID 横幅，提示用户正在为哪枚芯片绑定内容
+- 新增「图文」Tab（绿色，仅 uid 模式显示）：跳转到 `/?preset=<uid>` 的图文上传流程
+- 「更多玩法」区域和「修改NFC匣子」面板在 uid 模式下隐藏（避免套娃）
+- 上传完成并绑定成功后：显示全屏成功遮罩 → 1.5s 后重定向回 NfcUidLandingView，再次扫描即可直接播放
+- `onMounted` 会先查询 `/api/nfc/<uid>` 状态，若已绑定则直接跳转到内容（防止重复绑定）
+
+**修改NFC匣子**（仅手动模式 `/nfc-video` 显示）：
+
+- 输入碰一碰链接（支持 `?uid=` 和 `?uid04XX` 两种 NXP 格式），解析 UID → 调用 `/api/nfc/<uid>/reset` 重置 → 跳转到绑定流程
+
+### NfcUidLandingView.vue — NFC UID 落地页
+
+路由 `/share/`，处理芯片写入的 URL（`?uid=<14位hex>` 或因 NXP Mirroring 偏移误设产生的 `?uid<14位hex>` 无等号格式）。
+
+- 首次扫描（`status: empty`）：写 localStorage `pianyu_active_preset=<uid>` → 跳转 `/nfc-video?uid=<uid>` 进入绑定流程
+- 已绑定（`status: filled`）：
+  - `bound_type === 'nfc'`（直链）→ `window.location.replace(bound_url)` 直接打开媒体
+  - 春联 → 跳转 `/couplet-game/<gameId>`
+  - 图文画匣子 → 跳转 `/share/<shareId>`
 
 ---
 
@@ -242,6 +267,13 @@ Token 存 localStorage，`fetchMyShares()` 拉取个人片语。
 | `/api/auth/login` | POST | 登录 |
 | `/api/zhipu-proxy` | POST | 智谱 AI 代理（春联） |
 | `/api/couplet-game[/:id]` | POST/GET/PUT | 春联游戏 CRUD |
+| `/api/nfc/:uid` | GET | NFC UID 解析：首次自动创建空壳预置链接，返回当前状态（无需登录） |
+| `/api/nfc/:uid/reset` | POST | 重置 NFC UID 绑定为空壳（物理持卡=授权，无需登录） |
+| `/api/preset/:id` | GET | 查询预置链接状态（公开） |
+| `/api/preset/:id/bind` | POST | 绑定内容到预置链接（share/couplet/nfc 三种类型） |
+| `/api/preset/:id/unbind` | POST | 解绑预置链接（需创建者认证） |
+| `/api/presets` | POST | 创建预置链接（需登录，支持 count 批量） |
+| `/api/presets/mine` | GET | 查询当前用户创建的所有预置链接（需登录） |
 
 ---
 
