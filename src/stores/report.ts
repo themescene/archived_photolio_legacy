@@ -451,7 +451,7 @@ export const useReportStore = defineStore('report', () => {
     // 模拟API延迟
     await new Promise((resolve) => setTimeout(resolve, 2000))
 
-    const templateTypes: TemplateType[] = ['food', 'work', 'sports', 'entertainment', 'hobby', 'reflection', 'pixel_surf']
+    const templateTypes: TemplateType[] = ['wooden_box', 'food', 'work', 'sports', 'entertainment', 'hobby', 'reflection', 'pixel_surf', 'valentine', 'travel_vlog']
 
     // 为每个轮次生成Episode
     const episodes = rounds.value.map((round, idx) => {

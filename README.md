@@ -43,14 +43,17 @@ annualreport/
 │   │   ├── CommentSection.vue    # 播放器评论区
 │   │   ├── ShareCard.vue         # 分享卡片组件
 │   │   ├── SvgIcon.vue           # SVG 图标通用组件
-│   │   ├── templates/            # 播放器模板卡片（7种主题）
+│   │   ├── templates/            # 播放器模板卡片（10种主题）
+│   │   │   ├── WoodenBoxCard.vue # ★ 默认：拟物木匣（含 3D 翻页效果 + 黄铜铭牌）
 │   │   │   ├── FoodCard.vue      # 美食主题
 │   │   │   ├── WorkCard.vue      # 工作主题
 │   │   │   ├── SportsCard.vue    # 运动主题
 │   │   │   ├── EntertainmentCard.vue  # 娱乐主题
 │   │   │   ├── HobbyCard.vue     # 爱好主题
 │   │   │   ├── ReflectionCard.vue    # 反思主题
-│   │   │   └── PixelSurfCard.vue     # 像素冲浪主题
+│   │   │   ├── PixelSurfCard.vue # 像素冲浪主题
+│   │   │   ├── ValentineCard.vue # 情人节/表白/情侣场景
+│   │   │   └── TravelVlogCard.vue # 户外旅游 Vlog 风
 │   │   └── icons/                # SVG 图标组件
 │   │
 │   ├── stores/                   # Pinia 状态管理
@@ -116,7 +119,7 @@ annualreport/
 
 - **多轮次录制**：每次一张图 + 一段音频/文字，可多轮叠加
 - **多媒体上传**：图片（双版本压缩）+ 视频（HEVC 自动转码 H.264）
-- **7 种模板主题**：food / work / sports / entertainment / hobby / reflection / pixel_surf
+- **10 种模板主题**：wooden_box（默认 · 拟物木匣含 3D 翻页）/ food / work / sports / entertainment / hobby / reflection / pixel_surf / valentine（情侣/表白）/ travel_vlog（旅行/户外）
 - **文风切换**：家书 / 独白，AI 流式重写
 - **群组协同**：邀请链接 → 加入群组 → 各自新建片语 → 群组播放
 - **合并报告**：在片语库中多选合并，生成带目录导航的长报告

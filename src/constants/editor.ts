@@ -1,7 +1,8 @@
 export type StyleKey = '家书' | '独白' | '给兄弟' | '给闺蜜'
-export type TemplateId = 'food' | 'work' | 'entertainment' | 'sports' | 'hobby' | 'reflection' | 'pixel_surf'
+export type TemplateId = 'food' | 'work' | 'entertainment' | 'sports' | 'hobby' | 'reflection' | 'pixel_surf' | 'wooden_box' | 'valentine' | 'travel_vlog'
 
 export const TEMPLATES: { id: TemplateId; label: string }[] = [
+  { id: 'wooden_box',    label: '匣子' },
   { id: 'food',          label: '美食' },
   { id: 'work',          label: '工作' },
   { id: 'entertainment', label: '娱乐' },
@@ -9,6 +10,8 @@ export const TEMPLATES: { id: TemplateId; label: string }[] = [
   { id: 'hobby',         label: '爱好' },
   { id: 'reflection',    label: '感悟' },
   { id: 'pixel_surf',    label: '像素风' },
+  { id: 'valentine',     label: '情人节' },
+  { id: 'travel_vlog',   label: '旅行' },
 ]
 
 export const STYLE_LABELS: Record<StyleKey, string> = {

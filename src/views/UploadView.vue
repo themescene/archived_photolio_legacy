@@ -1915,7 +1915,7 @@ watch(activeTab, (tab) => {
                     <span class="settings-label">{{ t('settings_template') }}</span>
                     <div class="template-pill-row" style="margin-top: 6px;">
                       <button class="template-pill" :class="{ active: !selectedTemplate }" @click="selectedTemplate = null">{{ t('template_auto') }}</button>
-                      <button v-for="tmpl in (['food','work','sports','entertainment','hobby','reflection','pixel_surf'] as const)" :key="tmpl"
+                      <button v-for="tmpl in (['wooden_box','food','work','sports','entertainment','hobby','reflection','pixel_surf','valentine','travel_vlog'] as const)" :key="tmpl"
                         class="template-pill" :class="{ active: selectedTemplate === tmpl }" @click="selectedTemplate = tmpl as any"
                       >{{ t(('template_' + tmpl) as Parameters<typeof t>[0]) }}</button>
                     </div>

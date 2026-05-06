@@ -383,6 +383,7 @@ if (props.initialEpisodeIdx !== undefined && props.initialEpisodeIdx > 0) {
 }
 
 const TEMPLATES = computed(() => ([
+  { id: 'wooden_box' as TemplateId,    label: t('template_wooden_box') },
   { id: 'food' as TemplateId,          label: t('template_food') },
   { id: 'work' as TemplateId,          label: t('template_work') },
   { id: 'entertainment' as TemplateId, label: t('template_entertainment') },
@@ -390,6 +391,8 @@ const TEMPLATES = computed(() => ([
   { id: 'hobby' as TemplateId,         label: t('template_hobby') },
   { id: 'reflection' as TemplateId,    label: t('template_reflection') },
   { id: 'pixel_surf' as TemplateId,    label: t('template_pixel_surf') },
+  { id: 'valentine' as TemplateId,     label: t('template_valentine') },
+  { id: 'travel_vlog' as TemplateId,   label: t('template_travel_vlog') },
 ]))
 
 

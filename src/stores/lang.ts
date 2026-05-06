@@ -110,6 +110,7 @@ const translations = {
     settings_auto_audio_hint: '关闭后播放页不自动播放语音',
     settings_template: '模板偏好',
     template_auto: '自动',
+    template_wooden_box: '匣子',
     template_food: '美食',
     template_work: '工作',
     template_sports: '运动',
@@ -117,6 +118,8 @@ const translations = {
     template_hobby: '爱好',
     template_reflection: '随想',
     template_pixel_surf: '像素冲浪',
+    template_valentine: '情人节',
+    template_travel_vlog: '旅行',
 
     // Folder picker
     save_to: '保存到',
@@ -194,6 +197,10 @@ const translations = {
     tpl_hobby_label: '爱好',
     tpl_pixel_tag: '互联网冲浪',
     tpl_pixel_brand: '画匣子 · 共同回忆',
+    tpl_wooden_brand: '画匣子 · 珍藏时光',
+    tpl_valentine_brand: '画匣子 · 爱的记忆',
+    tpl_travel_location: '旅途中',
+    tpl_travel_brand: '画匣子 · 旅行日记',
 
     // PlayView
     play_starting: '即将开始...',
@@ -696,6 +703,7 @@ const translations = {
     settings_auto_audio_hint: "When off, audio won't auto-play on the player page",
     settings_template: 'Template',
     template_auto: 'Auto',
+    template_wooden_box: 'Keepsake',
     template_food: 'Food',
     template_work: 'Work',
     template_sports: 'Sports',
@@ -703,6 +711,8 @@ const translations = {
     template_hobby: 'Hobby',
     template_reflection: 'Reflection',
     template_pixel_surf: 'Pixel Surf',
+    template_valentine: 'Valentine',
+    template_travel_vlog: 'Travel',
 
     // Folder picker
     save_to: 'Save to',
@@ -780,6 +790,10 @@ const translations = {
     tpl_hobby_label: 'Hobby',
     tpl_pixel_tag: 'Surfing the Web',
     tpl_pixel_brand: 'Photolio · Shared Memories',
+    tpl_wooden_brand: 'Photolio · Treasured Moments',
+    tpl_valentine_brand: 'Photolio · Love Memories',
+    tpl_travel_location: 'On the Road',
+    tpl_travel_brand: 'Photolio · Travel Diary',
 
     // PlayView
     play_starting: 'Starting soon...',
