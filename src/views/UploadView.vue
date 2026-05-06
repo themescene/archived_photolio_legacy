@@ -44,7 +44,9 @@ const coupletStore = useCoupletStore()
 
 // ==================== 视图状态机 ====================
 type ViewState = 'HOME' | 'UPLOAD' | 'COMPOSE'
-const currentView = ref<ViewState>('HOME')
+// 通过 NFC「图文」卡片进入（?action=upload）时，setup 阶段直接落到 UPLOAD，
+// 避免首屏先渲染 HOME 的「新建画匣子」全屏页造成闪烁/误以为多了一步。
+const currentView = ref<ViewState>(route.query.action === 'upload' ? 'UPLOAD' : 'HOME')
 
 // ==================== 主页 Tab ====================
 const activeTab = ref<HomeTab>('personal')
@@ -78,7 +80,8 @@ let bgTimer: number | null = null
 const authControlRef = ref<InstanceType<typeof AuthControl> | null>(null)
 const dropzoneRef = ref<InstanceType<typeof UploadDropzone> | null>(null)
 const isSavingMemory = ref(false) // 登录后"正在保存您的回忆"遮罩（由 AuthControl emit 触发）
-const autoPickPending = ref(false) // NFC 图文直跳时隐藏上传界面直到文件选择器打开
+// NFC 图文直跳时隐藏上传界面直到文件选择器打开；初值同步绑定 ?action=upload
+const autoPickPending = ref(route.query.action === 'upload')
 
 // ==================== 预置链接 ====================
 const activePresetId = ref<string | null>(null)
@@ -1440,6 +1443,10 @@ onMounted(() => {
     fetchGroups()
   }
 
+  // ?preset=<id> 不带 action=upload 的情况已由 router.beforeEnter 守卫拦截到 NFC 卡片页，
+  // 这里只处理「从卡片页『图文』入口正常进来的 ?preset=<id>&action=upload」分支。
+  const presetFromQuery = route.query.preset as string | undefined
+
   if (route.query.action === 'upload') {
     currentView.value = 'UPLOAD'
     autoPickPending.value = true
@@ -1453,7 +1460,6 @@ onMounted(() => {
   // preset 模式：仅从 URL ?preset= 参数读取并写入 localStorage
   // NfcVideoView / PlayView 直接读 localStorage，无需此处恢复
   // 若 URL 无 preset 但 localStorage 有残值（上次未完成流程），清除掉
-  const presetFromQuery = route.query.preset as string | undefined
   if (presetFromQuery) {
     activePresetId.value = presetFromQuery
     localStorage.setItem('pianyu_active_preset', presetFromQuery)

@@ -660,6 +660,15 @@ onMounted(() => {
               <svg class="image-nav-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
             </div>
           </div>
+          <!-- 移动端实体按钮（仅图片区可见，避开文字区；与触摸滑动并存） -->
+          <div v-if="playableImages.length > 1" class="image-nav-mobile">
+            <button class="image-nav-mbtn image-nav-mbtn--prev" @click.stop="previousImage" aria-label="上一张图片">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
+            </button>
+            <button class="image-nav-mbtn image-nav-mbtn--next" @click.stop="nextImage" aria-label="下一张图片">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </button>
+          </div>
         </div>
         <!-- 竖屏评论区（卡片下方，向下滚动可见） -->
         <CommentSection v-if="shareInfo" :shareId="shareInfo.share_id" />
@@ -730,6 +739,15 @@ onMounted(() => {
           <div class="image-nav-zone image-nav-zone--next" @click="nextImage" aria-label="下一张图片">
             <svg class="image-nav-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
           </div>
+        </div>
+        <!-- 移动端实体按钮（横屏限定在左侧图片区 58%/60%） -->
+        <div v-if="playableImages.length > 1" class="image-nav-mobile">
+          <button class="image-nav-mbtn image-nav-mbtn--prev" @click.stop="previousImage" aria-label="上一张图片">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
+          </button>
+          <button class="image-nav-mbtn image-nav-mbtn--next" @click.stop="nextImage" aria-label="下一张图片">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          </button>
         </div>
       </div>
 
@@ -1319,6 +1337,49 @@ onMounted(() => {
   color: white;
   filter: drop-shadow(0 1px 3px rgba(0,0,0,0.6));
 }
+
+/* 移动端实体翻页按钮（与悬停区互补：移动端兼容性兜底） */
+.image-nav-mobile {
+  position: absolute;
+  top: 0; bottom: 0; left: 0; right: 0;
+  pointer-events: none;
+  z-index: 65;
+  display: none;
+}
+/* 横屏：仅覆盖左侧图片区域（与 .image-nav-hover 同步） */
+.landscape .image-nav-mobile { right: 42%; }
+.tpl-travel_vlog .landscape .image-nav-mobile { right: 40%; }
+/* 仅在窄屏（真·移动端）显示，避免与桌面端悬停箭头叠加 */
+@media (max-width: 768px) {
+  .image-nav-mobile { display: block; }
+}
+.image-nav-mbtn {
+  pointer-events: auto;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid rgba(255,255,255,0.22);
+  border-radius: 50%;
+  background: rgba(0,0,0,0.42);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  backdrop-filter: blur(6px);
+  filter: drop-shadow(0 1px 3px rgba(0,0,0,0.55));
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+.image-nav-mbtn:active {
+  background: rgba(0,0,0,0.7);
+  transform: translateY(-50%) scale(0.94);
+}
+.image-nav-mbtn--prev { left: 0.55rem; }
+.image-nav-mbtn--next { right: 0.55rem; }
 
 /* ====== 控制栏 ====== */
 /* 竖屏：自然底部（flex-shrink:0 撑开 flex 列底部） */
