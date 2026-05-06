@@ -1268,8 +1268,10 @@ onMounted(() => {
 .tpl-travel_vlog .landscape .image-nav-hover {
   right: 40%;
 }
-/* 移动端：完全隐藏悬停翻页区域（依赖触摸滑动） */
-@media (hover: none) and (pointer: coarse) {
+/* 仅在窄屏（真·移动端）隐藏，依赖触摸滑动；
+   桌面/触屏笔记本(任意宽屏) 都保留悬停箭头，避免 Windows 触屏笔记本误把 pointer:coarse
+   报给浏览器导致箭头消失的情况。与 .fs-nav-btn 的 max-width:768px 行为保持一致。 */
+@media (max-width: 768px) {
   .image-nav-hover { display: none; }
 }
 

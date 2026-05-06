@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useLightbox } from '@/composables/useLightbox'
 import { useThemeStore } from '@/stores/theme'
 import { useLangStore } from '@/stores/lang'
@@ -14,29 +14,119 @@ interface Props {
 }
 const props = defineProps<Props>()
 
+const subtitle = computed(() => props.h2 || props.h3 || '')
+
+/**
+ * 视觉系统 vs 逻辑系统的拆分：
+ *   - 视觉系统：3 个有身份的"相框" (id=a/b/c)，各自坐在 front/middle/back 槽位上。
+ *   - 逻辑系统：每张图片由"哪个相框承载"是动态分配的，不是序号一一对应。
+ *
+ * 翻页时只有"承载目标图的那张相框"播放进入动画（消失→重新出现在 front 槽位），
+ * 其它两张相框保留自己的图，安静地把槽位让出来——不播放出场/入场，但会通过
+ * polaroid 基类的 transition 平滑滑到新槽位上。
+ */
+type Slot = 'front' | 'middle' | 'back'
+
+interface CardState {
+  id: string
+  image: string
+  slot: Slot
+  version: number  // bump 触发该相框单独播放消失+进入动画
+}
+
+const cards = ref<CardState[]>([])
+
+function buildInitialCards(): CardState[] {
+  const imgs = props.images || []
+  if (imgs.length === 0) {
+    return props.imageUrl
+      ? [{ id: 'a', image: props.imageUrl, slot: 'front', version: 0 }]
+      : []
+  }
+  const ids = ['a', 'b', 'c']
+  const slots: Slot[] = ['front', 'middle', 'back']
+  const idx = props.currentImageIndex ?? 0
+  const n = Math.min(3, imgs.length)
+  const result: CardState[] = []
+  for (let i = 0; i < n; i++) {
+    const pickIdx = (idx + i) % imgs.length
+    result.push({ id: ids[i]!, image: imgs[pickIdx]!, slot: slots[i]!, version: 0 })
+  }
+  return result
+}
+
+function initCards() { cards.value = buildInitialCards() }
+
 const currentImage = computed<string>(() => {
-  if (props.images?.length) return props.images[props.currentImageIndex ?? 0] ?? props.images[0] ?? ''
+  const front = cards.value.find(c => c.slot === 'front')
+  if (front) return front.image
   return props.imageUrl ?? ''
 })
 
-const subtitle = computed(() => props.h2 || props.h3 || '')
+function slotZIndex(slot: Slot): number {
+  if (slot === 'front') return 10
+  if (slot === 'middle') return 2
+  return 1
+}
 
-/** 当前照片下方显示的两张"叠层背景照片"（取后续两张），用于堆叠视觉深度 */
-const stackBgImages = computed<string[]>(() => {
-  const imgs = props.images
-  if (!imgs?.length || imgs.length < 2) return []
-  const idx = props.currentImageIndex ?? 0
-  const result: string[] = []
-  for (let i = 1; i <= 2; i++) {
-    const nextIdx = (idx + i) % imgs.length
-    if (nextIdx !== idx && imgs[nextIdx]) result.push(imgs[nextIdx]!)
+/**
+ * 翻页：根据"目标图当前在哪个槽位"决定让谁播动画。
+ *   - 目标图已在 middle：middle 卡片消失→重入 front；老 front 静默滑到 middle；back 不动。
+ *   - 目标图已在 back  ：back 卡片消失→重入 front；老 front→middle，老 middle→back（静默）。
+ *   - 目标图不在任何槽 ：复用 back 卡片，把它换成新图，然后同上流程。
+ */
+watch(() => props.currentImageIndex, (newIdx, oldIdx) => {
+  if (newIdx === oldIdx || newIdx === undefined || newIdx === null) return
+  const imgs = props.images || []
+  const targetImage = imgs[newIdx]
+  if (!targetImage || cards.value.length === 0) return
+
+  const front = cards.value.find(c => c.slot === 'front')
+  if (front && front.image === targetImage) return  // 已经在前，无事可做
+
+  let activeIdx = cards.value.findIndex(c => c.image === targetImage)
+  let isNewImage = false
+  if (activeIdx < 0) {
+    activeIdx = cards.value.findIndex(c => c.slot === 'back')
+    if (activeIdx < 0) activeIdx = cards.value.findIndex(c => c.slot === 'middle')
+    if (activeIdx < 0) return
+    isNewImage = true
   }
-  return result
+
+  const activeCard = cards.value[activeIdx]!
+  const oldSlot = activeCard.slot
+
+  // 用替换对象的方式更新，避免老 DOM 元素的绑定意外被改写。
+  const next: CardState[] = cards.value.map((c, i) => {
+    if (i === activeIdx) {
+      return {
+        ...c,
+        slot: 'front',
+        image: isNewImage ? targetImage : c.image,
+        version: c.version + 1,
+      }
+    }
+    let newSlot: Slot = c.slot
+    if (oldSlot === 'back') {
+      if (c.slot === 'front') newSlot = 'middle'
+      else if (c.slot === 'middle') newSlot = 'back'
+    } else if (oldSlot === 'middle') {
+      if (c.slot === 'front') newSlot = 'middle'
+      // back 保持原位
+    }
+    return newSlot === c.slot ? c : { ...c, slot: newSlot }
+  })
+  cards.value = next
 })
+
+watch(() => props.images, () => initCards(), { deep: false })
 
 const isLandscape = ref(window.innerWidth > window.innerHeight)
 const handleResize = () => { isLandscape.value = window.innerWidth > window.innerHeight }
-onMounted(() => window.addEventListener('resize', handleResize))
+onMounted(() => {
+  initCards()
+  window.addEventListener('resize', handleResize)
+})
 onUnmounted(() => window.removeEventListener('resize', handleResize))
 
 const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, hasMultiple: lbMulti, counterText: lbCounter, open: openLb, close: closeLb, prev: lbPrev, next: lbNext, onWheel: lbWheel, onTouchStart: lbTouchStart, onTouchMove: lbTouchMove, onTouchEnd: lbTouchEnd, onDblClick: lbDblClick } = useLightbox()
@@ -48,26 +138,28 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, hasMultiple: lbMulti, 
     <div class="image-section" @click="openLb(currentImage, props.images, props.currentImageIndex)">
       <div class="tray">
         <div class="photo-stack-wrap">
-          <!-- 背景叠层照片（旋转偏移，营造堆叠的视觉深度） -->
-          <div v-for="(bg, i) in stackBgImages" :key="`bg-${i}-${bg}`"
-            class="polaroid polaroid--bg"
-            :class="`polaroid--bg-${i}`"
-            :style="{ zIndex: stackBgImages.length - i }">
-            <div class="polaroid-photo">
-              <img :src="bg" class="polaroid-img" alt="" loading="lazy" />
-            </div>
-          </div>
-          <!-- 顶层当前照片（带翻页过渡） -->
-          <Transition name="polaroid-flip" mode="out-in">
-            <div class="polaroid polaroid--top" :key="currentImage" :style="{ zIndex: 10 }">
+          <!--
+            三个有身份的相框 (a/b/c)，槽位由 card.slot 决定。
+            只有 version 变化的相框会重新挂载，从而播放消失+进入动画；
+            其它相框只是 slot 类名变化，靠 .polaroid 自带的 transform transition 平滑就位。
+          -->
+          <TransitionGroup name="polaroid-card" tag="div" class="card-stage">
+            <div
+              v-for="card in cards"
+              :key="`${card.id}-${card.version}`"
+              class="polaroid"
+              :class="[`polaroid--${card.slot}`, card.slot === 'front' ? 'is-front' : 'is-bg']"
+              :style="{ zIndex: slotZIndex(card.slot) }"
+            >
               <div class="polaroid-photo">
-                <img :src="currentImage" class="polaroid-img" alt="" loading="lazy" />
-                <!-- 假反光：覆膜照片的高光斜线 -->
-                <div class="gloss-sheen"></div>
+                <img :src="card.image" class="polaroid-img" alt="" loading="lazy" />
+                <div v-if="card.slot === 'front'" class="gloss-sheen"></div>
               </div>
-              <slot name="image-overlay" />
+              <template v-if="card.slot === 'front'">
+                <slot name="image-overlay" />
+              </template>
             </div>
-          </Transition>
+          </TransitionGroup>
         </div>
       </div>
       <div class="zoom-hint"><SvgIcon name="zoom" size="1.2em" /></div>
@@ -209,16 +301,21 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, hasMultiple: lbMulti, 
   display: block;
 }
 
-/* 顶层当前照片：轻微正向倾斜 */
-.polaroid--top {
+/* TransitionGroup 容器，撑满堆叠区，给绝对定位的 polaroid 一个参考框 */
+.card-stage {
+  position: absolute;
+  inset: 0;
+}
+
+/* 三个槽位的固定姿态：每个槽位有自己独特的旋转/位移 */
+.polaroid--front {
   transform: rotate(-1.5deg);
 }
-/* 背景叠层：错位旋转，营造一沓照片的堆叠感 */
-.polaroid--bg-0 {
+.polaroid--middle {
   transform: rotate(4deg) translate(4%, 3%);
   filter: brightness(0.97);
 }
-.polaroid--bg-1 {
+.polaroid--back {
   transform: rotate(-5deg) translate(-5%, 5%);
   filter: brightness(0.93);
 }
@@ -255,19 +352,32 @@ const { isOpen: lbOpen, imgSrc: lbSrc, imgStyle: lbStyle, hasMultiple: lbMulti, 
 }
 .image-section:hover .zoom-hint { opacity: 0.85; }
 
-/* ── 翻页过渡：顶层照片飞出 → 新照片滑入 ───── */
-.polaroid-flip-enter-active {
-  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease;
+/*
+  ── 翻页过渡 ──────────────────────────────────────
+  只有 key 变化的那张卡片（version 被 bump 的那张）会进入 TransitionGroup 的
+  enter/leave 流程；其它两张相框只是 .polaroid--{slot} 类名换了，靠 .polaroid 基类
+  的 transition 平滑滑到新槽位上，不播放任何 enter/leave 动画。
+  这样就实现了"只有承载目标图的相框播动画，其它两张静默就位"。
+*/
+
+/* 旧元素离场：往右上方甩出去（无论它原本在哪个槽位） */
+.polaroid-card-leave-active {
+  transition: transform 0.42s cubic-bezier(0.55, 0, 0.7, 0.4), opacity 0.36s ease;
+  /* 从普通流中脱离，避免 TransitionGroup 给它推一个空位 */
+  position: absolute !important;
+  inset: 0 !important;
 }
-.polaroid-flip-leave-active {
-  transition: transform 0.5s cubic-bezier(0.55, 0, 0.7, 0.4), opacity 0.45s ease;
-}
-.polaroid-flip-leave-to {
-  transform: translate(70%, -8%) rotate(18deg) scale(0.94);
+.polaroid-card-leave-to {
+  transform: translate(60%, -10%) rotate(22deg) scale(0.88) !important;
   opacity: 0;
 }
-.polaroid-flip-enter-from {
-  transform: translate(-30%, -12%) rotate(-12deg) scale(0.96);
+
+/* 新元素进场：从左前方旋入，落定到 .polaroid--front 的固定姿态 */
+.polaroid-card-enter-active {
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease;
+}
+.polaroid-card-enter-from {
+  transform: translate(-30%, -18%) rotate(-16deg) scale(0.88) !important;
   opacity: 0;
 }
 

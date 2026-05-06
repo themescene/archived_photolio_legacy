@@ -400,7 +400,9 @@ watch(videoResultByIndex, (newVal) => {
         <span class="map-dot-pulse"></span>
         {{ t('ai_analyzing') }}
       </div> -->
+      <!-- AI comment hidden along with pills to keep UI clean
       <p v-if="currentAnalysis?.comment && !isAnalyzing" class="map-ai-comment">{{ currentAnalysis.comment }}</p>
+      -->
       <!-- Question pills hidden to avoid interrupting user flow
       <div v-if="currentAnalysis?.memory_questions?.length && !isAnalyzing" class="map-ai-questions">
         <button
