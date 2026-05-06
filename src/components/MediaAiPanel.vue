@@ -393,12 +393,15 @@ watch(videoResultByIndex, (newVal) => {
     </Teleport>
 
     <!-- AI guidance area -->
+    <!-- Loading indicator and question pills temporarily hidden: analysis still runs in background.
+         Template selection uses the result when available; defaults to wooden_box if not ready. -->
     <div class="map-ai-area">
-      <div v-if="isAnalyzing" class="map-ai-loading">
+      <!-- <div v-if="isAnalyzing" class="map-ai-loading">
         <span class="map-dot-pulse"></span>
         {{ t('ai_analyzing') }}
-      </div>
+      </div> -->
       <p v-if="currentAnalysis?.comment && !isAnalyzing" class="map-ai-comment">{{ currentAnalysis.comment }}</p>
+      <!-- Question pills hidden to avoid interrupting user flow
       <div v-if="currentAnalysis?.memory_questions?.length && !isAnalyzing" class="map-ai-questions">
         <button
           v-for="(q, idx) in currentAnalysis.memory_questions"
@@ -407,6 +410,7 @@ watch(videoResultByIndex, (newVal) => {
           @click="$emit('appendQuestion', q)"
         >{{ q }}</button>
       </div>
+      -->
     </div>
   </div>
 </template>

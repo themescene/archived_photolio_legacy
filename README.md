@@ -119,7 +119,8 @@ annualreport/
 
 - **多轮次录制**：每次一张图 + 一段音频/文字，可多轮叠加
 - **多媒体上传**：图片（双版本压缩）+ 视频（HEVC 自动转码 H.264）
-- **10 种模板主题**：wooden_box（默认 · 拟物木匣含 3D 翻页）/ food / work / sports / entertainment / hobby / reflection / pixel_surf / valentine（情侣/表白）/ travel_vlog（旅行/户外）
+- **10 种模板主题**：wooden_box（默认 · 拟物木匣含 Polaroid 叠层 3D 翻页）/ food / work / sports / entertainment / hobby / reflection / pixel_surf / valentine（情侣/表白 · 粉色渐变）/ travel_vlog（旅行/户外 · 胶片 Vlog 风）
+- **图片翻页交互**：移动端触摸左右滑动；桌面端鼠标悬停图片左/右边缘显示箭头区域（cursor 变为 `w-resize`/`e-resize`），不占用屏幕空间
 - **文风切换**：家书 / 独白，AI 流式重写
 - **群组协同**：邀请链接 → 加入群组 → 各自新建片语 → 群组播放
 - **合并报告**：在片语库中多选合并，生成带目录导航的长报告
@@ -164,8 +165,18 @@ HOME 三 Tab：
 - 群组章节导航：`share.group_id` 非 null 时，上下章在群组成员间跳转
 - 合并报告目录：`reportData.chapters` 存在时，右上角目录按钮 → 底部面板跳转
 - 竖屏：卡片 → 评论区 → 控制栏（底部固定）
-- 横屏：卡片铺满（左图58% + 右文42%）→ 控制栏 fixed
+- 横屏：卡片铺满（左图58% + 右文42%）→ 评论区注入模板 `text-section` slot → 控制栏 fixed
 - 视频 HEVC 降级：Android WeChat 显示封面+点击播放覆盖；非 WeChat 浏览器 HEVC 失败时显示降级 UI
+- **图片翻页导航**：`.image-nav-hover` 覆盖图片区域（横屏限制 `right: 42%` 不超出图片范围），移动端 `pointer: coarse` 时隐藏，桌面端悬停图片边缘显示。浮动图片计数器（`.img-counter-floating`）竖屏固定右上角，横屏定位在图片区左侧
+- **模板评论区主题**：`.play-container` 挂 `tpl-${template_id}` 类，横屏通过 `:deep(.comment-section)` 穿透覆盖背景色（`transparent`，由模板自身背景显色）；竖屏评论区直接在 `.portrait-scroll` 内（`portrait-scroll.tpl-{id}` 复合选择器 + `!important`）覆盖为对应主题色
+
+**模板设计要点**
+
+| 模板 | 特色 |
+|------|------|
+| `wooden_box` | 木盘（inset 多层阴影 + 极淡木纹渐变），Polaroid 叠层照片堆，`<Transition mode="out-in" :key>` 3D 翻页，纸质卡片文字区，暖木色评论区 |
+| `valentine` | 粉色渐变背景，浮动爱心动画（`@keyframes floatUp`），脉冲心形图标，暗色模式深玫瑰色系 |
+| `travel_vlog` | 胶片穿孔边框（`.film-strip` + `.perforation`），位置徽章（SVG 定位 pin），VLOG 标签 + 虚线路线分割，60/40 横屏分割
 
 ### NfcVideoView.vue — NFC 直链展播 / UID 绑定
 

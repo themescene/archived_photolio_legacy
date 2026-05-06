@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useThemeStore } from '@/stores/theme'
 import { useLangStore } from '@/stores/lang'
@@ -75,13 +75,21 @@ const modeLabel = computed(() => {
 })
 
 // 点击卡片 → 设置模式 → 直接触发文件选择
+// 注：必须在 nextTick 后设置 accept 属性，否则 Vue 的响应式 DOM 更新可能在
+// click() 调用前未完成，导致浏览器用上一次的 accept 值打开文件选择器
 const triggerUpload = (mode: NfcMode) => {
   if (isBusy.value) return
   activeMode.value = mode
   errorMsg.value = ''
   resultUrl.value = ''; resultNfcUrl.value = ''; thumbnailUrl.value = ''
   compressionInfo.value = ''; copied.value = false
-  fileInput.value?.click()
+  nextTick(() => {
+    if (fileInput.value) {
+      // 直接命令式地设置 accept，保证浏览器使用最新值
+      fileInput.value.accept = mode === 'audio' ? 'audio/*' : mode === 'file' ? '*/*' : 'video/*'
+      fileInput.value.click()
+    }
+  })
 }
 
 const handleFileSelect = async (e: Event) => {
@@ -90,6 +98,7 @@ const handleFileSelect = async (e: Event) => {
   if (!file) return
   input.value = ''
 
+  // 二次校验文件类型（防止浏览器忽略 accept 属性选了错误类型）
   if (activeMode.value === 'video' && !file.type.startsWith('video/')) {
     uploadState.value = 'error'; errorMsg.value = t('nfc_err_video_type'); return
   }

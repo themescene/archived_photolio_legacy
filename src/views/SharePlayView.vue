@@ -270,6 +270,14 @@ watch(currentImageUrl, () => {
   currentVideoIsLandscape.value = false
 })
 
+// 当 playableImages 数量减少（编辑删除图片后刷新报告），
+// 确保 currentImageIndex 不越界，防止计数器出现"5/4"
+watch(playableImages, (images) => {
+  if (images.length > 0 && currentImageIndex.value >= images.length) {
+    currentImageIndex.value = images.length - 1
+  }
+})
+
 /** 覆盖层视频需要旋转（手机竖屏 + 横屏视频） */
 const rotateOverlayVideo = computed(() =>
   isMobileDevice && currentVideoIsLandscape.value && !isLandscape.value
@@ -767,7 +775,7 @@ onMounted(async () => {
 
         <!-- 浮动图片计数器（图片区域右上角） -->
         <div v-if="playableImages.length > 1" class="img-counter-floating">
-          {{ tf('play_image', currentImageIndex + 1, playableImages.length) }}
+          {{ tf('play_image', Math.min(currentImageIndex + 1, playableImages.length), playableImages.length) }}
         </div>
 
         <!-- 控制栏：竖屏 flex 底部，横屏 position:fixed 覆盖底部 -->
