@@ -1359,6 +1359,22 @@ watch(() => authStore.isLoggedIn, (loggedIn) => {
   if (loggedIn && pendingPresetCreate.value) {
     pendingPresetCreate.value = false
     startNewPianyu()
+    // 碰一碰图文流程：登录后自动接力打开文件选择器；
+    // 此前 autoPickPending 因登陆面板拦截一直为 true，必须在 picker 关闭后清掉
+    // 否则全屏遮罩 .auto-pick-overlay 会持续覆盖 COMPOSE 视图导致图片无法显示
+    if (route.query.action === 'upload') {
+      autoPickPending.value = true
+      nextTick(() => {
+        dropzoneRef.value?.openMediaPicker()
+        const onFocus = () => {
+          autoPickPending.value = false
+          window.removeEventListener('focus', onFocus)
+        }
+        window.addEventListener('focus', onFocus)
+      })
+    } else {
+      autoPickPending.value = false
+    }
   }
 })
 
