@@ -1,14 +1,18 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useThemeStore } from '@/stores/theme'
 import { useLangStore } from '@/stores/lang'
+import { useAuthStore } from '@/stores/auth'
+import AuthControl from '@/components/auth/AuthControl.vue'
 import { VIDEO_API_BASE, API_BASE } from '@/constants/api'
 
 const router = useRouter()
 const route = useRoute()
 const themeStore = useThemeStore()
 const langStore = useLangStore()
+const authStore = useAuthStore()
+const authControlRef = ref<InstanceType<typeof AuthControl> | null>(null)
 const t = (key: Parameters<typeof langStore.t>[0]) => langStore.t(key)
 const tf = (key: Parameters<typeof langStore.tf>[0], ...args: (string | number)[]) => langStore.tf(key, ...args)
 
@@ -134,7 +138,14 @@ const saveToServer = async (record: NfcRecord) => {
 
 // ── 文件选择 ──
 const fileInput = ref<HTMLInputElement | null>(null)
-const triggerFileSelect = () => { fileInput.value?.click() }
+const triggerFileSelect = () => {
+  // NFC / preset 绑定流程：必须登录后再上传，避免内容绑到无主账号
+  if (!authStore.isLoggedIn) {
+    nextTick(() => authControlRef.value?.openPanel?.())
+    return
+  }
+  fileInput.value?.click()
+}
 
 const VIDEO_MAX_BYTES = 500 * 1024 * 1024
 const AUDIO_MAX_BYTES = 50 * 1024 * 1024
@@ -408,6 +419,7 @@ onMounted(() => {
           </svg>
         </button>
         <h1 class="nfc-title">NFC · {{ modeLabel }}</h1>
+        <AuthControl ref="authControlRef" class="nfc-auth-slot" />
         <button class="nfc-history-btn" @click="router.push({ name: 'nfcHistory' })" title="上传记录">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="10"/>

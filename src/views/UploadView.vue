@@ -1448,13 +1448,19 @@ onMounted(() => {
   const presetFromQuery = route.query.preset as string | undefined
 
   if (route.query.action === 'upload') {
-    currentView.value = 'UPLOAD'
-    autoPickPending.value = true
-    nextTick(() => {
-      dropzoneRef.value?.openMediaPicker()
-      const onFocus = () => { autoPickPending.value = false; window.removeEventListener('focus', onFocus) }
-      window.addEventListener('focus', onFocus)
-    })
+    // preset 模式下，未登录必须先登录再开始上传，避免内容绑到无主账号
+    if (route.query.preset && !authStore.isLoggedIn) {
+      pendingPresetCreate.value = true
+      nextTick(() => authControlRef.value?.openPanel?.())
+    } else {
+      currentView.value = 'UPLOAD'
+      autoPickPending.value = true
+      nextTick(() => {
+        dropzoneRef.value?.openMediaPicker()
+        const onFocus = () => { autoPickPending.value = false; window.removeEventListener('focus', onFocus) }
+        window.addEventListener('focus', onFocus)
+      })
+    }
   }
 
   // preset 模式：仅从 URL ?preset= 参数读取并写入 localStorage
