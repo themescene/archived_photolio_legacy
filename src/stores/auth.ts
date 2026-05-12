@@ -113,6 +113,11 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = null
     localStorage.removeItem(AUTH_TOKEN_KEY)
     localStorage.removeItem(AUTH_USER_KEY)
+    // 清掉上一个用户残留的 reportStore 状态与缓存（含 savedShareId），
+    // 否则下次登录后上传新图，saveShare 会因 savedShareId 仍在而早返回旧 share，新图变成"鬼图"
+    import('./report').then(({ useReportStore }) => {
+      try { useReportStore().reset() } catch { /* silent */ }
+    }).catch(() => { /* silent */ })
   }
 
   /** 获取当前用户完整信息（含 avatar_url） */
