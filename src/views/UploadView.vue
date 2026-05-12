@@ -1466,6 +1466,8 @@ onMounted(() => {
   if (route.query.action === 'upload') {
     // preset 模式下，未登录必须先登录再开始上传，避免内容绑到无主账号
     if (route.query.preset && !authStore.isLoggedIn) {
+      // 未登陆时必须先撤掉直跳遮罩（z-index 9999），否则会盖住登陆面板（z-index 1000）
+      autoPickPending.value = false
       pendingPresetCreate.value = true
       nextTick(() => authControlRef.value?.openPanel?.())
     } else {
