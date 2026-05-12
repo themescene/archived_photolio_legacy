@@ -3,14 +3,29 @@ import { ref, computed, onMounted, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useThemeStore } from '@/stores/theme'
 import { useLangStore } from '@/stores/lang'
+import { useAuthStore } from '@/stores/auth'
+import AuthControl from '@/components/auth/AuthControl.vue'
 import { VIDEO_API_BASE, API_BASE } from '@/constants/api'
 
 const router = useRouter()
 const route = useRoute()
 const themeStore = useThemeStore()
 const langStore = useLangStore()
+const authStore = useAuthStore()
+const authControlRef = ref<InstanceType<typeof AuthControl> | null>(null)
 const t = (key: Parameters<typeof langStore.t>[0]) => langStore.t(key)
 const tf = (key: Parameters<typeof langStore.tf>[0], ...args: (string | number)[]) => langStore.tf(key, ...args)
+
+// 未登录拦截：碰一碰进入后第一时间弹出登陆面板，登陆完毕仍停在本页，
+// query 参数（uid/preset）与 localStorage 的 pianyu_active_preset 都保持不变。
+// 仅在 NFC / preset 绑定流程中强制登陆；非绑定流程（无 activePresetId）放行。
+const requireLoginOrOpenPanel = (): boolean => {
+  if (!activePresetId.value) return true
+  if (authStore.isLoggedIn) return true
+  try { localStorage.setItem('pianyu_active_preset', activePresetId.value) } catch { /* silent */ }
+  nextTick(() => authControlRef.value?.openPanel?.())
+  return false
+}
 
 // ── NFC UID 绑定模式 ──
 const UID_RE = /^04[0-9A-Fa-f]{12}$/i
@@ -27,6 +42,7 @@ const isWeChat = /MicroMessenger/i.test(navigator.userAgent)
 
 // ── 合集：导航到主创作流 ──
 const goToCollection = () => {
+  if (!requireLoginOrOpenPanel()) return
   // 携带当前激活的 preset，UploadView 会把它写到 localStorage，PlayView 保存后绑定
   if (activePresetId.value) {
     router.push({ path: '/', query: { preset: activePresetId.value, action: 'upload' } })
@@ -84,6 +100,7 @@ const modeLabel = computed(() => {
 // click() 调用前未完成，导致浏览器用上一次的 accept 值打开文件选择器
 const triggerUpload = (mode: NfcMode) => {
   if (isBusy.value) return
+  if (!requireLoginOrOpenPanel()) return
   activeMode.value = mode
   errorMsg.value = ''
   resultUrl.value = ''; resultNfcUrl.value = ''; thumbnailUrl.value = ''
@@ -394,6 +411,12 @@ onMounted(async () => {
     }
   } catch { /* continue */ }
   localStorage.setItem('pianyu_active_preset', activePresetId.value)
+
+  // 碰一碰进入空壳卡片：未登录立刻弹登陆面板。
+  // 登陆完成后用户仍在本页（路由 query 未变），可直接点击模式卡片继续绑定。
+  if (!authStore.isLoggedIn) {
+    nextTick(() => authControlRef.value?.openPanel?.())
+  }
 })
 </script>
 
@@ -431,7 +454,7 @@ onMounted(async () => {
             <path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="10"/>
           </svg>
         </button>
-        <div v-else class="nfc-header-spacer"></div>
+        <AuthControl v-else ref="authControlRef" class="nfc-auth-slot" />
       </header>
 
       <!-- 绑定提示条：UID 镜像 / 普通短码 preset 共用 -->
