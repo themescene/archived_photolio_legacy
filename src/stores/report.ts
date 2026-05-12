@@ -520,6 +520,23 @@ export const useReportStore = defineStore('report', () => {
     }
   }
 
+  // 跨页面/刷新后，blob: URL 全部失效（与原文档生命周期绑定）。
+  // 若缓存的 reportData 含 blob: 形式的 image_url / audio_url，恢复后会出现
+  // 「图片一片空白 + Firefox 安全错误」。这里检测并整体作废，让用户重新走一遍流程，
+  // 而不是带着一份已破损的报告进入 /play。
+  const cachedReportHasBlobUrl = (data: any): boolean => {
+    if (!data || !Array.isArray(data.episodes)) return false
+    for (const ep of data.episodes) {
+      if (typeof ep?.audio_url === 'string' && ep.audio_url.startsWith('blob:')) return true
+      if (!Array.isArray(ep?.images)) continue
+      for (const img of ep.images) {
+        if (typeof img?.image_url === 'string' && img.image_url.startsWith('blob:')) return true
+        if (typeof img?.thumbnail_url === 'string' && img.thumbnail_url.startsWith('blob:')) return true
+      }
+    }
+    return false
+  }
+
   // 从localStorage恢复
   const restoreFromCache = () => {
     try {
@@ -531,6 +548,13 @@ export const useReportStore = defineStore('report', () => {
       // 检查缓存是否过期（24小时）
       const now = Date.now()
       if (now - cacheData.timestamp > 24 * 60 * 60 * 1000) {
+        clearCache()
+        return false
+      }
+
+      // 缓存里含 blob: URL = 上一次会话被中断，URL 已随文档销毁。
+      // 直接整体作废，避免 PlayView 渲染时拉取已死的 blob 链接。
+      if (cachedReportHasBlobUrl(cacheData.reportData)) {
         clearCache()
         return false
       }
