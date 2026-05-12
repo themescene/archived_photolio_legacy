@@ -13,6 +13,9 @@ import SportsCard from '@/components/templates/SportsCard.vue'
 import HobbyCard from '@/components/templates/HobbyCard.vue'
 import ReflectionCard from '@/components/templates/ReflectionCard.vue'
 import PixelSurfCard from '@/components/templates/PixelSurfCard.vue'
+import WoodenBoxCard from '@/components/templates/WoodenBoxCard.vue'
+import ValentineCard from '@/components/templates/ValentineCard.vue'
+import TravelVlogCard from '@/components/templates/TravelVlogCard.vue'
 import type { TemplateType, Episode, AnnualReportData } from '@/types'
 
 // 模板组件映射
@@ -23,7 +26,10 @@ const templateComponents: Record<TemplateType, any> = {
   sports: SportsCard,
   hobby: HobbyCard,
   reflection: ReflectionCard,
-  pixel_surf: PixelSurfCard
+  pixel_surf: PixelSurfCard,
+  wooden_box: WoodenBoxCard,
+  valentine: ValentineCard,
+  travel_vlog: TravelVlogCard
 }
 
 /** 判断媒体项是否为视频（根据 media_type 字段或 URL 扩展名）*/

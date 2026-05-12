@@ -9,6 +9,21 @@ const router = createRouter({
       path: '/',
       name: 'upload',
       component: UploadView,
+      // 拦截 ?preset=<id> 直链：不要再展示「新建画匣子」单按钮全屏页，
+      // 转到 NFC 卡片页让用户选模式（图文/视频/音频/文件）。
+      // action=upload 是从卡片页「图文」入口正常跳过来的，必须放行。
+      beforeEnter: (to) => {
+        const preset = (to.query.preset as string | undefined)?.trim()
+        if (preset && to.query.action !== 'upload') {
+          const isNfcUid = /^04[0-9A-Fa-f]{12}$/i.test(preset)
+          const normalized = isNfcUid ? preset.toUpperCase() : preset
+          try { localStorage.setItem('pianyu_active_preset', normalized) } catch { /* silent */ }
+          return {
+            name: 'nfcVideo',
+            query: isNfcUid ? { uid: normalized } : { preset: normalized },
+          }
+        }
+      },
     },
     {
       path: '/play',

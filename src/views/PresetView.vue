@@ -31,7 +31,15 @@ onMounted(async () => {
     const data = json.data
 
     if (data.status === 'empty') {
-      router.replace({ name: 'upload', query: { preset: presetId } })
+      // 空预置链接 → 先把 preset 写进 localStorage 给后续绑定流程读，
+      // 再跳到 NFC 卡片页让用户选模式（图文/视频/音频/文件）。
+      // 不再跳到 / 上的「新建画匣子」全屏页（只有一个按钮，体验差且对 NFC 链接不直观）。
+      localStorage.setItem('pianyu_active_preset', presetId)
+      const isNfcUid = /^04[0-9A-Fa-f]{12}$/i.test(presetId)
+      router.replace({
+        name: 'nfcVideo',
+        query: isNfcUid ? { uid: presetId.toUpperCase() } : { preset: presetId },
+      })
     } else if (data.status === 'filled') {
       const bt = data.bound_type
       if (bt === 'nfc' && data.bound_url) {

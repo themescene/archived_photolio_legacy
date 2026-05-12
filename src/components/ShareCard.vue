@@ -30,6 +30,9 @@ const THEMES: Record<TemplateType, ThemeConfig> = {
   hobby:         { bg: '#fdfcf9', text: '#2a2a2a', accent: '#8b5cf6' },
   reflection:    { bg: '#f8f9fa', text: '#374151', accent: '#a78bfa' },
   pixel_surf:    { bg: '#ffffff', text: '#1d2129', accent: '#4361ee' },
+  wooden_box:    { bg: '#2c1e12', text: '#c9a84c', accent: '#8b6914' },
+  valentine:     { bg: '#fff0f3', text: '#be185d', accent: '#ec4899' },
+  travel_vlog:   { bg: '#f8fafb', text: '#1a1a1a', accent: '#10b981' },
 }
 
 const INVITE_TEXTS: Record<'zh' | 'en', Record<'view' | 'edit', [string, string, string]>> = {

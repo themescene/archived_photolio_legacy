@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useThemeStore } from '@/stores/theme'
 import { useLangStore } from '@/stores/lang'
@@ -18,13 +18,18 @@ const nfcUid = computed(() => {
   const uid = (route.query.uid as string || '').trim().toUpperCase()
   return UID_RE.test(uid) ? uid : ''
 })
+// 普通短码预置链接（/p/<id>），通过 ?preset=<id> 进入；与 NFC UID 共用本卡片页
+const presetIdQuery = computed(() => (route.query.preset as string || '').trim())
+// 当前激活的绑定目标：UID 优先，其次普通短码 preset
+const activePresetId = computed(() => nfcUid.value || presetIdQuery.value)
 
 const isWeChat = /MicroMessenger/i.test(navigator.userAgent)
 
 // ── 合集：导航到主创作流 ──
 const goToCollection = () => {
-  if (nfcUid.value) {
-    router.push({ path: '/', query: { preset: nfcUid.value, action: 'upload' } })
+  // 携带当前激活的 preset，UploadView 会把它写到 localStorage，PlayView 保存后绑定
+  if (activePresetId.value) {
+    router.push({ path: '/', query: { preset: activePresetId.value, action: 'upload' } })
   } else {
     router.push({ path: '/', query: { action: 'upload' } })
   }
@@ -75,13 +80,21 @@ const modeLabel = computed(() => {
 })
 
 // 点击卡片 → 设置模式 → 直接触发文件选择
+// 注：必须在 nextTick 后设置 accept 属性，否则 Vue 的响应式 DOM 更新可能在
+// click() 调用前未完成，导致浏览器用上一次的 accept 值打开文件选择器
 const triggerUpload = (mode: NfcMode) => {
   if (isBusy.value) return
   activeMode.value = mode
   errorMsg.value = ''
   resultUrl.value = ''; resultNfcUrl.value = ''; thumbnailUrl.value = ''
   compressionInfo.value = ''; copied.value = false
-  fileInput.value?.click()
+  nextTick(() => {
+    if (fileInput.value) {
+      // 直接命令式地设置 accept，保证浏览器使用最新值
+      fileInput.value.accept = mode === 'audio' ? 'audio/*' : mode === 'file' ? '*/*' : 'video/*'
+      fileInput.value.click()
+    }
+  })
 }
 
 const handleFileSelect = async (e: Event) => {
@@ -90,6 +103,7 @@ const handleFileSelect = async (e: Event) => {
   if (!file) return
   input.value = ''
 
+  // 二次校验文件类型（防止浏览器忽略 accept 属性选了错误类型）
   if (activeMode.value === 'video' && !file.type.startsWith('video/')) {
     uploadState.value = 'error'; errorMsg.value = t('nfc_err_video_type'); return
   }
@@ -309,9 +323,16 @@ const addToHistory = async (record: NfcRecord) => {
       const bindJson = await bindRes.json()
       if (bindJson.status === 'success') {
         localStorage.removeItem('pianyu_active_preset')
-        if (nfcUid.value) {
+        if (activePresetId.value) {
           bindSucceeded.value = true
-          setTimeout(() => { router.replace({ name: 'nfcUidLanding', query: { uid: nfcUid.value } }) }, 1500)
+          setTimeout(() => {
+            // NFC UID 走 /share/?uid= 入口；普通短码 preset 走 /p/<id>，由各自落地页做多态跳转
+            if (nfcUid.value) {
+              router.replace({ name: 'nfcUidLanding', query: { uid: nfcUid.value } })
+            } else {
+              router.replace({ name: 'preset', params: { presetId: presetIdQuery.value } })
+            }
+          }, 1500)
         }
       }
     } catch (e) { console.warn('preset bind 失败', e) }
@@ -354,15 +375,25 @@ const doRebind = async () => {
 }
 
 onMounted(async () => {
-  if (!nfcUid.value) return
+  if (!activePresetId.value) return
   try {
-    const res = await fetch(`${API_BASE}/nfc/${nfcUid.value}`)
+    // NFC UID 用 /api/nfc/<uid>（首次自动建空壳），普通短码 preset 用 /api/preset/<id>
+    const url = nfcUid.value
+      ? `${API_BASE}/nfc/${nfcUid.value}`
+      : `${API_BASE}/preset/${presetIdQuery.value}`
+    const res = await fetch(url)
     const json = await res.json()
     if (json.data?.status === 'filled') {
-      router.replace({ name: 'nfcUidLanding', query: { uid: nfcUid.value } }); return
+      // 已绑定 → 弹回各自的多态落地页做正确跳转，避免在卡片页重复绑定
+      if (nfcUid.value) {
+        router.replace({ name: 'nfcUidLanding', query: { uid: nfcUid.value } })
+      } else {
+        router.replace({ name: 'preset', params: { presetId: presetIdQuery.value } })
+      }
+      return
     }
   } catch { /* continue */ }
-  localStorage.setItem('pianyu_active_preset', nfcUid.value)
+  localStorage.setItem('pianyu_active_preset', activePresetId.value)
 })
 </script>
 
@@ -395,7 +426,7 @@ onMounted(async () => {
           </svg>
         </button>
         <h1 class="nfc-title">NFC</h1>
-        <button v-if="!nfcUid" class="nfc-history-btn" @click="router.push({ name: 'nfcHistory' })" title="上传记录">
+        <button v-if="!activePresetId" class="nfc-history-btn" @click="router.push({ name: 'nfcHistory' })" title="上传记录">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="10"/>
           </svg>
@@ -403,8 +434,8 @@ onMounted(async () => {
         <div v-else class="nfc-header-spacer"></div>
       </header>
 
-      <!-- UID 绑定提示条 -->
-      <div v-if="nfcUid" class="nfc-uid-banner">
+      <!-- 绑定提示条：UID 镜像 / 普通短码 preset 共用 -->
+      <div v-if="activePresetId" class="nfc-uid-banner">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-4 0v2"/></svg>
         正在为 NFC 卡片绑定内容
       </div>
@@ -482,8 +513,8 @@ onMounted(async () => {
           </button>
         </div>
 
-        <!-- 修改 NFC 匣子（非 UID 绑定模式） -->
-        <section v-if="!nfcUid" class="nfc-rebind-section">
+        <!-- 修改 NFC 匣子（仅在没有 active preset / 不在绑定流程中时显示，防止套娃） -->
+        <section v-if="!activePresetId" class="nfc-rebind-section">
           <button class="nfc-rebind-toggle" @click="showRebindPanel = !showRebindPanel">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
             修改 NFC 匣子内容

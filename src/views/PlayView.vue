@@ -523,7 +523,11 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="play-container" :class="themeStore.isDark ? 'is-dark' : 'is-light'">
+  <div class="play-container"
+    :class="[
+      themeStore.isDark ? 'is-dark' : 'is-light',
+      currentEpisode?.template_id ? `tpl-${currentEpisode.template_id}` : ''
+    ]">
 
     <!-- 原图模式提示 -->
     <Transition name="fade">
@@ -647,12 +651,22 @@ onMounted(() => {
               <line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line>
             </svg>
           </button>
-          <div v-if="playableImages.length > 1" class="image-nav-buttons">
-            <button @touchstart.stop @touchend.stop @click="previousImage" class="image-nav-btn" aria-label="上一张图片">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
+          <!-- 桌面端悬停翻页区域（移动端隐藏，依赖触摸滑动） -->
+          <div v-if="playableImages.length > 1" class="image-nav-hover">
+            <div class="image-nav-zone image-nav-zone--prev" @click="previousImage" aria-label="上一张图片">
+              <svg class="image-nav-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
+            </div>
+            <div class="image-nav-zone image-nav-zone--next" @click="nextImage" aria-label="下一张图片">
+              <svg class="image-nav-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </div>
+          </div>
+          <!-- 移动端实体按钮（仅图片区可见，避开文字区；与触摸滑动并存） -->
+          <div v-if="playableImages.length > 1" class="image-nav-mobile">
+            <button class="image-nav-mbtn image-nav-mbtn--prev" @click.stop="previousImage" aria-label="上一张图片">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
             </button>
-            <button @touchstart.stop @touchend.stop @click="nextImage" class="image-nav-btn" aria-label="下一张图片">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            <button class="image-nav-mbtn image-nav-mbtn--next" @click.stop="nextImage" aria-label="下一张图片">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
             </button>
           </div>
         </div>
@@ -717,28 +731,40 @@ onMounted(() => {
             <line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line>
           </svg>
         </button>
-        <div v-if="playableImages.length > 1" class="image-nav-buttons">
-          <button @touchstart.stop @touchend.stop @click="previousImage" class="image-nav-btn" aria-label="上一张图片">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        <!-- 桌面端悬停翻页区域 -->
+        <div v-if="playableImages.length > 1" class="image-nav-hover">
+          <div class="image-nav-zone image-nav-zone--prev" @click="previousImage" aria-label="上一张图片">
+            <svg class="image-nav-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
+          </div>
+          <div class="image-nav-zone image-nav-zone--next" @click="nextImage" aria-label="下一张图片">
+            <svg class="image-nav-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          </div>
+        </div>
+        <!-- 移动端实体按钮（横屏限定在左侧图片区 58%/60%） -->
+        <div v-if="playableImages.length > 1" class="image-nav-mobile">
+          <button class="image-nav-mbtn image-nav-mbtn--prev" @click.stop="previousImage" aria-label="上一张图片">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
           </button>
-          <button @touchstart.stop @touchend.stop @click="nextImage" class="image-nav-btn" aria-label="下一张图片">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          <button class="image-nav-mbtn image-nav-mbtn--next" @click.stop="nextImage" aria-label="下一张图片">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
           </button>
         </div>
+      </div>
+
+      <!-- 浮动图片计数器（在图片区域右上角） -->
+      <div v-if="playableImages.length > 1" class="img-counter-floating">
+        {{ tf('play_image', currentImageIndex + 1, playableImages.length) }}
       </div>
 
       <!-- 控制栏：竖屏 flex 底部固定，横屏 position:fixed 覆盖底部 -->
       <div class="controls">
         <!-- 指示器行：仅多章/段时显示 -->
-        <div v-if="isGroupMode || totalEpisodes > 1 || playableImages.length > 1" class="ctrl-indicators">
+        <div v-if="isGroupMode || totalEpisodes > 1" class="ctrl-indicators">
           <span v-if="isGroupMode" class="episode-ind">
             {{ tf('play_chapter', currentGroupChapterIndex, groupMemories.length) }}
           </span>
           <span v-else-if="totalEpisodes > 1" class="episode-ind">
             {{ tf('play_part', currentEpisodeIndex + 1, totalEpisodes) }}
-          </span>
-          <span v-if="playableImages.length > 1" class="img-ind">
-            {{ tf('play_image', currentImageIndex + 1, playableImages.length) }}
           </span>
         </div>
 
@@ -1243,36 +1269,117 @@ onMounted(() => {
 .video-fs-close:hover,
 .video-fs-mute:hover  { background: rgba(0,0,0,0.75); }
 
-/* 多图切换按钮 */
-.image-nav-buttons {
+/* 桌面端悬停翻页区域（移动端隐藏） */
+.image-nav-hover {
   position: absolute;
   top: 0; bottom: 0; left: 0; right: 0;
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  padding: 0 8px;
+  align-items: stretch;
   pointer-events: none;
   z-index: 60;
 }
-.image-nav-btn {
+/* 横屏：仅覆盖左侧图片区域（约 58% / 60%），不延伸到文字区，避免在文字区误触发翻页 */
+.landscape .image-nav-hover {
+  right: 42%;
+}
+.tpl-travel_vlog .landscape .image-nav-hover {
+  right: 40%;
+}
+/* 仅在窄屏（真·移动端）隐藏，依赖触摸滑动；
+   桌面/触屏笔记本(任意宽屏) 都保留悬停箭头，避免 Windows 触屏笔记本误把 pointer:coarse
+   报给浏览器导致箭头消失的情况。与 .fs-nav-btn 的 max-width:768px 行为保持一致。 */
+@media (max-width: 768px) {
+  .image-nav-hover { display: none; }
+}
+
+/* 浮动图片计数器（图片区域右上角） */
+.img-counter-floating {
+  position: absolute;
+  top: 0.85rem;
+  right: 0.85rem;
+  z-index: 80;
+  background: rgba(0, 0, 0, 0.55);
+  color: rgba(255, 255, 255, 0.95);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  padding: 0.28rem 0.62rem;
+  border-radius: 999px;
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+  font-weight: 500;
+}
+.landscape .img-counter-floating {
+  /* 横屏图片在左侧 58%/60%，计数器贴在图片区右上角 */
+  right: auto;
+  left: calc(58% - 0.85rem);
+  transform: translateX(-100%);
+}
+.tpl-travel_vlog .landscape .img-counter-floating {
+  left: calc(60% - 0.85rem);
+}
+.image-nav-zone {
   pointer-events: auto;
-  width: 40px; height: 40px;
-  border-radius: 50%;
-  background: rgba(0,0,0,0.45);
-  border: 1px solid rgba(255,255,255,0.25);
-  color: white;
-  cursor: pointer;
+  width: 15%;
+  min-width: 36px;
+  max-width: 64px;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background 0.2s ease;
-  backdrop-filter: blur(4px);
+  opacity: 0;
+  transition: opacity 0.2s ease;
   -webkit-tap-highlight-color: transparent;
-  padding: 0;
-  flex-shrink: 0;
 }
-.image-nav-btn:hover { background: rgba(0,0,0,0.7); }
-.image-nav-btn:active { background: rgba(0,0,0,0.8); }
+.image-nav-zone--prev { cursor: w-resize; padding-left: 4px; }
+.image-nav-zone--next { cursor: e-resize; padding-right: 4px; }
+.image-nav-zone:hover { opacity: 1; }
+.image-nav-arrow {
+  color: white;
+  filter: drop-shadow(0 1px 3px rgba(0,0,0,0.6));
+}
+
+/* 移动端实体翻页按钮（与悬停区互补：移动端兼容性兜底） */
+.image-nav-mobile {
+  position: absolute;
+  top: 0; bottom: 0; left: 0; right: 0;
+  pointer-events: none;
+  z-index: 65;
+  display: none;
+}
+/* 横屏：仅覆盖左侧图片区域（与 .image-nav-hover 同步） */
+.landscape .image-nav-mobile { right: 42%; }
+.tpl-travel_vlog .landscape .image-nav-mobile { right: 40%; }
+/* 仅在窄屏（真·移动端）显示，避免与桌面端悬停箭头叠加 */
+@media (max-width: 768px) {
+  .image-nav-mobile { display: block; }
+}
+.image-nav-mbtn {
+  pointer-events: auto;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid rgba(255,255,255,0.22);
+  border-radius: 50%;
+  background: rgba(0,0,0,0.42);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  backdrop-filter: blur(6px);
+  filter: drop-shadow(0 1px 3px rgba(0,0,0,0.55));
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+.image-nav-mbtn:active {
+  background: rgba(0,0,0,0.7);
+  transform: translateY(-50%) scale(0.94);
+}
+.image-nav-mbtn--prev { left: 0.55rem; }
+.image-nav-mbtn--next { right: 0.55rem; }
 
 /* ====== 控制栏 ====== */
 /* 竖屏：自然底部（flex-shrink:0 撑开 flex 列底部） */
@@ -1675,5 +1782,76 @@ onMounted(() => {
   background: rgba(102,126,234,0.12);
   border-color: rgba(102,126,234,0.3);
   color: #8a9ff0;
+}
+
+/* ====== 新模板：评论区 + 控制栏配色 ====== */
+/* wooden_box：木质暖色系 */
+.tpl-wooden_box .controls {
+  background: rgba(217, 194, 160, 0.96);
+  border-top: 1px solid rgba(120, 85, 45, 0.15);
+}
+.tpl-wooden_box.is-dark .controls {
+  background: rgba(42, 34, 24, 0.96);
+  border-top-color: rgba(80, 55, 30, 0.45);
+}
+.tpl-wooden_box .card-container :deep(.comment-section) {
+  background: transparent;
+}
+.tpl-wooden_box.is-dark .card-container :deep(.comment-section) {
+  background: transparent;
+}
+.portrait-scroll.tpl-wooden_box {
+  background: #d9c2a0;
+}
+.portrait-scroll.tpl-wooden_box :deep(.comment-section) {
+  background: rgba(217, 194, 160, 0.85) !important;
+  border-top: 1px solid rgba(120, 85, 45, 0.12) !important;
+}
+.portrait-scroll.tpl-wooden_box.is-dark {
+  background: #2a2218;
+}
+.portrait-scroll.tpl-wooden_box.is-dark :deep(.comment-section) {
+  background: rgba(42, 34, 24, 0.95) !important;
+  border-top-color: rgba(80, 55, 30, 0.35) !important;
+}
+
+/* travel_vlog：户外翠绿系 */
+.tpl-travel_vlog .controls {
+  background: rgba(240, 247, 244, 0.97);
+  border-top: 1px solid rgba(16, 185, 129, 0.18);
+}
+.tpl-travel_vlog.is-dark .controls {
+  background: rgba(17, 23, 20, 0.97);
+  border-top-color: rgba(5, 150, 105, 0.25);
+}
+.tpl-travel_vlog .card-container :deep(.comment-section) {
+  background: transparent;
+}
+.tpl-travel_vlog.is-dark .card-container :deep(.comment-section) {
+  background: transparent;
+}
+.portrait-scroll.tpl-travel_vlog :deep(.comment-section) {
+  background: rgba(240, 247, 244, 0.85);
+}
+.portrait-scroll.tpl-travel_vlog.is-dark :deep(.comment-section) {
+  background: rgba(22, 29, 26, 0.85);
+}
+
+/* valentine：粉色系 */
+.tpl-valentine .controls {
+  background: rgba(252, 231, 243, 0.97);
+  border-top: 1px solid rgba(236, 72, 153, 0.18);
+}
+.tpl-valentine.is-dark .controls {
+  background: rgba(31, 10, 20, 0.97);
+  border-top-color: rgba(168, 69, 122, 0.3);
+}
+.tpl-valentine .card-container :deep(.comment-section) { background: transparent; }
+.tpl-valentine.is-dark .card-container :deep(.comment-section) { background: transparent; }
+.portrait-scroll.tpl-valentine :deep(.comment-section) {
+  background: rgba(252, 231, 243, 0.85);
+}
+.portrait-scroll.tpl-valentine.is-dark :deep(.comment-section) {
+  background: rgba(45, 16, 32, 0.85);
 }
 </style>

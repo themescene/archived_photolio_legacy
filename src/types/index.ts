@@ -1,5 +1,5 @@
 // 模板类型
-export type TemplateType = 'food' | 'work' | 'entertainment' | 'sports' | 'hobby' | 'reflection' | 'pixel_surf'
+export type TemplateType = 'food' | 'work' | 'entertainment' | 'sports' | 'hobby' | 'reflection' | 'pixel_surf' | 'wooden_box' | 'valentine' | 'travel_vlog'
 
 // 文风类型（4 种）
 export type StyleKey = '家书' | '独白' | '给兄弟' | '给闺蜜'
