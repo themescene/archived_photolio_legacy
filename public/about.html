@@ -523,6 +523,111 @@
     background: var(--cream); border-radius: 24px;
   }
 
+  /* ===== UNIFORM / STYLE WARDROBE ===== */
+  .uniform-eyebrow {
+    text-align: center;
+    font-size: 0.72rem; letter-spacing: 0.28em; text-transform: uppercase;
+    color: var(--caramel); font-weight: 500;
+    margin-bottom: 14px;
+  }
+  .uniform-shelf {
+    display: flex; gap: 18px;
+    overflow-x: auto; overflow-y: hidden;
+    padding: 10px 32px 24px;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+    justify-content: safe center;
+  }
+  .uniform-shelf::-webkit-scrollbar { height: 6px; }
+  .uniform-shelf::-webkit-scrollbar-thumb { background: var(--sand); border-radius: 3px; }
+
+  .uniform-card {
+    flex: 0 0 220px;
+    background: var(--warm-white);
+    border: 1px solid var(--divider);
+    border-radius: 14px;
+    overflow: hidden;
+    scroll-snap-align: start;
+    display: flex; flex-direction: column;
+    transition: all 0.3s ease;
+    position: relative;
+  }
+  .uniform-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 32px rgba(61, 46, 31, 0.10);
+    border-color: var(--caramel);
+  }
+  .uniform-card.is-default {
+    border-color: var(--caramel);
+    box-shadow: 0 6px 20px rgba(196, 168, 130, 0.18);
+  }
+  .uniform-badge {
+    position: absolute; top: 12px; left: 12px; z-index: 3;
+    background: var(--deep-brown); color: var(--cream);
+    font-size: 0.65rem; letter-spacing: 0.2em; text-transform: uppercase;
+    font-weight: 500;
+    padding: 4px 10px; border-radius: 999px;
+  }
+  .uniform-media {
+    position: relative;
+    aspect-ratio: 3 / 4;
+    overflow: hidden;
+    background: var(--sand);
+    cursor: zoom-in;
+  }
+  .uniform-media .uf-slide {
+    position: absolute; inset: 0;
+    opacity: 0; transition: opacity 1.0s ease;
+    pointer-events: none;
+  }
+  .uniform-media .uf-slide.active { opacity: 1; pointer-events: auto; }
+  .uniform-media .uf-slide img {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+    transform: scale(1.03);
+    transition: transform 6s ease-out;
+  }
+  .uniform-media .uf-slide.active img {
+    transform: scale(1.10);
+  }
+  .uniform-dots {
+    position: absolute; left: 0; right: 0; bottom: 10px;
+    display: flex; justify-content: center; gap: 6px; z-index: 2;
+  }
+  .uniform-dot {
+    width: 5px; height: 5px; border-radius: 50%;
+    background: rgba(255, 255, 255, 0.55);
+    transition: background 0.3s ease, transform 0.3s ease;
+  }
+  .uniform-dot.active {
+    background: var(--coral-accent);
+    transform: scale(1.4);
+  }
+
+  .uniform-info {
+    padding: 16px 18px 20px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .uniform-info h3 {
+    font-family: 'Noto Serif SC', serif;
+    font-size: 1rem; font-weight: 600;
+    color: var(--deep-brown);
+    letter-spacing: 0.02em;
+  }
+  .uniform-tag {
+    font-size: 0.78rem; color: var(--text-light);
+    line-height: 1.65; font-weight: 300;
+  }
+
+  .uniform-foot {
+    text-align: center; max-width: 540px;
+    margin: 30px auto 0;
+    font-size: 0.8rem; color: var(--text-light);
+    font-weight: 300; line-height: 1.85;
+    letter-spacing: 0.02em;
+  }
+  .uniform-foot .dot { color: var(--caramel); margin: 0 8px; }
+
   /* ===== CTA paths ===== */
   .cta-paths {
     max-width: 1000px; margin: 44px auto 0;
@@ -730,6 +835,12 @@
     .reviews-scroll { padding: 8px 16px 20px; }
     .review-card { flex: 0 0 280px; }
     .product-family { grid-template-columns: 1fr; gap: 16px; }
+    .uniform-shelf { padding: 8px 16px 20px; gap: 14px; }
+    .uniform-card { flex: 0 0 180px; }
+    .uniform-info { padding: 14px 14px 18px; }
+    .uniform-info h3 { font-size: 0.95rem; }
+    .uniform-tag { font-size: 0.74rem; }
+    .uniform-foot { font-size: 0.76rem; padding: 0 24px; }
     .cta-paths { grid-template-columns: 1fr; gap: 14px; }
     .cta-path { min-height: 0; padding: 24px 22px; }
     .cta-path .p-icon { width: 32px; height: 32px; margin-bottom: 14px; }
@@ -970,7 +1081,7 @@
         <div class="review-stars">★★★★★</div>
       </div>
       <span class="review-tag" id="review-a-tag">世界文化节 · 现场购买</span>
-      <p class="review-body" id="review-a-body">以为只是普通的冰箱贴，结果手机贴一下就能听到歌、看到视频，9.9 一个真的太划算了。买了两个，一个送对象一个自己留着。</p>
+      <p class="review-body" id="review-a-body">以为只是普通的冰箱贴，结果手机贴一下就能听到歌、看到视频，真的太划算了。买了两个，一个送对象一个自己留着。</p>
       <img class="review-img" data-zoom src="about/Users are selecting and buying fridge magnets and keychains.jpg" alt="文化节展位购买现场">
     </div>
 
@@ -1076,6 +1187,94 @@
     </div>
   </div>
   <p class="nfc-pillar" id="products-pillar">三种形态共享同一个 NFC + 数字内容内核——「碰一碰」是跨产品的统一记忆点。</p>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- ====== 5.5 UNIFORM / STYLE WARDROBE ====== -->
+<section class="container fade-in" id="styles">
+  <div class="uniform-eyebrow" id="styles-eyebrow">SHOOT WARDROBE</div>
+  <h2 class="section-title" id="styles-title">不止学士服 · 风格定拍</h2>
+  <p class="section-desc" id="styles-desc">如果你需要我们派摄影师定拍，衣橱里还有几套别的——挑一种你想成为的样子，剩下的交给镜头。</p>
+
+  <div class="uniform-shelf">
+    <!-- 1. Bachelor — default -->
+    <div class="uniform-card is-default">
+      <span class="uniform-badge" id="style-bachelor-badge">默认</span>
+      <div class="uniform-media" data-zoom-group="style-bachelor">
+        <div class="uf-slide active"><img src="uniform/bachelor-default.jpg" alt="学士服合影风格"></div>
+      </div>
+      <div class="uniform-info">
+        <h3 id="style-bachelor-name">学士服</h3>
+        <p class="uniform-tag" id="style-bachelor-tag">稳稳的毕业款，谁穿都不出错。</p>
+      </div>
+    </div>
+
+    <!-- 2. Hong Kong retro -->
+    <div class="uniform-card">
+      <div class="uniform-media" data-zoom-group="style-hongkong">
+        <div class="uf-slide active"><img src="uniform/hongkong-1.jpg" alt="港式怀旧校服风格"></div>
+        <div class="uf-slide"><img src="uniform/hongkong-2.jpg" alt="港式怀旧校服风格 备选"></div>
+        <div class="uniform-dots">
+          <span class="uniform-dot active"></span>
+          <span class="uniform-dot"></span>
+        </div>
+      </div>
+      <div class="uniform-info">
+        <h3 id="style-hongkong-name">港式怀旧</h3>
+        <p class="uniform-tag" id="style-hongkong-tag">白衬衫格子裙，借一段港片青春。</p>
+      </div>
+    </div>
+
+    <!-- 3. British collegiate -->
+    <div class="uniform-card">
+      <div class="uniform-media" data-zoom-group="style-british">
+        <div class="uf-slide active"><img src="uniform/british.jpg" alt="英伦学院风风格"></div>
+      </div>
+      <div class="uniform-info">
+        <h3 id="style-british-name">英伦学院风</h3>
+        <p class="uniform-tag" id="style-british-tag">深色西装外套配领带，老派书院的腔调。</p>
+      </div>
+    </div>
+
+    <!-- 4. 80s retro -->
+    <div class="uniform-card">
+      <div class="uniform-media" data-zoom-group="style-retro80s">
+        <div class="uf-slide active"><img src="uniform/retro80s-1.jpg" alt="80年代怀旧风格"></div>
+        <div class="uf-slide"><img src="uniform/retro80s-2.jpg" alt="80年代怀旧风格 备选"></div>
+        <div class="uf-slide"><img src="uniform/retro80s-3.jpg" alt="80年代怀旧风格 备选"></div>
+        <div class="uniform-dots">
+          <span class="uniform-dot active"></span>
+          <span class="uniform-dot"></span>
+          <span class="uniform-dot"></span>
+        </div>
+      </div>
+      <div class="uniform-info">
+        <h3 id="style-retro80s-name">80 年代复古</h3>
+        <p class="uniform-tag" id="style-retro80s-tag">彩色卫衣运动外套，回到爸妈年轻时。</p>
+      </div>
+    </div>
+
+    <!-- 5. Modern formal -->
+    <div class="uniform-card">
+      <div class="uniform-media" data-zoom-group="style-modern">
+        <div class="uf-slide active"><img src="uniform/modern-1.jpg" alt="现代正式风格"></div>
+        <div class="uf-slide"><img src="uniform/modern-2.jpg" alt="现代正式风格 备选"></div>
+        <div class="uf-slide"><img src="uniform/modern-3.jpg" alt="现代正式风格 备选"></div>
+        <div class="uniform-dots">
+          <span class="uniform-dot active"></span>
+          <span class="uniform-dot"></span>
+          <span class="uniform-dot"></span>
+        </div>
+      </div>
+      <div class="uniform-info">
+        <h3 id="style-modern-name">现代正式</h3>
+        <p class="uniform-tag" id="style-modern-tag">简洁西装通勤衬衫，干净利落的当下感。</p>
+      </div>
+    </div>
+  </div>
+
+  <p class="uniform-foot" id="styles-foot">想要的风格不在这里？<span class="dot">·</span>告诉我们，按你的想象去拍。</p>
 </section>
 
 <!-- ====== 6. CTA ====== -->
@@ -1384,6 +1583,21 @@
       'product-3-fit-label': '适合',
       'product-3-fit': '日常纪念 / 个人化定制',
       'products-pillar': '三种形态共享同一个 NFC + 数字内容内核——「碰一碰」是跨产品的统一记忆点。',
+      'styles-eyebrow': '定拍风格 · SHOOT WARDROBE',
+      'styles-title': '不止学士服 · 风格定拍',
+      'styles-desc': '如果你需要我们派摄影师定拍，衣橱里还有几套别的——挑一种你想成为的样子，剩下的交给镜头。',
+      'style-bachelor-badge': '默认',
+      'style-bachelor-name': '学士服',
+      'style-bachelor-tag': '稳稳的毕业款，谁穿都不出错。',
+      'style-hongkong-name': '港式怀旧',
+      'style-hongkong-tag': '白衬衫格子裙，借一段港片青春。',
+      'style-british-name': '英伦学院风',
+      'style-british-tag': '深色西装外套配领带，老派书院的腔调。',
+      'style-retro80s-name': '80 年代复古',
+      'style-retro80s-tag': '彩色卫衣运动外套，回到爸妈年轻时。',
+      'style-modern-name': '现代正式',
+      'style-modern-tag': '简洁西装通勤衬衫，干净利落的当下感。',
+      'styles-foot': '想要的风格不在这里？告诉我们，按你的想象去拍。',
       'cta-title': '看到这里，你想做的是哪一件？',
       'cta-desc': '三条路径，按你的场景挑一条进来就行。',
       'cta-path1-q': '我想定制毕业 / 婚礼纪念册',
@@ -1489,6 +1703,21 @@
       'product-3-fit-label': 'For',
       'product-3-fit': 'Everyday keepsakes / Personal use',
       'products-pillar': 'All three forms share the same NFC + digital-content core — tapping is the unified memory cue across the whole family.',
+      'styles-eyebrow': 'SHOOT WARDROBE',
+      'styles-title': 'Beyond the bachelor\'s gown — pick a look',
+      'styles-desc': 'If you book one of our photographers for the shoot, there are a few other outfits in the wardrobe. Pick the version of yourself you want on camera; we\'ll handle the rest.',
+      'style-bachelor-badge': 'Default',
+      'style-bachelor-name': 'Bachelor\'s Gown',
+      'style-bachelor-tag': 'The classic graduation look — hard to go wrong.',
+      'style-hongkong-name': 'Hong Kong Retro',
+      'style-hongkong-tag': 'White shirts and plaid skirts — borrowed from a HK movie.',
+      'style-british-name': 'British Collegiate',
+      'style-british-tag': 'Dark blazer and tie — old-world boarding-school feel.',
+      'style-retro80s-name': '80s Throwback',
+      'style-retro80s-tag': 'Bright sweatshirts, sport jackets — back when our parents were young.',
+      'style-modern-name': 'Modern Formal',
+      'style-modern-tag': 'Clean suit or work shirt — sharp and contemporary.',
+      'styles-foot': 'Don\'t see the look you want? Tell us — we\'ll shoot to your imagination.',
       'cta-title': 'Which one fits you?',
       'cta-desc': 'Three paths — pick the one that matches your scenario.',
       'cta-path1-q': 'I want a custom graduation / wedding memory book',
@@ -1604,6 +1833,23 @@
           slides.forEach((s, k) => s.classList.toggle('active', k === i));
         }, 5000);
       }, mediaIdx * 800);
+    });
+  })();
+
+  // ===== Uniform / style carousels =====
+  (function () {
+    document.querySelectorAll('.uniform-media').forEach((media, mediaIdx) => {
+      const slides = media.querySelectorAll('.uf-slide');
+      const dots = media.querySelectorAll('.uniform-dot');
+      if (slides.length < 2) return;
+      let i = 0;
+      setTimeout(() => {
+        setInterval(() => {
+          i = (i + 1) % slides.length;
+          slides.forEach((s, k) => s.classList.toggle('active', k === i));
+          dots.forEach((d, k) => d.classList.toggle('active', k === i));
+        }, 4500);
+      }, 400 + mediaIdx * 700);
     });
   })();
 
