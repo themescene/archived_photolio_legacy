@@ -1463,6 +1463,16 @@ onMounted(() => {
   // 这里只处理「从卡片页『图文』入口正常进来的 ?preset=<id>&action=upload」分支。
   const presetFromQuery = route.query.preset as string | undefined
 
+  // NFC / preset 绑定模式每次进入都视为全新会话：清掉上一次绑定残留的
+  // savedShareId / reportData / rounds（这些会经 localStorage CACHE_KEY 持久化）。
+  // 否则连续绑定多张 NFC 时，PlayView.autoSaveShare 会命中旧 savedShareId 短路，
+  // 导致后续 NFC 被绑到上一张的 share_id（多卡指向同一匣子）。
+  // NFC 模式强制登录，本就不需要离线草稿恢复，安全。
+  if (presetFromQuery) {
+    reportStore.reset()
+    reportStore.initNewRound()
+  }
+
   if (route.query.action === 'upload') {
     // preset 模式下，未登录必须先登录再开始上传，避免内容绑到无主账号
     if (route.query.preset && !authStore.isLoggedIn) {
