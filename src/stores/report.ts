@@ -63,6 +63,11 @@ export const useReportStore = defineStore('report', () => {
   // 当前会话已保存的 share_id（防止 PlayView 多次 mount 重复保存）
   const savedShareId = ref<string | null>(null)
 
+  // 进行中的图片分析上传 Promise 集合
+  // 用途：generateReport 在构造请求体前等待所有上传完成，避免把 blob: URL
+  // 当作图片 URL 写入后端 share manifest（一旦写入永久破损，blob 跨页面失效）。
+  const _pendingImageAnalyses = new Set<Promise<unknown>>()
+
   // API基础URL（可配置）
   const apiBaseUrl = ref(API_BASE)
 
@@ -141,47 +146,56 @@ export const useReportStore = defineStore('report', () => {
 
   // 上传图片并获取AI分析
   const analyzeImage = async (file: File, thumbnailBlob?: Blob): Promise<ImageAnalysis> => {
-    const formData = new FormData()
-    formData.append('session_id', sessionId.value)
-    formData.append('image', file)
-    formData.append('lang', useLangStore().lang)
+    const _run = async (): Promise<ImageAnalysis> => {
+      const formData = new FormData()
+      formData.append('session_id', sessionId.value)
+      formData.append('image', file)
+      formData.append('lang', useLangStore().lang)
 
-    // 如果有缩略图，也上传
-    if (thumbnailBlob) {
-      formData.append('thumbnail', new File([thumbnailBlob], 'thumbnail.jpg', { type: 'image/jpeg' }))
-    }
-
-    const analyzeUrl = originalQuality.value ? `${apiBaseUrl.value}/analyze-image?original=true` : `${apiBaseUrl.value}/analyze-image`
-    const response = await fetch(analyzeUrl, {
-      method: 'POST',
-      body: formData
-    })
-
-    if (!response.ok) {
-      throw new Error(useLangStore().tf('report_img_analyze_failed_status', response.status))
-    }
-
-    const result = await response.json()
-    if (result.status === 'success' && result.data) {
-      const analysis: ImageAnalysis = {
-        description: result.data.description,
-        comment: result.data.comment,
-        memory_questions: result.data.memory_questions,
-        visual_tags: result.data.visual_tags,
-        ocr_text: result.data.ocr_text,
-        image_url: result.data.image_url,
-        thumbnail_url: result.data.thumbnail_url  // 保存缩略图URL
+      // 如果有缩略图，也上传
+      if (thumbnailBlob) {
+        formData.append('thumbnail', new File([thumbnailBlob], 'thumbnail.jpg', { type: 'image/jpeg' }))
       }
-      if (currentRound.value) {
-        currentRound.value.imageAnalysis = analysis
-        // 同时设置 image_urls 和 thumbnail_url 供后续使用
-        currentRound.value.image_urls = [result.data.image_url]
-        currentRound.value.thumbnail_url = result.data.thumbnail_url
+
+      const analyzeUrl = originalQuality.value ? `${apiBaseUrl.value}/analyze-image?original=true` : `${apiBaseUrl.value}/analyze-image`
+      const response = await fetch(analyzeUrl, {
+        method: 'POST',
+        body: formData
+      })
+
+      if (!response.ok) {
+        throw new Error(useLangStore().tf('report_img_analyze_failed_status', response.status))
       }
-      return analysis
-    } else {
-      throw new Error(result.message || useLangStore().t('report_img_analyze_failed'))
+
+      const result = await response.json()
+      if (result.status === 'success' && result.data) {
+        const analysis: ImageAnalysis = {
+          description: result.data.description,
+          comment: result.data.comment,
+          memory_questions: result.data.memory_questions,
+          visual_tags: result.data.visual_tags,
+          ocr_text: result.data.ocr_text,
+          image_url: result.data.image_url,
+          thumbnail_url: result.data.thumbnail_url  // 保存缩略图URL
+        }
+        if (currentRound.value) {
+          currentRound.value.imageAnalysis = analysis
+          // 同时设置 image_urls 和 thumbnail_url 供后续使用
+          currentRound.value.image_urls = [result.data.image_url]
+          currentRound.value.thumbnail_url = result.data.thumbnail_url
+        }
+        return analysis
+      } else {
+        throw new Error(result.message || useLangStore().t('report_img_analyze_failed'))
+      }
     }
+
+    // 注册到 in-flight 集合：generateReport 会等待所有挂起上传完成后再构造请求体，
+    // 防止用户在分析未结束时点完成 → 发送 blob: URL 给后端。
+    const p = _run()
+    _pendingImageAnalyses.add(p)
+    p.finally(() => { _pendingImageAnalyses.delete(p) })
+    return p
   }
 
   // ==================== Actions: API调用 ====================
@@ -259,6 +273,12 @@ export const useReportStore = defineStore('report', () => {
     }
   }
 
+  // 仅接受 http(s)/相对路径等"真"服务器 URL，blob:/data:/file: 一律视为失效
+  const _isServerUrl = (u: unknown): u is string => {
+    if (typeof u !== 'string' || !u) return false
+    return !u.startsWith('blob:') && !u.startsWith('data:') && !u.startsWith('file:')
+  }
+
   // 调用接口B：生成完整报告
   const generateReport = async (): Promise<AnnualReportData> => {
     if (rounds.value.length === 0) {
@@ -268,7 +288,13 @@ export const useReportStore = defineStore('report', () => {
     isProcessing.value = true
 
     try {
-      // 构建请求体 - 使用服务器URL而不是blob URL
+      // 等待所有进行中的图片分析上传完成（用户可能在 analyzeImage 仍在跑时点完成）。
+      // allSettled 而非 all：单张图分析失败不影响整体报告生成。
+      if (_pendingImageAnalyses.size > 0) {
+        await Promise.allSettled(Array.from(_pendingImageAnalyses))
+      }
+
+      // 构建请求体 - 严格只用服务器URL，永不发送 blob:/data: 给后端
       // 如果用户没有选择文风，使用'逻辑文本'（去除语气词的清理模式）
       const reportStyle = selectedStyle.value ?? '逻辑文本'
       const requestBody: Record<string, unknown> = {
@@ -278,15 +304,20 @@ export const useReportStore = defineStore('report', () => {
         ...(preferredTemplate.value ? { preferred_template: preferredTemplate.value } : {}),
         rounds: rounds.value.map((round) => ({
           round_index: round.round_index,
-          audio_url: round.audio_url || round.audioPreviewUrl || '',  // ✅ 优先使用服务器URL
+          // audio_url / image_url 都走严格校验：服务器 URL 才发，否则置空。
+          // 后端拿到空字符串会跳过该项，避免 share manifest 写入失效链接。
+          audio_url: _isServerUrl(round.audio_url) ? round.audio_url : '',
           asr_text: round.asr_text || '',
           audio_duration: round.audio_duration || 0,
-          images: round.image_tags?.map((tag, idx) => ({
-            image_index: idx,
-            image_url: round.image_urls?.[idx] || round.imagePreviewUrls?.[idx] || '',  // ✅ 优先使用服务器URL
-            ocr_text: tag.ocr_text || '',
-            visual_tags: tag.visual_tags || []
-          })) || []
+          images: (round.image_tags || []).map((tag, idx) => {
+            const url = round.image_urls?.[idx]
+            return {
+              image_index: idx,
+              image_url: _isServerUrl(url) ? url : '',
+              ocr_text: tag.ocr_text || '',
+              visual_tags: tag.visual_tags || []
+            }
+          }).filter((img) => img.image_url)  // 丢弃没拿到服务器 URL 的图（分析失败/被取消）
         }))
       }
 
