@@ -1271,13 +1271,11 @@ const handleFinish = async () => {
   // 报告已预生成（样式 tab 点击后自动生成）→ 直接用当前文字更新 episode body
   if (reportStore.reportData) {
     syncTextContent()  // 先同步 contenteditable 的最新内容
-    if (!textContent.value.trim()) {
-      errorMessage.value = '请先录入内容，或选择一个文风'
-      return
+    // 用户文字非空时覆盖 body；为空则保留 AI 生成的原 body（允许"只有图片"的画匣子）
+    if (textContent.value.trim()) {
+      const ep = findCurrentEp()
+      if (ep) ep.copywriting.body = textContent.value
     }
-    // 直接把当前文字写入已有报告的 body，不重新触发文风滤镜
-    const ep = findCurrentEp()
-    if (ep) ep.copywriting.body = textContent.value
     // 并行等待视频（若还在处理），然后跳转
     if (_additionalMediaUploadPromise.value) {
       isGenerating.value = true
@@ -1290,13 +1288,7 @@ const handleFinish = async () => {
     return
   }
 
-  // 报告尚未生成：兜底（用户直接打字/录音后未点任何文风 tab）
-  const hasText = !!textContent.value.trim()
-  if (!hasText) {
-    errorMessage.value = '请先录入内容，或选择一个文风'
-    return
-  }
-
+  // 报告尚未生成（用户直接点完成，没选过文风 tab）：允许仅凭媒体生成
   await _runGenerateAndNavigate()
 }
 

@@ -1,0 +1,21 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /uploads/
+Disallow: /share/
+Disallow: /play
+Disallow: /group/
+Disallow: /nfc-video
+Disallow: /couplet-game
+Disallow: /couplet/
+
+# 主要爬虫单独声明，避免某些必应/百度变体识别问题
+User-agent: bingbot
+Allow: /
+Allow: /favicon.ico
+Allow: /about.html
+
+User-agent: Googlebot
+Allow: /
+
+Sitemap: https://pian-yu.com/sitemap.xml
