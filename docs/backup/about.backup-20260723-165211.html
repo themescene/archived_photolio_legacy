@@ -1,0 +1,1988 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>关于画匣子 Photolio — 多人共创回忆录 · NFC 碰一碰相册</title>
+<meta name="description" content="画匣子 Photolio 是一个多人共创的回忆录工具：朋友、同学、家人各自上传照片、写下心声，AI 整理成一段有温度的回忆；配合 NFC 碰一碰精装相册、冰箱贴、钥匙扣，把记忆从手机带回手上。">
+<meta name="keywords" content="画匣子,Photolio,多人共创,回忆录,NFC,碰一碰,精装相册,AI 写作,冰箱贴,钥匙扣,共享记忆">
+<meta name="application-name" content="Photolio">
+<meta name="author" content="Photolio">
+<link rel="canonical" href="https://pian-yu.com/about.html">
+
+<!-- Icons：必应等爬虫优先认带 sizes 的 link，否则掉回默认图标 -->
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="icon" type="image/x-icon" sizes="256x256" href="/favicon.ico">
+<link rel="shortcut icon" href="/favicon.ico">
+<link rel="apple-touch-icon" href="/favicon.ico">
+<meta name="msapplication-TileImage" content="/favicon.ico">
+<meta name="msapplication-TileColor" content="#3D2E1F">
+<meta name="theme-color" content="#3D2E1F">
+
+<!-- Open Graph -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Photolio 画匣子">
+<meta property="og:title" content="关于画匣子 Photolio — 多人共创回忆录">
+<meta property="og:description" content="朋友、同学、家人各自上传照片和心声，AI 整理成一段有温度的回忆；配合 NFC 碰一碰相册，把记忆从手机带回手上。">
+<meta property="og:url" content="https://pian-yu.com/about.html">
+<meta property="og:image" content="https://pian-yu.com/favicon.ico">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:locale:alternate" content="en_US">
+
+<!-- Twitter Card -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="关于画匣子 Photolio — 多人共创回忆录">
+<meta name="twitter:description" content="朋友、同学、家人各自上传照片和心声，AI 整理成一段有温度的回忆。">
+<meta name="twitter:image" content="https://pian-yu.com/favicon.ico">
+
+<!-- Schema.org Organization + WebPage 复合结构，帮助搜索引擎识别品牌 -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "name": "Photolio",
+      "alternateName": ["画匣子", "Photolio 画匣子"],
+      "url": "https://pian-yu.com/",
+      "logo": "https://pian-yu.com/favicon.ico",
+      "description": "多人共创回忆录与 NFC 碰一碰相册"
+    },
+    {
+      "@type": "WebPage",
+      "name": "关于画匣子 Photolio",
+      "url": "https://pian-yu.com/about.html",
+      "inLanguage": ["zh-CN", "en-US"],
+      "description": "画匣子 Photolio 项目背景、产品形态与服务流程介绍。"
+    }
+  ]
+}
+</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&family=Noto+Sans+SC:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --cream: #F7F3EE;
+    --warm-white: #FDFBF8;
+    --sand: #E8E0D4;
+    --caramel: #C4A882;
+    --deep-brown: #3D2E1F;
+    --medium-brown: #6B5744;
+    --soft-brown: #8B7A68;
+    --coral-accent: #D4836B;
+    --sage: #8B9A7E;
+    --text-primary: #2C2218;
+    --text-secondary: #6B5F52;
+    --text-light: #9B8E7F;
+    --divider: #E0D6C8;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; font-size: 16px; scroll-padding-top: 70px; }
+
+  body {
+    font-family: 'Noto Sans SC', sans-serif;
+    background: var(--cream);
+    color: var(--text-primary);
+    line-height: 1.8;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ===== NAV ===== */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    background: rgba(247, 243, 238, 0.92);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--divider);
+  }
+  nav .nav-inner {
+    max-width: 1000px; margin: 0 auto; padding: 16px 32px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .logo-text {
+    font-family: 'Noto Serif SC', serif; font-weight: 700;
+    font-size: 1.1rem; color: var(--deep-brown); letter-spacing: 0.08em;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .logo-cn {
+    height: 22px;
+    width: auto;
+  }
+  #logo-main {
+    font-family: 'Noto Serif SC', serif; font-weight: 700;
+    font-size: 1.1rem; color: var(--deep-brown); letter-spacing: 0.08em;
+  }
+  .logo-text .logo-sub {
+    font-weight: 400; font-size: 0.72rem; color: var(--text-light);
+    letter-spacing: 0.14em; font-family: 'Noto Sans SC', sans-serif;
+    text-transform: uppercase;
+  }
+  .nav-links { display: flex; gap: 28px; list-style: none; }
+  .nav-links a {
+    text-decoration: none; color: var(--text-secondary);
+    font-size: 0.85rem; font-weight: 400; transition: color 0.2s;
+  }
+  .nav-links a:hover { color: var(--deep-brown); }
+
+  /* ===== SHARED ===== */
+  .container { max-width: 800px; margin: 0 auto; padding: 0 32px; }
+  .section-divider { width: 40px; height: 1px; background: var(--caramel); margin: 80px auto; }
+
+  .section-title {
+    font-family: 'Noto Serif SC', serif; font-size: 1.6rem;
+    font-weight: 600; color: var(--deep-brown);
+    margin-bottom: 20px; text-align: center;
+  }
+  .section-desc {
+    font-size: 0.95rem; color: var(--text-secondary); line-height: 2;
+    text-align: center; max-width: 580px; margin: 0 auto 48px; font-weight: 300;
+  }
+
+  /* ===== 1. HERO ===== */
+  .hero {
+    padding: 160px 32px 80px; max-width: 800px;
+    margin: 0 auto; text-align: center;
+  }
+  .hero-label {
+    font-size: 0.75rem; letter-spacing: 0.25em; text-transform: uppercase;
+    color: var(--caramel); font-weight: 500; margin-bottom: 24px;
+    opacity: 0; animation: fadeUp 0.8s ease 0.2s forwards;
+  }
+  .hero h1 {
+    font-family: 'Noto Serif SC', serif; font-size: 2.6rem; font-weight: 700;
+    color: var(--deep-brown); line-height: 1.4; margin-bottom: 24px;
+    opacity: 0; animation: fadeUp 0.8s ease 0.4s forwards;
+  }
+  .hero-subtitle {
+    font-size: 1.05rem; color: var(--text-secondary); line-height: 1.9;
+    max-width: 560px; margin: 0 auto; font-weight: 300;
+    opacity: 0; animation: fadeUp 0.8s ease 0.6s forwards;
+  }
+
+  /* ===== CTA ===== */
+  .cta-section {
+    text-align: center; padding: 80px 32px 40px;
+    max-width: 800px; margin: 0 auto;
+  }
+  .cta-section h2 {
+    font-family: 'Noto Serif SC', serif; font-size: 1.8rem;
+    font-weight: 600; color: var(--deep-brown); margin-bottom: 12px;
+  }
+  .cta-section > p {
+    font-size: 0.95rem; color: var(--text-secondary);
+    margin-bottom: 36px; font-weight: 300;
+  }
+  .cta-button {
+    display: inline-block; padding: 14px 44px;
+    background: var(--deep-brown); color: var(--cream);
+    font-size: 0.9rem; font-weight: 500; border-radius: 8px;
+    text-decoration: none; letter-spacing: 0.05em;
+    transition: all 0.3s ease; border: none; cursor: pointer;
+  }
+  .cta-button:hover {
+    background: var(--medium-brown); transform: translateY(-2px);
+    box-shadow: 0 6px 24px rgba(61, 46, 31, 0.15);
+  }
+
+  /* ===== CONTACT ICONS ===== */
+  .contact-row {
+    display: flex; justify-content: center; gap: 28px; margin-top: 32px;
+  }
+  .contact-icon-btn {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    text-decoration: none; cursor: pointer; border: none; background: none;
+    font-family: 'Noto Sans SC', sans-serif;
+  }
+  .contact-icon-btn .icon-circle {
+    width: 48px; height: 48px; border-radius: 50%;
+    background: var(--warm-white); border: 1px solid var(--divider);
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.3s ease;
+  }
+  .contact-icon-btn:hover .icon-circle {
+    border-color: var(--caramel); transform: translateY(-3px);
+    box-shadow: 0 6px 20px rgba(61, 46, 31, 0.08);
+  }
+  .contact-icon-btn .icon-circle svg {
+    width: 22px; height: 22px; fill: var(--medium-brown); transition: fill 0.2s;
+  }
+  .contact-icon-btn:hover .icon-circle svg { fill: var(--deep-brown); }
+  .contact-icon-btn .icon-label {
+    font-size: 0.72rem; color: var(--text-light); font-weight: 400;
+  }
+
+  /* ===== WECHAT MODAL ===== */
+  .wechat-modal-content { text-align: center; padding: 16px 0; }
+  .wechat-id {
+    display: inline-flex; align-items: center; gap: 12px;
+    background: var(--cream); border: 1px solid var(--divider);
+    border-radius: 8px; padding: 12px 20px; margin: 20px 0;
+  }
+  .wechat-id .id-text {
+    font-size: 1.1rem; font-weight: 600; color: var(--deep-brown);
+    letter-spacing: 0.03em; font-family: monospace;
+  }
+  .copy-btn {
+    padding: 6px 16px; background: var(--deep-brown); color: var(--cream);
+    border: none; border-radius: 6px; font-size: 0.8rem; cursor: pointer;
+    font-family: 'Noto Sans SC', sans-serif; transition: all 0.2s;
+  }
+  .copy-btn:hover { background: var(--medium-brown); }
+  .copy-btn.copied { background: var(--sage); }
+  .wechat-hint { font-size: 0.8rem; color: var(--text-light); margin-top: 8px; }
+
+  /* ===== FOOTER ===== */
+  footer {
+    border-top: 1px solid var(--divider); padding: 40px 32px;
+    max-width: 1000px; margin: 0 auto;
+  }
+  .footer-inner {
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .footer-left { font-size: 0.78rem; color: var(--text-light); font-weight: 300; }
+  .footer-links { display: flex; gap: 24px; list-style: none; }
+  .footer-links a {
+    font-size: 0.78rem; color: var(--text-light);
+    text-decoration: none; transition: color 0.2s;
+  }
+  .footer-links a:hover { color: var(--deep-brown); }
+
+  /* ===== MODAL ===== */
+  .modal-overlay {
+    display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(44, 34, 24, 0.5); backdrop-filter: blur(4px);
+    z-index: 1000; justify-content: center; align-items: center; padding: 32px;
+  }
+  .modal-overlay.active { display: flex; }
+  .modal {
+    background: var(--warm-white); border-radius: 16px;
+    max-width: 640px; width: 100%; max-height: 80vh;
+    overflow-y: auto; padding: 48px; position: relative;
+    box-shadow: 0 24px 64px rgba(44, 34, 24, 0.15);
+  }
+  .modal-sm { max-width: 420px; }
+  .modal-close {
+    position: absolute; top: 20px; right: 20px;
+    width: 32px; height: 32px; border: none;
+    background: var(--sand); border-radius: 50%; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1rem; color: var(--text-secondary); transition: background 0.2s;
+  }
+  .modal-close:hover { background: var(--caramel); color: white; }
+  .modal h2 {
+    font-family: 'Noto Serif SC', serif; font-size: 1.4rem;
+    font-weight: 600; color: var(--deep-brown); margin-bottom: 8px;
+  }
+  .modal .updated { font-size: 0.75rem; color: var(--text-light); margin-bottom: 28px; }
+  .modal h3 {
+    font-size: 0.95rem; font-weight: 600; color: var(--deep-brown);
+    margin-top: 24px; margin-bottom: 8px;
+  }
+  .modal p, .modal li {
+    font-size: 0.85rem; color: var(--text-secondary);
+    line-height: 1.8; font-weight: 300;
+  }
+  .modal ul { padding-left: 20px; margin-top: 8px; }
+  .modal li { margin-bottom: 4px; }
+
+  /* ===== PRODUCT IMAGES ===== */
+  .hero-image {
+    margin-top: 48px;
+    opacity: 0; animation: fadeUp 0.8s ease 0.8s forwards;
+  }
+  .hero-image img {
+    width: 100%;
+    border-radius: 16px;
+    box-shadow: 0 16px 48px rgba(61, 46, 31, 0.12);
+  }
+
+  /* ===== HERO CAROUSEL ===== */
+  .hero-carousel {
+    position: relative;
+    margin-top: 48px;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 16px 48px rgba(61, 46, 31, 0.12);
+    opacity: 0; animation: fadeUp 0.8s ease 0.8s forwards;
+    aspect-ratio: 16 / 10;
+    background: var(--sand);
+    cursor: zoom-in;
+  }
+  .hero-carousel .slides {
+    position: absolute; inset: 0;
+  }
+  .hero-carousel .slide {
+    position: absolute; inset: 0;
+    opacity: 0; transition: opacity 0.9s ease;
+  }
+  .hero-carousel .slide.active { opacity: 1; }
+  .hero-carousel .slide img {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+  }
+  .hero-dots {
+    position: absolute; left: 0; right: 0; bottom: 18px;
+    display: flex; justify-content: center; gap: 10px; z-index: 2;
+  }
+  .hero-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: rgba(255, 255, 255, 0.55);
+    border: none; padding: 0; cursor: pointer;
+    transition: background 0.3s ease, transform 0.3s ease;
+  }
+  .hero-dot.active {
+    background: var(--coral-accent);
+    transform: scale(1.3);
+  }
+
+  /* ===== TRUST BAR (anchor strip) ===== */
+  .trust-bar {
+    background: var(--sand);
+    padding: 32px 32px;
+  }
+  .trust-bar-inner {
+    max-width: 900px; margin: 0 auto;
+    display: grid; grid-template-columns: 1fr 1px 1fr 1px 1fr;
+    gap: 24px; align-items: center;
+  }
+  .trust-bar-divider {
+    width: 1px; height: 60px; background: var(--caramel); opacity: 0.45;
+  }
+  .trust-bar-item {
+    text-align: center;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  .trust-bar-item .t-logo {
+    width: 42px; height: 42px;
+    margin-bottom: 12px;
+    object-fit: contain;
+    opacity: 0.5;
+    /* yin-yang: thin marks = dark, big bg block = transparent.
+       multiply alone drops a white bg into the page color.
+       Logos whose source has a *dark* bg need invert first so the
+       big block becomes white and gets dropped by multiply. */
+    mix-blend-mode: multiply;
+  }
+  /* These two SVGs ship with a dark background + white content,
+     so they must be inverted before multiply takes the bg out. */
+  .trust-bar-item .t-logo[src*="miracleplus"],
+  .trust-bar-item .t-logo[src*="beijinglanguageuniversity"] {
+    filter: invert(1);
+  }
+  .trust-bar-item .t-up {
+    font-family: 'Noto Serif SC', serif;
+    font-size: 1rem; font-weight: 500;
+    color: var(--deep-brown);
+    margin-bottom: 6px;
+  }
+  .trust-bar-item .t-down {
+    font-size: 0.7rem; font-weight: 300;
+    color: var(--text-light);
+    letter-spacing: 0.18em;
+  }
+
+  /* ===== SCENARIO CARDS ===== */
+  .scenario-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px;
+  }
+  .scenario-card {
+    padding: 32px 26px; background: var(--warm-white);
+    border-radius: 10px; border: 1px solid var(--divider);
+    transition: all 0.3s ease;
+  }
+  .scenario-card:hover {
+    border-color: var(--caramel);
+    transform: translateY(-3px);
+    box-shadow: 0 10px 28px rgba(61, 46, 31, 0.06);
+  }
+  .scenario-card .s-icon {
+    width: 32px; height: 32px; margin-bottom: 14px; color: var(--caramel);
+  }
+  .scenario-card h3 {
+    font-size: 1rem; font-weight: 600;
+    color: var(--deep-brown); margin-bottom: 8px;
+  }
+  .scenario-card p {
+    font-size: 0.85rem; color: var(--text-light);
+    line-height: 1.75; font-weight: 300;
+  }
+
+  /* ===== TIMELINE (服务流程 × 使用场景) ===== */
+  .timeline { max-width: 960px; margin: 0 auto; padding: 0 32px; }
+  .timeline-node {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 56px; align-items: center;
+    margin-bottom: 80px;
+  }
+  .timeline-node:last-child { margin-bottom: 0; }
+  .timeline-node.reverse .t-text { order: 2; }
+  .timeline-node.reverse .t-image { order: 1; }
+  .t-step {
+    display: inline-block;
+    font-family: 'Noto Serif SC', serif;
+    font-size: 0.72rem; letter-spacing: 0.28em;
+    color: var(--caramel); font-weight: 500;
+    margin-bottom: 14px; text-transform: uppercase;
+  }
+  .t-text h3 {
+    font-family: 'Noto Serif SC', serif;
+    font-size: 1.5rem; font-weight: 600;
+    color: var(--deep-brown);
+    margin-bottom: 18px; line-height: 1.4;
+  }
+  .t-text p {
+    font-size: 0.95rem; color: var(--text-secondary);
+    line-height: 2; font-weight: 300;
+  }
+  .t-tags {
+    margin-top: 18px;
+    display: flex; flex-wrap: wrap; gap: 6px 14px;
+    font-size: 0.78rem; color: var(--text-light);
+    letter-spacing: 0.05em; font-weight: 300;
+  }
+  .t-tags .tag-dot { color: var(--caramel); margin: 0 2px; }
+  .t-image img {
+    width: 100%; border-radius: 12px;
+    box-shadow: 0 10px 32px rgba(61, 46, 31, 0.10);
+    aspect-ratio: 4 / 3; object-fit: cover;
+  }
+
+  /* ===== REVIEWS (模拟评论区) ===== */
+  .reviews-scroll {
+    display: flex; gap: 20px;
+    overflow-x: auto; overflow-y: hidden;
+    padding: 8px 32px 24px;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+    justify-content: safe center;
+  }
+  .reviews-scroll::-webkit-scrollbar { height: 6px; }
+  .reviews-scroll::-webkit-scrollbar-thumb { background: var(--sand); border-radius: 3px; }
+  .review-card {
+    flex: 0 0 320px;
+    background: var(--warm-white);
+    border: 1px solid var(--divider);
+    border-radius: 12px;
+    padding: 24px 22px;
+    scroll-snap-align: start;
+    display: flex; flex-direction: column;
+  }
+  .review-head {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 6px;
+  }
+  .review-avatar {
+    display: flex; align-items: center; gap: 10px;
+  }
+  .avatar-circle {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: var(--sand); color: var(--medium-brown);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Noto Serif SC', serif; font-size: 0.85rem; font-weight: 600;
+  }
+  .avatar-name {
+    font-size: 0.78rem; color: var(--text-light); font-weight: 400;
+  }
+  .review-stars { font-size: 0.78rem; color: var(--caramel); letter-spacing: 0.05em; }
+  .review-tag {
+    display: inline-block; font-size: 0.7rem;
+    color: var(--medium-brown); background: var(--cream);
+    padding: 3px 10px; border-radius: 12px;
+    margin-bottom: 14px; align-self: flex-start;
+    letter-spacing: 0.04em;
+  }
+  .review-body {
+    font-size: 0.86rem; color: var(--text-primary);
+    line-height: 1.85; font-weight: 300;
+    margin-bottom: 14px;
+  }
+  .review-img {
+    width: 100%; aspect-ratio: 4 / 3;
+    object-fit: cover; border-radius: 8px;
+    margin-bottom: 8px;
+  }
+  .review-reply {
+    margin-top: auto; padding-top: 14px;
+    border-top: 1px dashed var(--divider);
+    font-size: 0.76rem; color: var(--text-light);
+    line-height: 1.75; font-weight: 300;
+  }
+  .review-reply strong {
+    color: var(--medium-brown); font-weight: 500;
+  }
+
+  /* ===== PRODUCT FAMILY ===== */
+  .product-family {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px;
+  }
+  .product-card {
+    background: var(--warm-white);
+    border: 1px solid var(--divider);
+    border-radius: 14px; overflow: hidden;
+    transition: all 0.3s ease;
+    display: flex; flex-direction: column;
+  }
+  .product-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 36px rgba(61, 46, 31, 0.08);
+    border-color: var(--caramel);
+  }
+  .product-media {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    background: var(--sand);
+    cursor: zoom-in;
+  }
+  .product-media .pm-slide {
+    position: absolute; inset: 0;
+    opacity: 0; transition: opacity 1.2s ease;
+  }
+  .product-media .pm-slide.active { opacity: 1; }
+  .product-media .pm-slide img {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+    transform: scale(1.04);
+    transition: transform 5s ease-out;
+  }
+  .product-media .pm-slide.active img {
+    transform: scale(1.12);
+  }
+  .product-info { padding: 22px 20px 24px; }
+  .product-info h3 {
+    font-family: 'Noto Serif SC', serif;
+    font-size: 1.15rem; font-weight: 600;
+    color: var(--deep-brown); margin-bottom: 8px;
+  }
+  .product-tagline {
+    font-size: 0.88rem; color: var(--text-secondary);
+    line-height: 1.7; font-weight: 300; margin-bottom: 14px;
+  }
+  .product-fit {
+    font-size: 0.74rem; color: var(--text-light);
+    letter-spacing: 0.05em; font-weight: 300;
+    padding-top: 12px; border-top: 1px solid var(--divider);
+  }
+  .product-fit-label {
+    color: var(--caramel); font-weight: 500;
+    margin-right: 8px; letter-spacing: 0.15em;
+  }
+
+  .nfc-pillar {
+    text-align: center; max-width: 540px;
+    margin: 44px auto 0;
+    font-size: 0.85rem; color: var(--text-secondary);
+    font-weight: 300; line-height: 1.9;
+    padding: 18px 28px;
+    background: var(--cream); border-radius: 24px;
+  }
+
+  /* ===== UNIFORM / STYLE WARDROBE ===== */
+  .uniform-eyebrow {
+    text-align: center;
+    font-size: 0.72rem; letter-spacing: 0.28em; text-transform: uppercase;
+    color: var(--caramel); font-weight: 500;
+    margin-bottom: 14px;
+  }
+  .uniform-shelf {
+    display: flex; gap: 18px;
+    overflow-x: auto; overflow-y: hidden;
+    padding: 10px 32px 24px;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+    justify-content: safe center;
+  }
+  .uniform-shelf::-webkit-scrollbar { height: 6px; }
+  .uniform-shelf::-webkit-scrollbar-thumb { background: var(--sand); border-radius: 3px; }
+
+  .uniform-card {
+    flex: 0 0 220px;
+    background: var(--warm-white);
+    border: 1px solid var(--divider);
+    border-radius: 14px;
+    overflow: hidden;
+    scroll-snap-align: start;
+    display: flex; flex-direction: column;
+    transition: all 0.3s ease;
+    position: relative;
+  }
+  .uniform-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 32px rgba(61, 46, 31, 0.10);
+    border-color: var(--caramel);
+  }
+  .uniform-card.is-default {
+    border-color: var(--caramel);
+    box-shadow: 0 6px 20px rgba(196, 168, 130, 0.18);
+  }
+  .uniform-badge {
+    position: absolute; top: 12px; left: 12px; z-index: 3;
+    background: var(--deep-brown); color: var(--cream);
+    font-size: 0.65rem; letter-spacing: 0.2em; text-transform: uppercase;
+    font-weight: 500;
+    padding: 4px 10px; border-radius: 999px;
+  }
+  .uniform-media {
+    position: relative;
+    aspect-ratio: 3 / 4;
+    overflow: hidden;
+    background: var(--sand);
+    cursor: zoom-in;
+  }
+  .uniform-media .uf-slide {
+    position: absolute; inset: 0;
+    opacity: 0; transition: opacity 1.0s ease;
+    pointer-events: none;
+  }
+  .uniform-media .uf-slide.active { opacity: 1; pointer-events: auto; }
+  .uniform-media .uf-slide img {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+    transform: scale(1.03);
+    transition: transform 6s ease-out;
+  }
+  .uniform-media .uf-slide.active img {
+    transform: scale(1.10);
+  }
+  .uniform-dots {
+    position: absolute; left: 0; right: 0; bottom: 10px;
+    display: flex; justify-content: center; gap: 6px; z-index: 2;
+  }
+  .uniform-dot {
+    width: 5px; height: 5px; border-radius: 50%;
+    background: rgba(255, 255, 255, 0.55);
+    transition: background 0.3s ease, transform 0.3s ease;
+  }
+  .uniform-dot.active {
+    background: var(--coral-accent);
+    transform: scale(1.4);
+  }
+
+  .uniform-info {
+    padding: 16px 18px 20px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .uniform-info h3 {
+    font-family: 'Noto Serif SC', serif;
+    font-size: 1rem; font-weight: 600;
+    color: var(--deep-brown);
+    letter-spacing: 0.02em;
+  }
+  .uniform-tag {
+    font-size: 0.78rem; color: var(--text-light);
+    line-height: 1.65; font-weight: 300;
+  }
+
+  .uniform-foot {
+    text-align: center; max-width: 540px;
+    margin: 30px auto 0;
+    font-size: 0.8rem; color: var(--text-light);
+    font-weight: 300; line-height: 1.85;
+    letter-spacing: 0.02em;
+  }
+  .uniform-foot .dot { color: var(--caramel); margin: 0 8px; }
+
+  /* ===== CTA paths ===== */
+  .cta-paths {
+    max-width: 1000px; margin: 44px auto 0;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+  }
+  .cta-path {
+    background: var(--warm-white);
+    border: 1px solid var(--divider);
+    border-radius: 16px;
+    padding: 32px 28px;
+    text-decoration: none; color: inherit;
+    transition: all 0.3s ease;
+    text-align: left;
+    cursor: pointer;
+    display: flex; flex-direction: column;
+    font-family: 'Noto Sans SC', sans-serif;
+    min-height: 200px;
+    position: relative;
+    overflow: hidden;
+  }
+  .cta-path::before {
+    content: "";
+    position: absolute;
+    top: -40px; right: -40px;
+    width: 120px; height: 120px;
+    border-radius: 50%;
+    background: var(--cream);
+    opacity: 0.6;
+    transition: transform 0.4s ease, background 0.4s ease;
+  }
+  .cta-path:hover::before {
+    transform: scale(1.4);
+    background: rgba(196, 168, 130, 0.18);
+  }
+  .cta-path:hover {
+    border-color: var(--caramel);
+    transform: translateY(-4px);
+    box-shadow: 0 14px 36px rgba(61, 46, 31, 0.10);
+  }
+  .cta-path .p-icon {
+    width: 38px; height: 38px;
+    color: var(--caramel);
+    margin-bottom: 18px;
+    position: relative; z-index: 1;
+  }
+  .cta-path .p-q {
+    font-size: 1.05rem; font-weight: 500;
+    color: var(--deep-brown); line-height: 1.55;
+    margin-bottom: auto;
+    padding-bottom: 22px;
+    position: relative; z-index: 1;
+  }
+  .cta-path .p-a {
+    font-size: 0.95rem; color: var(--deep-brown);
+    letter-spacing: 0.04em; font-weight: 600;
+    display: inline-flex; align-items: center; gap: 10px;
+    padding-top: 18px;
+    border-top: 1px solid var(--divider);
+    position: relative; z-index: 1;
+  }
+  .cta-path .p-a svg {
+    width: 18px; height: 18px;
+    transition: transform 0.25s ease;
+  }
+  .cta-path:hover .p-a svg { transform: translateX(6px); }
+  .cta-path:hover .p-a { color: var(--coral-accent); }
+
+  .contact-row.highlight .contact-icon-btn .icon-circle {
+    animation: pulseStrong 0.7s ease 1, shakeWiggle 0.55s ease-in-out 1;
+  }
+  .contact-row.highlight .contact-icon-btn:nth-child(2) .icon-circle { animation-delay: 0.08s, 0.08s; }
+  .contact-row.highlight .contact-icon-btn:nth-child(3) .icon-circle { animation-delay: 0.16s, 0.16s; }
+  .contact-row.highlight .contact-icon-btn:nth-child(4) .icon-circle { animation-delay: 0.24s, 0.24s; }
+  @keyframes pulseStrong {
+    0%   { box-shadow: 0 0 0 0 rgba(214, 122, 75, 0.55); border-color: var(--caramel); transform: scale(1); }
+    40%  { box-shadow: 0 0 0 14px rgba(214, 122, 75, 0.0); border-color: var(--coral-accent); transform: scale(1.14); }
+    100% { box-shadow: 0 0 0 0 rgba(214, 122, 75, 0); border-color: var(--divider); transform: scale(1); }
+  }
+  @keyframes shakeWiggle {
+    0%, 100% { translate: 0 0; }
+    20%      { translate: -3px -2px; }
+    40%      { translate: 3px -2px; }
+    60%      { translate: -2px 1px; }
+    80%      { translate: 2px 1px; }
+  }
+
+  /* ===== LIGHTBOX ===== */
+  [data-zoom], [data-zoom-group] img { cursor: zoom-in; }
+  .hero-dots, .hero-dot { cursor: pointer; }
+  .lightbox {
+    display: none;
+    position: fixed; inset: 0;
+    z-index: 2000;
+    background: rgba(20, 14, 8, 0.78);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    align-items: center; justify-content: center;
+    padding: 56px 72px;
+    animation: lbFade 0.25s ease;
+  }
+  .lightbox.active { display: flex; }
+  @keyframes lbFade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  .lightbox-img {
+    max-width: 100%; max-height: 100%;
+    border-radius: 12px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.4);
+    object-fit: contain;
+    user-select: none;
+  }
+  .lightbox-btn {
+    position: absolute;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    color: #fff;
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.2s ease, transform 0.2s ease;
+  }
+  .lightbox-btn:hover {
+    background: rgba(255, 255, 255, 0.22);
+    transform: scale(1.06);
+  }
+  .lightbox-btn svg {
+    width: 22px; height: 22px;
+    stroke: currentColor; fill: none;
+    stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+  }
+  .lightbox-close {
+    top: 24px; right: 24px;
+    width: 44px; height: 44px;
+  }
+  .lightbox-prev, .lightbox-next {
+    top: 50%; transform: translateY(-50%);
+    width: 52px; height: 52px;
+  }
+  .lightbox-prev { left: 24px; }
+  .lightbox-next { right: 24px; }
+  .lightbox-prev:hover, .lightbox-next:hover { transform: translateY(-50%) scale(1.06); }
+  .lightbox-counter {
+    position: absolute; bottom: 24px; left: 50%;
+    transform: translateX(-50%);
+    color: rgba(255, 255, 255, 0.8);
+    font-size: 0.85rem; font-weight: 300;
+    letter-spacing: 0.1em;
+  }
+  .lightbox[data-single="true"] .lightbox-prev,
+  .lightbox[data-single="true"] .lightbox-next,
+  .lightbox[data-single="true"] .lightbox-counter { display: none; }
+
+  /* ===== ANIMATIONS ===== */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .fade-in {
+    opacity: 0; transform: translateY(16px);
+    transition: opacity 0.6s ease, transform 0.6s ease;
+  }
+  .fade-in.visible { opacity: 1; transform: translateY(0); }
+
+  /* ===== LANG TOGGLE ===== */
+  .lang-toggle {
+    background: none; border: 1px solid var(--caramel);
+    color: var(--medium-brown); font-family: 'Noto Sans SC', sans-serif;
+    font-size: 0.75rem; font-weight: 500; letter-spacing: 0.12em;
+    padding: 5px 14px; border-radius: 20px; cursor: pointer;
+    transition: all 0.2s ease; flex-shrink: 0;
+  }
+  .lang-toggle:hover {
+    background: var(--caramel); color: white;
+  }
+
+  /* ===== RESPONSIVE ===== */
+  @media (max-width: 768px) {
+    .hero { padding: 130px 24px 60px; }
+    .hero h1 { font-size: 1.8rem; }
+    .container { padding: 0 24px; }
+    .nav-links { display: none; }
+    .footer-inner { flex-direction: column; gap: 16px; text-align: center; }
+    .modal { padding: 32px 24px; }
+    .contact-row { gap: 20px; }
+    .section-divider { margin: 60px auto; }
+    .hero-image img { border-radius: 12px; }
+    .trust-bar { padding: 22px 16px; }
+    .trust-bar-inner {
+      grid-template-columns: 1fr; gap: 20px;
+    }
+    .trust-bar-divider { display: none; }
+    .trust-bar-item .t-logo { width: 36px; height: 36px; }
+    .timeline { padding: 0 24px; }
+    .timeline-node {
+      grid-template-columns: 1fr; gap: 24px; margin-bottom: 56px;
+    }
+    .timeline-node.reverse .t-text { order: 1; }
+    .timeline-node.reverse .t-image { order: 2; }
+    .t-text h3 { font-size: 1.25rem; }
+    .scenario-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
+    .scenario-card { padding: 22px 18px; }
+    .reviews-scroll { padding: 8px 16px 20px; }
+    .review-card { flex: 0 0 280px; }
+    .product-family { grid-template-columns: 1fr; gap: 16px; }
+    .uniform-shelf { padding: 8px 16px 20px; gap: 14px; }
+    .uniform-card { flex: 0 0 180px; }
+    .uniform-info { padding: 14px 14px 18px; }
+    .uniform-info h3 { font-size: 0.95rem; }
+    .uniform-tag { font-size: 0.74rem; }
+    .uniform-foot { font-size: 0.76rem; padding: 0 24px; }
+    .cta-paths { grid-template-columns: 1fr; gap: 14px; }
+    .cta-path { min-height: 0; padding: 24px 22px; }
+    .cta-path .p-icon { width: 32px; height: 32px; margin-bottom: 14px; }
+    .cta-path .p-q { font-size: 0.98rem; padding-bottom: 16px; }
+    .cta-path .p-a { padding-top: 14px; font-size: 0.9rem; }
+    .lightbox { padding: 48px 16px; }
+    .lightbox-close { top: 14px; right: 14px; width: 40px; height: 40px; }
+    .lightbox-prev, .lightbox-next { width: 44px; height: 44px; }
+    .lightbox-prev { left: 8px; }
+    .lightbox-next { right: 8px; }
+  }
+  /* Landscape phones / small tablets: keep 3-up CTA but compact */
+  @media (max-width: 900px) and (min-width: 600px) and (orientation: landscape) {
+    .cta-paths { grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .cta-path { min-height: 0; padding: 20px 18px; }
+    .cta-path .p-icon { width: 28px; height: 28px; margin-bottom: 12px; }
+    .cta-path .p-q { font-size: 0.9rem; padding-bottom: 14px; }
+    .cta-path .p-a { font-size: 0.85rem; padding-top: 12px; gap: 6px; }
+    .scenario-grid { grid-template-columns: repeat(4, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-inner">
+    <div class="logo-text">
+      <svg id="logo-svg" class="logo-cn" viewBox="55 72 608 252" xmlns="http://www.w3.org/2000/svg">
+        <path fill="#3d2e1f" d="M80.13,74.95h175.92v21.95H80.13v-21.95ZM84,321.46v-187.28h21.69v165.33h111.7c3.7,0,6.89-1.33,9.6-4.05,2.67-2.67,4.05-5.98,4.05-9.86v-151.73h21.95v151.73c0,6.5-1.64,12.44-4.86,17.91-3.23,5.47-7.53,9.81-12.91,13.04-5.38,3.23-11.32,4.86-17.78,4.86H84v.04ZM118.18,119.42h100.33v131.71c0,8.69-3.1,16.23-9.3,22.51-6.2,6.28-13.77,9.47-22.64,9.47h-68.35V119.42h-.04ZM157.39,171.37v-30h-17.22v30h17.22ZM157.39,261.42v-68.09h-17.22v68.09h17.22ZM196.82,171.37v-30h-17.52v30h17.52ZM186.53,261.42c2.8,0,5.17-1.03,7.23-3.06,2.02-2.02,3.06-4.43,3.06-7.23v-57.81h-17.52v68.09h7.23Z"/>
+        <path fill="#3d2e1f" d="M281.87,74.95h175.62v21.69h-153.66v202.6h153.66v21.95h-175.62V75h0v-.04ZM319.11,113.86h128.96v86.99c0,7.96-2.8,14.72-8.35,20.27-5.55,5.55-12.31,8.35-20.27,8.35h-25.01v58.93h-21.69v-58.93h-53.63v-115.61h0ZM372.74,171.37v-35.55h-31.68v35.55h31.68ZM372.74,207.53v-14.16h-31.68v14.16h31.68ZM426.11,171.37v-35.55h-31.68v35.55h31.68ZM419.44,207.53c1.85,0,3.44-.65,4.73-1.94s1.94-2.88,1.94-4.73v-7.49h-31.68v14.16h25.01,0Z"/>
+        <path fill="#3d2e1f" d="M524.21,299.21h6.11c8.52,0,15.32-2.58,20.45-7.79,5.08-5.21,7.66-12.05,7.66-20.57v-77.52H59.12v-21.95h499.26v-3.31l7.23-2.8c18.9-6.84,33.27-16.66,43.09-29.44,9.81-12.78,15.93-25.57,18.34-38.35h-139.24v-21.95h162.57v11.11c0,7.79-1.55,16.66-4.61,26.69-3.06,9.99-8.26,20.19-15.58,30.56s-16.83,19.54-28.49,27.5h54.19v21.95h-75.58v77.52c0,9.81-2.15,18.51-6.41,26.13-4.26,7.58-10.2,13.52-17.78,17.78-7.62,4.26-16.23,6.37-25.83,6.37h-6.11v-21.95h.04v.04Z"/>
+      </svg>
+      <span id="logo-main" style="display:none">Photolio</span>
+      <span class="logo-sub" id="logo-sub">PHOTOLIO</span>
+    </div>
+    <ul class="nav-links">
+      <li><a href="#process" id="nav-process">服务流程</a></li>
+      <li><a href="#reviews" id="nav-reviews">用户反馈</a></li>
+      <li><a href="#products" id="nav-products">产品家族</a></li>
+      <li><a href="#contact" id="nav-contact">联系我们</a></li>
+    </ul>
+    <button class="lang-toggle" id="lang-toggle" onclick="toggleLang()">EN</button>
+  </div>
+</nav>
+
+<!-- ====== 1. HERO ====== -->
+<section class="hero">
+  <div class="hero-label" id="hero-label">多人共创回忆 · 一站式定制</div>
+  <h1 id="hero-title">那次聚会的照片，<br>还散在几十个人的手机里</h1>
+  <p class="hero-subtitle" id="hero-subtitle">
+    画匣子帮你和朋友、同学、家人一起，把散落在各自手机里的照片和感受，做成可以碰一碰就回来的精美礼品——纪念册、冰箱贴、钥匙扣，一站式定制。
+  </p>
+  <div class="hero-carousel" data-zoom-group="hero">
+    <div class="slides">
+      <div class="slide active"><img src="about/main product on white table.jpg" alt="画匣子精装纪念册摊开摆在白桌面上"></div>
+      <div class="slide"><img src="about/A series of carefully designed pages.jpg" alt="扇形展开的纪念册内页，每页独立排版设计"></div>
+      <div class="slide"><img src="about/Keychain picture useage case.jpg" alt="画匣子 NFC 钥匙扣的实际使用场景"></div>
+      <div class="slide"><img src="about/backpage of a lite version of product.jpg" alt="轻装版纪念册手持翻阅时的封底视角"></div>
+    </div>
+    <div class="hero-dots">
+      <button class="hero-dot active" data-slide="0" aria-label="Slide 1"></button>
+      <button class="hero-dot" data-slide="1" aria-label="Slide 2"></button>
+      <button class="hero-dot" data-slide="2" aria-label="Slide 3"></button>
+      <button class="hero-dot" data-slide="3" aria-label="Slide 4"></button>
+    </div>
+  </div>
+</section>
+
+<!-- ====== 2. TRUST BAR ====== -->
+<section class="trust-bar">
+  <div class="trust-bar-inner">
+    <div class="trust-bar-item">
+      <img class="t-logo" src="about/svg/worldculturefestival.svg" alt="" aria-hidden="true">
+      <div class="t-up" id="trust-a-up">世界文化节</div>
+      <div class="t-down" id="trust-a-down">第二十一届独家合作</div>
+    </div>
+    <div class="trust-bar-divider"></div>
+    <div class="trust-bar-item">
+      <img class="t-logo" src="about/svg/miracleplus.svg" alt="" aria-hidden="true">
+      <div class="t-up" id="trust-b-up">奇绩创坛</div>
+      <div class="t-down" id="trust-b-down">孵化项目</div>
+    </div>
+    <div class="trust-bar-divider"></div>
+    <div class="trust-bar-item">
+      <img class="t-logo" src="about/svg/beijinglanguageuniversity.svg" alt="" aria-hidden="true">
+      <div class="t-up" id="trust-c-up">北京语言大学</div>
+      <div class="t-down" id="trust-c-down">校内首批合作</div>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- ====== 3. PROCESS × SCENARIO TIMELINE ====== -->
+<section class="fade-in" id="process">
+  <h2 class="section-title" id="process-title">从一次拍照，到一份能反复回去的礼物</h2>
+  <p class="section-desc" id="process-desc">五个步骤，把每个人手机里散落的那天，拼回成一份完整的回忆。</p>
+  <div class="timeline">
+    <!-- Node 1 -->
+    <div class="timeline-node">
+      <div class="t-text">
+        <div class="t-step" id="node1-step">01 — 那天</div>
+        <h3 id="node1-title">你们拍下了那天</h3>
+        <p id="node1-desc">不管是毕业散伙、婚礼、文化节还是一次旅行——总有那么几天值得被好好记住。每个人的手机里都有那天的一角，但没有人把它们拼在一起。</p>
+        <div class="t-tags" id="node1-tags">
+          <span>毕业季</span><span class="tag-dot">·</span>
+          <span>婚礼</span><span class="tag-dot">·</span>
+          <span>文化活动</span><span class="tag-dot">·</span>
+          <span>旅行纪念</span><span class="tag-dot">·</span>
+          <span>课程结业</span>
+        </div>
+      </div>
+      <div class="t-image">
+        <img data-zoom src="about/important one_frigemagnent directly with World Culture Festival poster in Beijing language University.jpg" alt="北京语言大学世界文化节现场的画匣子冰箱贴">
+      </div>
+    </div>
+
+    <!-- Node 2 -->
+    <div class="timeline-node reverse">
+      <div class="t-text">
+        <div class="t-step" id="node2-step">02 — 一起加进来</div>
+        <h3 id="node2-title">发个链接，大家一起加进来</h3>
+        <p id="node2-desc">在画匣子创建一份回忆，把链接发给所有人。每个人上传自己拍的照片、视频，写下当时的感受。不需要下载 App，手机直接打开。</p>
+      </div>
+      <div class="t-image">
+        <img data-zoom src="about/users loves and are taking pictures of booklets and posting in social media.jpg" alt="用户围着画匣子纪念册一起翻看、拍照分享">
+      </div>
+    </div>
+
+    <!-- Node 3 -->
+    <div class="timeline-node">
+      <div class="t-text">
+        <div class="t-step" id="node3-step">03 — 我们来做</div>
+        <h3 id="node3-title">我们来排版、印刷、NFC 写入</h3>
+        <p id="node3-desc">你们只需要提供内容，剩下的交给我们。杂志级排版设计，每一份都单独打磨，不用模板。选好产品形态，我们完成印刷和 NFC 芯片写入。</p>
+      </div>
+      <div class="t-image">
+        <img data-zoom src="about/A series of carefully designed pages.jpg" alt="扇形展开的纪念册内页，展示每页独立的杂志级排版">
+      </div>
+    </div>
+
+    <!-- Node 4 -->
+    <div class="timeline-node reverse">
+      <div class="t-text">
+        <div class="t-step" id="node4-step">04 — 寄到你手上</div>
+        <h3 id="node4-title">精美礼品寄到你手上</h3>
+        <p id="node4-desc">纪念册、冰箱贴、钥匙扣——不同场合选不同形态，都内嵌了 NFC 芯片。收到的那一刻，就是礼物。</p>
+      </div>
+      <div class="t-image">
+        <img data-zoom src="about/keychain and magnents in blackboard.jpg" alt="冰箱贴与钥匙扣自然摆在生活场景中">
+      </div>
+    </div>
+
+    <!-- Node 5 -->
+    <div class="timeline-node">
+      <div class="t-text">
+        <div class="t-step" id="node5-step">05 — 碰一碰</div>
+        <h3 id="node5-title">手机碰一碰，随时回到那天</h3>
+        <p id="node5-desc">不只是一个实体礼品。手机轻轻碰一下，当时的视频、音频、所有人写下的感受就全部活过来。一年后再碰，五年后再碰，还在。</p>
+      </div>
+      <div class="t-image">
+        <img data-zoom src="about/main product with hand and phone touching NFC.jpg" alt="手机贴近画匣子的 NFC 区域，瞬间唤起当时的内容">
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- ====== 3.5 SCENARIOS ====== -->
+<section class="container fade-in" id="scenarios">
+  <h2 class="section-title" id="scenarios-title">适合哪些场合</h2>
+  <p class="section-desc" id="scenarios-desc">几乎所有值得被记住的"那一天"。</p>
+  <div class="scenario-grid">
+    <div class="scenario-card">
+      <svg class="s-icon" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M16 4L2 11l14 7 14-7-14-7z"/>
+        <path d="M6 14v8c0 0 4 4 10 4s10-4 10-4v-8"/>
+        <line x1="28" y1="11" x2="28" y2="23"/>
+        <circle cx="28" cy="24" r="1.5" fill="currentColor" stroke="none"/>
+      </svg>
+      <h3 id="scenario1-title">毕业纪念</h3>
+      <p id="scenario1-desc">全班每人上传一张照片、写一句话，做成一本只属于你们班的毕业回忆录</p>
+    </div>
+    <div class="scenario-card">
+      <svg class="s-icon" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="6" y1="6" x2="6" y2="28"/>
+        <path d="M6 6c4-2 8 2 12 0s8 2 12 0v12c-4 2-8-2-12 0s-8-2-12 0"/>
+      </svg>
+      <h3 id="scenario2-title">团队活动</h3>
+      <p id="scenario2-desc">拓展、团建、军训结束后，每个人上传自己的视角，拼出一份完整的活动记录</p>
+    </div>
+    <div class="scenario-card">
+      <svg class="s-icon" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="4" y="14" width="24" height="14" rx="2"/>
+        <path d="M4 20h24"/>
+        <rect x="8" y="10" width="16" height="4" rx="1"/>
+        <line x1="12" y1="10" x2="12" y2="6"/>
+        <line x1="16" y1="10" x2="16" y2="5"/>
+        <line x1="20" y1="10" x2="20" y2="6"/>
+        <circle cx="12" cy="5" r="1" fill="currentColor" stroke="none"/>
+        <circle cx="16" cy="4" r="1" fill="currentColor" stroke="none"/>
+        <circle cx="20" cy="5" r="1" fill="currentColor" stroke="none"/>
+      </svg>
+      <h3 id="scenario3-title">生日纪念</h3>
+      <p id="scenario3-desc">朋友们各自写一段话、配上合照，做成一份收到就会感动的生日礼物</p>
+    </div>
+    <div class="scenario-card">
+      <svg class="s-icon" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="10" cy="8" r="3"/>
+        <circle cx="22" cy="8" r="3"/>
+        <path d="M4 22c0-4 3-6 6-6 1.5 0 2.8.5 3.8 1.3"/>
+        <path d="M28 22c0-4-3-6-6-6-1.5 0-2.8.5-3.8 1.3"/>
+        <circle cx="16" cy="13" r="2.5"/>
+        <path d="M10 28c0-3.5 2.5-5.5 6-5.5s6 2 6 5.5"/>
+      </svg>
+      <h3 id="scenario4-title">家庭聚会</h3>
+      <p id="scenario4-desc">过年、寿宴、家庭旅行，让每一代人都留下自己的照片和故事</p>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- ====== 4. REVIEWS ====== -->
+<section class="fade-in" id="reviews">
+  <h2 class="section-title" id="reviews-title">来自真实用户的反馈</h2>
+  <p class="section-desc" id="reviews-desc">真实的购买场景，真实的评价——好评不全是好评，中评里也有我们要做的事。</p>
+  <div class="reviews-scroll">
+    <!-- Card A -->
+    <div class="review-card">
+      <div class="review-head">
+        <div class="review-avatar">
+          <div class="avatar-circle">奇</div>
+          <div class="avatar-name" id="review-a-name">奇偶E</div>
+        </div>
+        <div class="review-stars">★★★★★</div>
+      </div>
+      <span class="review-tag" id="review-a-tag">世界文化节 · 现场购买</span>
+      <p class="review-body" id="review-a-body">以为只是普通的冰箱贴，结果手机贴一下就能听到歌、看到视频，真的太划算了。买了两个，一个送对象一个自己留着。</p>
+      <img class="review-img" data-zoom src="about/Users are selecting and buying fridge magnets and keychains.jpg" alt="文化节展位购买现场">
+    </div>
+
+    <!-- Card B -->
+    <div class="review-card">
+      <div class="review-head">
+        <div class="review-avatar">
+          <div class="avatar-circle">大</div>
+          <div class="avatar-name" id="review-b-name">大红红金鱼</div>
+        </div>
+        <div class="review-stars">★★★★☆</div>
+      </div>
+      <span class="review-tag" id="review-b-tag">课程结业纪念册</span>
+      <p class="review-body" id="review-b-body">昨天收到快递忘拍拆封图了。今天白天我带它去上了最后一次户外课。</p>
+      <img class="review-img" data-zoom src="about/I've received the goods_I took the booklet to an outdoor class.jpg" alt="用户带着画匣子纪念册去户外课">
+    </div>
+
+    <!-- Card C -->
+    <div class="review-card">
+      <div class="review-head">
+        <div class="review-avatar">
+          <div class="avatar-circle">言</div>
+          <div class="avatar-name" id="review-c-name">言</div>
+        </div>
+        <div class="review-stars">★★★★★</div>
+      </div>
+      <span class="review-tag" id="review-c-tag">文化节 · 批量购买</span>
+      <p class="review-body" id="review-c-body">在北语世界文化节看到这个小东西，特意买了 6 个给办公室同事。别人的礼物过几天就压箱底了，这个每天贴在冰箱上都能看见。</p>
+      <img class="review-img" data-zoom src="about/The customized fridge magnet for the World Culture Festival of Beijing Language University.jpg" alt="北语世界文化节定制冰箱贴">
+    </div>
+
+    <!-- Card D - 中评 -->
+    <div class="review-card">
+      <div class="review-head">
+        <div class="review-avatar">
+          <div class="avatar-circle">5</div>
+          <div class="avatar-name" id="review-d-name">52Hertz</div>
+        </div>
+        <div class="review-stars">★★★☆☆</div>
+      </div>
+      <span class="review-tag" id="review-d-tag">旅游纪念定制</span>
+      <p class="review-body" id="review-d-body">好好欣赏了下。背面是与姥姥的合影，会好好收藏，怕磨损。NFC 在鸿蒙系统不是很方便，要是有小程序就好了。</p>
+      <div class="review-reply" id="review-d-reply"><strong>商家回复：</strong>感谢您的反馈，我们后续新品会附赠保护套预防磨损，以及提供微信小程序的 NFC 支持！</div>
+    </div>
+
+    <!-- Card E -->
+    <div class="review-card">
+      <div class="review-head">
+        <div class="review-avatar">
+          <div class="avatar-circle">山</div>
+          <div class="avatar-name" id="review-e-name">山椒鱼</div>
+        </div>
+        <div class="review-stars">★★★★★</div>
+      </div>
+      <span class="review-tag" id="review-e-tag">旅行纪念定制</span>
+      <p class="review-body" id="review-e-body">带给同学们看了，她们很羡慕都围着这个册子拍照。打开后跟杂志一样的设计，每页都不一样，真的不像我以为的那种模板册。</p>
+      <img class="review-img" data-zoom src="about/users loves and are taking pictures of booklets and posting in social media.jpg" alt="同学们围着画匣子纪念册拍照">
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- ====== 5. PRODUCT FAMILY ====== -->
+<section class="container fade-in" id="products">
+  <h2 class="section-title" id="products-title">三种礼品形态</h2>
+  <p class="section-desc" id="products-desc">不同场合选不同形态，但都共享同一个核心动作——手机碰一碰。</p>
+  <div class="product-family">
+    <div class="product-card">
+      <div class="product-media" data-zoom-group="product-book">
+        <div class="pm-slide active"><img src="about/The open book lies on the wooden tabletop.jpg" alt="纪念册在木桌上展开，展示跨页内容"></div>
+        <div class="pm-slide"><img src="about/Hardcover with a ring binding.jpg" alt="D 形金属扣精装装订特写"></div>
+      </div>
+      <div class="product-info">
+        <h3 id="product-1-name">纪念册</h3>
+        <p class="product-tagline" id="product-1-tag">翻开是一本书，碰一下是那天。</p>
+        <div class="product-fit"><span class="product-fit-label" id="product-1-fit-label">适合</span><span id="product-1-fit">毕业 / 婚礼 / 深度定制</span></div>
+      </div>
+    </div>
+    <div class="product-card">
+      <div class="product-media" data-zoom-group="product-magnet">
+        <div class="pm-slide active"><img src="about/another formal view of fridge magnet.jpg" alt="NFC 冰箱贴的正式产品视角"></div>
+        <div class="pm-slide"><img src="about/photography of fridge magnet beautiful look with nature waterfall in background.jpg" alt="NFC 冰箱贴在自然光下的产品照"></div>
+        <div class="pm-slide"><img src="about/front formal look of fridge magnet.jpg" alt="NFC 冰箱贴的正面正式视图"></div>
+      </div>
+      <div class="product-info">
+        <h3 id="product-2-name">NFC 冰箱贴</h3>
+        <p class="product-tagline" id="product-2-tag">贴在冰箱上，每天都看得到。</p>
+        <div class="product-fit"><span class="product-fit-label" id="product-2-fit-label">适合</span><span id="product-2-fit">文化节 / 批量礼品 / 送礼</span></div>
+      </div>
+    </div>
+    <div class="product-card">
+      <div class="product-media" data-zoom-group="product-keychain">
+        <div class="pm-slide active"><img src="about/main keychain product photo white background.jpg" alt="NFC 钥匙扣多形态白底产品图"></div>
+        <div class="pm-slide"><img src="about/Keychain picture useage case.jpg" alt="NFC 钥匙扣的实际使用场景"></div>
+        <div class="pm-slide"><img src="about/beautiful keychain under sunlight.jpg" alt="阳光下的 NFC 钥匙扣"></div>
+      </div>
+      <div class="product-info">
+        <h3 id="product-3-name">NFC 钥匙扣</h3>
+        <p class="product-tagline" id="product-3-tag">带在身上，随时碰一碰。</p>
+        <div class="product-fit"><span class="product-fit-label" id="product-3-fit-label">适合</span><span id="product-3-fit">日常纪念 / 个人化定制</span></div>
+      </div>
+    </div>
+  </div>
+  <p class="nfc-pillar" id="products-pillar">三种形态共享同一个 NFC + 数字内容内核——「碰一碰」是跨产品的统一记忆点。</p>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- ====== 5.5 UNIFORM / STYLE WARDROBE ====== -->
+<section class="container fade-in" id="styles">
+  <div class="uniform-eyebrow" id="styles-eyebrow">SHOOT WARDROBE</div>
+  <h2 class="section-title" id="styles-title">不止学士服 · 风格定拍</h2>
+  <p class="section-desc" id="styles-desc">如果你需要我们派摄影师定拍，衣橱里还有几套别的——挑一种你想成为的样子！</p>
+
+  <div class="uniform-shelf">
+    <!-- 1. Bachelor — default -->
+    <div class="uniform-card is-default">
+      <span class="uniform-badge" id="style-bachelor-badge">默认</span>
+      <div class="uniform-media" data-zoom-group="style-bachelor">
+        <div class="uf-slide active"><img src="uniform/bachelor-default.jpg" alt="学士服合影风格"></div>
+      </div>
+      <div class="uniform-info">
+        <h3 id="style-bachelor-name">学士服</h3>
+        <p class="uniform-tag" id="style-bachelor-tag">稳稳的毕业款，谁穿都不出错。</p>
+      </div>
+    </div>
+
+    <!-- 2. Hong Kong retro -->
+    <div class="uniform-card">
+      <div class="uniform-media" data-zoom-group="style-hongkong">
+        <div class="uf-slide active"><img src="uniform/hongkong-1.jpg" alt="港式怀旧校服风格"></div>
+        <div class="uf-slide"><img src="uniform/hongkong-2.jpg" alt="港式怀旧校服风格 备选"></div>
+        <div class="uniform-dots">
+          <span class="uniform-dot active"></span>
+          <span class="uniform-dot"></span>
+        </div>
+      </div>
+      <div class="uniform-info">
+        <h3 id="style-hongkong-name">港式怀旧</h3>
+        <p class="uniform-tag" id="style-hongkong-tag">白衬衫格子裙，借一段港片青春。</p>
+      </div>
+    </div>
+
+    <!-- 3. British collegiate -->
+    <div class="uniform-card">
+      <div class="uniform-media" data-zoom-group="style-british">
+        <div class="uf-slide active"><img src="uniform/british.jpg" alt="英伦学院风风格"></div>
+      </div>
+      <div class="uniform-info">
+        <h3 id="style-british-name">英伦学院风</h3>
+        <p class="uniform-tag" id="style-british-tag">深色西装外套配领带，老派书院的腔调。</p>
+      </div>
+    </div>
+
+    <!-- 4. 80s retro -->
+    <div class="uniform-card">
+      <div class="uniform-media" data-zoom-group="style-retro80s">
+        <div class="uf-slide active"><img src="uniform/retro80s-1.jpg" alt="80年代怀旧风格"></div>
+        <div class="uf-slide"><img src="uniform/retro80s-2.jpg" alt="80年代怀旧风格 备选"></div>
+        <div class="uf-slide"><img src="uniform/retro80s-3.jpg" alt="80年代怀旧风格 备选"></div>
+        <div class="uniform-dots">
+          <span class="uniform-dot active"></span>
+          <span class="uniform-dot"></span>
+          <span class="uniform-dot"></span>
+        </div>
+      </div>
+      <div class="uniform-info">
+        <h3 id="style-retro80s-name">80 年代复古</h3>
+        <p class="uniform-tag" id="style-retro80s-tag">彩色卫衣运动外套，回到爸妈年轻时。</p>
+      </div>
+    </div>
+
+    <!-- 5. Modern formal -->
+    <div class="uniform-card">
+      <div class="uniform-media" data-zoom-group="style-modern">
+        <div class="uf-slide active"><img src="uniform/modern-1.jpg" alt="现代正式风格"></div>
+        <div class="uf-slide"><img src="uniform/modern-2.jpg" alt="现代正式风格 备选"></div>
+        <div class="uf-slide"><img src="uniform/modern-3.jpg" alt="现代正式风格 备选"></div>
+        <div class="uniform-dots">
+          <span class="uniform-dot active"></span>
+          <span class="uniform-dot"></span>
+          <span class="uniform-dot"></span>
+        </div>
+      </div>
+      <div class="uniform-info">
+        <h3 id="style-modern-name">现代正式</h3>
+        <p class="uniform-tag" id="style-modern-tag">简洁西装通勤衬衫，干净利落的当下感。</p>
+      </div>
+    </div>
+  </div>
+
+  <p class="uniform-foot" id="styles-foot">想要的风格不在这里？<span class="dot">·</span>告诉我们，按你的想象去拍。</p>
+</section>
+
+<!-- ====== 6. CTA ====== -->
+<section class="cta-section" id="contact">
+  <h2 id="cta-title">看到这里，你想做的是哪一件？</h2>
+  <p id="cta-desc">三条路径，按你的场景挑一条进来就行。</p>
+
+  <div class="cta-paths">
+    <button type="button" class="cta-path" onclick="openModal('xhsModal')">
+      <svg class="p-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 9l9-6 9 6v11a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1V9z"/>
+      </svg>
+      <span class="p-q" id="cta-path1-q">我想定制毕业 / 婚礼纪念册</span>
+      <span class="p-a">
+        <span id="cta-path1-a">进入店铺</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+      </span>
+    </button>
+    <button type="button" class="cta-path" onclick="highlightContacts()">
+      <svg class="p-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+      </svg>
+      <span class="p-q" id="cta-path2-q">我想了解文化活动批量合作</span>
+      <span class="p-a">
+        <span id="cta-path2-a">联系我们</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+      </span>
+    </button>
+    <a href="https://pian-yu.com" class="cta-path">
+      <svg class="p-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="5 3 19 12 5 21 5 3"/>
+      </svg>
+      <span class="p-q" id="cta-path3-q">想先看看体验平台是什么样的</span>
+      <span class="p-a">
+        <span id="cta-path3-a">立即体验</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+      </span>
+    </a>
+  </div>
+
+  <div class="contact-row" id="contact-row">
+    <!-- WeChat -->
+    <button class="contact-icon-btn" onclick="openModal('wechatModal')">
+      <div class="icon-circle">
+        <svg viewBox="0 0 1024 1024"><path d="M664.250054 368.541681c10.015098 0 19.892049 0.732687 29.67281 1.795902-26.647917-122.810047-159.358451-214.077703-310.826188-214.077703-169.353083 0-308.085774 114.232694-308.085774 259.274068 0 83.708494 46.165436 152.460344 123.281791 205.78483l-30.80868 91.730191 107.688651-53.455469c38.558178 7.53665 69.459978 15.308661 107.924012 15.308661 9.66308 0 19.230993-0.470721 28.752858-1.225921-6.025227-20.36584-9.521864-41.723264-9.521864-63.862493C402.328693 476.632491 517.908058 368.541681 664.250054 368.541681zM498.62897 285.87389c23.200398 0 38.557154 15.120372 38.557154 38.061874 0 22.846334-15.356756 38.156018-38.557154 38.156018-23.107277 0-46.260603-15.309684-46.260603-38.156018C452.368366 300.994262 475.522716 285.87389 498.62897 285.87389zM283.016307 362.090758c-23.107277 0-46.402843-15.309684-46.402843-38.156018 0-22.941502 23.295566-38.061874 46.402843-38.061874 23.081695 0 38.46301 15.120372 38.46301 38.061874C321.479317 346.782098 306.098002 362.090758 283.016307 362.090758zM945.448458 606.151333c0-121.888048-123.258255-221.236753-261.683954-221.236753-146.57838 0-262.015505 99.348706-262.015505 221.236753 0 122.06508 115.437126 221.200938 262.015505 221.200938 30.66644 0 61.617359-7.609305 92.423993-15.262612l84.513836 45.786813-23.178909-76.17082C899.379213 735.776599 945.448458 674.90216 945.448458 606.151333zM598.803483 567.994292c-15.332197 0-30.807656-15.096836-30.807656-30.501688 0-15.190981 15.47546-30.477129 30.807656-30.477129 23.295566 0 38.558178 15.286148 38.558178 30.477129C637.361661 552.897456 622.099049 567.994292 598.803483 567.994292zM768.25071 567.994292c-15.213493 0-30.594809-15.096836-30.594809-30.501688 0-15.190981 15.381315-30.477129 30.594809-30.477129 23.107277 0 38.558178 15.286148 38.558178 30.477129C806.808888 552.897456 791.357987 567.994292 768.25071 567.994292z"/></svg>
+      </div>
+      <span class="icon-label" id="contact-wechat">微信</span>
+    </button>
+    <!-- QQ -->
+    <button class="contact-icon-btn" onclick="openModal('qqModal')">
+      <div class="icon-circle">
+        <svg viewBox="0 0 1024 1024"><path d="M824.8 613.2c-16-51.4-34.4-94.6-62.7-165.3C766.5 262.2 689.3 112 511.5 112 331.7 112 256.2 265.2 261 447.9c-28.4 70.8-46.7 113.7-62.7 165.3-34 109.5-23 154.8-14.6 155.8 18 2.2 70.1-82.4 70.1-82.4 0 49 25.2 112.9 79.8 159-26.4 8.1-85.7 29.9-71.6 53.8 11.4 19.3 196.2 12.3 249.5 6.3 53.3 6 238.1 13 249.5-6.3 14.1-23.8-45.3-45.7-71.6-53.8 54.6-46.2 79.8-110.1 79.8-159 0 0 52.1 84.6 70.1 82.4 8.5-1.1 19.5-46.4-14.5-155.8z"/></svg>
+      </div>
+      <span class="icon-label" id="contact-qq">QQ</span>
+    </button>
+    <!-- Feishu -->
+    <button class="contact-icon-btn" onclick="openModal('feishuModal')">
+      <div class="icon-circle">
+        <svg viewBox="0 0 1024 1024"><path d="M512 0c282.76736 0 512 229.23264 512 512s-229.23264 512-512 512S0 794.76736 0 512 229.23264 0 512 0zM224.03072 421.59104l-0.03072 7.08096 0.4096 186.0096-0.23552 37.09952 0.26624 15.8976 0.29184 5.43232 0.41984 3.74272 0.08192 0.4608c0.0512 0.29184 0.11264 0.54784 0.17408 0.77824 1.1776 4.42368 3.72224 8.2432 7.64416 11.79136 3.47648 3.14368 7.74144 5.91872 14.21824 9.48736 31.46752 17.26976 61.6448 29.952 92.3904 38.62016 31.83616 8.97536 64.68608 13.77792 100.12672 14.54592 36.62336 0.7936 70.79936-3.02592 104.2176-11.50464 32-8.12032 63.69792-20.61312 97.18272-38.02624 24.92928-12.96896 52.0704-33.23392 76.96896-57.216l8.82688-8.76032 8.48896-8.94464 3.44576-3.88096-1.95584 1.1264-7.22432 3.67616-2.62656 1.24416c-28.04736 12.99456-57.18528 16.68096-89.65632 12.78464l-9.90208-1.37216-9.82528-1.7408-2.4832-0.512-2.5088-0.53248-10.3936-2.4576-2.71872-0.70144-2.77504-0.73728-11.80672-3.35872-2.09408-0.62464c-1.408-0.41984-2.8416-0.85504-4.31104-1.3056l-21.78048-6.95296-10.61888-3.5328-31.03744-11.21792-15.2576-5.7344-13.03552-5.07904-6.9632-2.85696-7.40864-3.34336-0.70144-0.35328a22.59968 22.59968 0 0 1-2.09408-1.19296l-10.0352-5.01248-26.25536-12.30336-16.32768-8.07424-5.85728-3.05152c-29.27616-15.44192-58.2144-33.7152-86.9888-54.71744-27.76576-20.26496-55.21408-42.94656-82.79552-68.16256l-13.80864-12.82048-3.64032-3.69664z m553.72288-7.5008l-10.3936 0.21504-3.97824 0.2048a230.64576 230.64576 0 0 0-46.27456 7.36768 215.62368 215.62368 0 0 0-40.13568 15.24736 229.7856 229.7856 0 0 0-37.248 23.31136l-6.50752 5.11488-1.5872 1.28-1.57696 1.3056-6.36928 5.43232-6.72768 6.0416-7.45472 6.96832-34.86208 33.85344-2.32448 2.21184c-16.8704 15.9744-29.45536 26.55232-43.93472 36.51584l-5.71904 3.84-15.09376 9.76896-2.17088 1.36704c-2.85184 1.792-5.5552 3.45088-8.11008 4.98176l-7.53152 4.34176 11.02336 4.3776 32.4352 12.1088 20.10112 7.1424 22.68672 7.38816 12.85632 3.95264 11.45856 3.26656 2.688 0.7168c2.65728 0.70656 5.2224 1.35168 7.72608 1.9456l9.72288 2.12992 2.36544 0.4608 2.34496 0.4352 9.35424 1.4848 2.3552 0.3072 2.37056 0.30208c30.6432 3.68128 57.8304 0.02048 83.98336-12.66176 33.47968-16.24064 49.3056-32.82944 71.41376-73.24672l7.2192-13.58336 11.38176-22.23104 4.99712-9.61536 1.536-2.93376c15.29344-28.96896 26.82368-46.68416 42.68032-63.05792l1.54624-1.5872-3.71712-1.42848-4.5568-1.63328-9.50784-3.1488-8.13056-2.42176-3.66592-0.96256a229.76512 229.76512 0 0 0-46.30016-6.656l-10.368-0.22016zM332.4672 272.64l9.1136 6.56384 12.90752 9.48224 5.1712 3.88096a809.55392 809.55392 0 0 1 42.68544 34.47808 730.65984 730.65984 0 0 1 55.808 53.9648c16.384 17.55136 30.5664 33.78176 43.63776 50.0224 10.24 12.71808 19.968 25.64096 29.50656 39.22432l11.19232 16.44032 18.08384 28.75904 11.2896-10.47552 17.11616-16.39424 9.8304-9.22112 12.94336-11.84256 3.00032-2.6624a403.51744 403.51744 0 0 1 25.61536-20.9408c7.12704-5.33504 15.616-10.56768 25.02656-15.50848a268.47744 268.47744 0 0 1 20.0192-9.4208l11.42272-4.51584 6.1952-2.05312-0.1536-0.91136-0.33792-1.37728c-1.42336-5.63712-3.82464-12.7744-7.00416-20.92032l-4.55168-11.1104-1.05472-2.4576c-7.1168-16.3584-15.64672-33.2544-22.03648-43.776l-12.83584-19.85536-7.08096-10.35264-1.2032-1.6896c-9.5488-13.27104-17.11616-21.36064-23.57248-24.32-4.35712-2.00192-8.14592-2.7648-14.73024-2.93888h-7.64416l-5.51936 0.08192-260.74624-0.03584-2.09408-0.11776z"/></svg>
+      </div>
+      <span class="icon-label" id="contact-feishu">飞书</span>
+    </button>
+    <!-- Xiaohongshu -->
+    <button class="contact-icon-btn" onclick="openModal('xhsModal')">
+      <div class="icon-circle">
+        <svg viewBox="0 0 1024 1024"><path d="M787.456 442.368h-18.944v41.984h27.136V450.56c0-4.608-3.584-8.192-8.192-8.192z"/><path d="M512 0C229.376 0 0.512 229.376 0.512 512S229.376 1024 512 1024s511.488-228.864 511.488-512c0-282.624-228.864-512-511.488-512z m342.528 414.72c0-14.336 11.776-26.112 26.112-26.112s26.112 11.776 26.112 26.112-11.776 26.112-26.112 26.112h-26.112V414.72zM394.24 460.8l44.032-88.576h51.712l-36.864 70.656c-1.536 3.584 0.512 7.168 4.608 7.168h3.072l3.072-6.144h51.712l-44.544 87.04c-1.536 3.584 0.512 7.168 4.608 7.168h29.696l-23.552 43.008H421.888c-25.6-1.024-9.728-32.256-9.728-32.256l27.136-55.808h-35.84C378.368 492.032 394.24 460.8 394.24 460.8z m-248.32 162.816l-29.696-54.272s17.408-54.272 12.8-125.952H184.32s0.512 163.328-38.4 180.224z m126.976-11.776s-1.536 40.448-36.864 40.448h-17.408s-34.304-3.584-34.304-44.032h34.816V371.712h53.76v240.128z m34.816-168.448h54.784c-4.608 71.68 12.8 125.952 12.8 125.952l-29.696 54.272c-38.4-16.896-37.888-180.224-37.888-180.224z m79.872 208.896c-9.216 0-13.312-6.144-13.312-6.144l26.624-51.2c4.608 4.608 10.752 3.584 10.752 3.584h70.144l-28.16 53.76H387.584z m275.968-0.512H481.792l25.6-51.712h51.2V443.392h-34.304V388.608h121.856v54.784h-33.792v156.672h51.712v51.712z m198.656 0h-13.824c-25.088 0-45.056-19.968-45.056-45.056h50.176v-56.32c0-7.168-5.632-12.8-12.8-12.8h-72.192v114.176h-52.736V537.6h-52.736V483.84h52.736v-41.984h-33.28V388.608h33.28v-16.896h52.736v16.896h20.48c33.28 0 59.904 26.624 59.904 59.904v35.328h6.144c28.672 0 51.712 23.04 51.712 51.712v71.168c0.512 25.088-19.456 45.056-44.544 45.056z"/></svg>
+      </div>
+      <span class="icon-label" id="contact-xhs">小红书</span>
+    </button>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-inner">
+    <div class="footer-left" id="footer-copy">© 2026 画匣子 PHOTOLIO. All rights reserved.</div>
+    <ul class="footer-links">
+      <li><a href="#" id="footer-privacy" onclick="openModal('privacyModal'); return false;">隐私协议</a></li>
+      <li><a href="#" id="footer-terms" onclick="openModal('termsModal'); return false;">用户协议</a></li>
+    </ul>
+  </div>
+</footer>
+
+<!-- WECHAT MODAL -->
+<div class="modal-overlay" id="wechatModal">
+  <div class="modal modal-sm">
+    <button class="modal-close" onclick="closeModal('wechatModal')"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    <h2 id="modal-wechat-title">添加微信</h2>
+    <div class="wechat-modal-content">
+      <p id="modal-wechat-desc" style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 16px;">微信扫码添加，或长按识别二维码</p>
+      <img src="about/devwechat.png" alt="微信二维码" style="width: 220px; border-radius: 8px; margin: 0 auto; display: block;">
+      <p class="wechat-hint" id="modal-wechat-hint" style="margin-top: 16px;">添加时请备注「回忆册咨询」</p>
+    </div>
+  </div>
+</div>
+
+<!-- QQ MODAL -->
+<div class="modal-overlay" id="qqModal">
+  <div class="modal modal-sm">
+    <button class="modal-close" onclick="closeModal('qqModal')"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    <h2 id="modal-qq-title">添加 QQ</h2>
+    <div class="wechat-modal-content">
+      <p id="modal-qq-desc" style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 16px;">QQ 扫码添加，或长按识别二维码</p>
+      <img src="about/devqq.jpg" alt="QQ二维码" style="width: 220px; border-radius: 8px; margin: 0 auto; display: block;">
+      <p class="wechat-hint" style="margin-top: 16px;">QQ号：2549300089</p>
+    </div>
+  </div>
+</div>
+
+<!-- FEISHU MODAL -->
+<div class="modal-overlay" id="feishuModal">
+  <div class="modal modal-sm">
+    <button class="modal-close" onclick="closeModal('feishuModal')"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    <h2 id="modal-feishu-title">添加飞书</h2>
+    <div class="wechat-modal-content">
+      <p id="modal-feishu-desc" style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 16px;">飞书扫码添加，或长按识别二维码</p>
+      <img src="about/devfeishu.png" alt="飞书二维码" style="width: 220px; border-radius: 8px; margin: 0 auto; display: block;">
+      <p class="wechat-hint" id="modal-feishu-hint" style="margin-top: 16px;">添加时请备注「回忆册咨询」</p>
+    </div>
+  </div>
+</div>
+
+<!-- XIAOHONGSHU MODAL -->
+<div class="modal-overlay" id="xhsModal">
+  <div class="modal modal-sm">
+    <button class="modal-close" onclick="closeModal('xhsModal')"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    <h2 id="modal-xhs-title">关注小红书</h2>
+    <div class="wechat-modal-content">
+      <p id="modal-xhs-desc" style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 16px;">小红书扫码关注，或搜索小红书号</p>
+      <img src="about/devxiaohongshu.jpg" alt="小红书二维码" style="width: 220px; border-radius: 8px; margin: 0 auto; display: block;">
+      <p class="wechat-hint" style="margin-top: 16px;">小红书号：11532310412</p>
+    </div>
+  </div>
+</div>
+
+<!-- PRIVACY MODAL -->
+<div class="modal-overlay" id="privacyModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('privacyModal')"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    <h2 id="modal-privacy-title">隐私保护协议</h2>
+    <p class="updated">最后更新：2026年3月</p>
+    <p>画匣子（PHOTOLIO，下称"我们"）深知个人信息对您的重要性，我们将按照法律法规的规定，保护您的个人信息及隐私安全。</p>
+    <h3>一、我们收集的信息</h3>
+    <p>在您使用画匣子服务时，我们可能会收集以下信息：</p>
+    <ul>
+      <li>您上传的照片、视频及文字内容</li>
+      <li>您的昵称和头像（用于多人协作时的身份识别）</li>
+      <li>设备信息和访问日志（用于服务优化和故障排查）</li>
+    </ul>
+    <h3>二、信息的使用</h3>
+    <p>您上传的所有内容仅用于生成您的回忆录成品，我们不会将您的照片、视频或文字内容用于以下任何用途：</p>
+    <ul>
+      <li>AI模型训练</li>
+      <li>广告投放或商业推广</li>
+      <li>向任何第三方出售或分享</li>
+      <li>未经您许可的任何其他用途</li>
+    </ul>
+    <h3>三、信息的存储与保护</h3>
+    <p>我们采用行业标准的安全措施保护您的数据。您的内容存储在安全的云服务器上，仅授权人员可以访问，且仅在提供服务所必需时访问。</p>
+    <h3>四、信息的删除</h3>
+    <p>您可以随时要求我们删除您上传的所有内容。收到删除请求后，我们将在7个工作日内完成删除，且不可恢复。</p>
+    <h3>五、未成年人保护</h3>
+    <p>我们高度重视未成年人的隐私保护。如果您是未满18周岁的未成年人，请在监护人的指导下使用我们的服务。涉及未成年人照片的内容，我们将格外谨慎处理，严格遵守《未成年人保护法》相关规定。</p>
+    <h3>六、协议更新</h3>
+    <p>我们可能会不定期更新本协议。更新后的协议将在本页面公布，重大变更时我们会通过显著方式通知您。</p>
+    <h3>七、联系我们</h3>
+    <p>如您对本协议有任何疑问，请通过页面上的联系方式与我们取得联系。</p>
+  </div>
+</div>
+
+<!-- TERMS MODAL -->
+<div class="modal-overlay" id="termsModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('termsModal')"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    <h2 id="modal-terms-title">用户服务协议</h2>
+    <p class="updated">最后更新：2026年3月</p>
+    <p>欢迎使用画匣子（PHOTOLIO）提供的服务。使用我们的服务即表示您同意以下条款。</p>
+    <h3>一、服务内容</h3>
+    <p>画匣子提供多人共创回忆录的在线平台服务，包括但不限于：照片和文字的上传与整合、回忆录的自动排版与生成、实体纪念册的印制与NFC功能嵌入。</p>
+    <h3>二、用户责任</h3>
+    <ul>
+      <li>您应确保上传的内容不侵犯他人的肖像权、著作权等合法权益</li>
+      <li>多人共创时，您应确保已获得其他参与者的知情同意</li>
+      <li>您不得上传违反法律法规或公序良俗的内容</li>
+    </ul>
+    <h3>三、知识产权</h3>
+    <p>您上传的原始内容（照片、文字）的知识产权归您所有。画匣子生成的排版设计的知识产权归画匣子所有，但您享有永久的、非排他性的使用权。</p>
+    <h3>四、服务费用</h3>
+    <p>在线回忆录生成功能免费使用。实体纪念册印制、NFC嵌入等增值服务按照具体方案收费，具体价格以双方确认的订单为准。</p>
+    <h3>五、免责声明</h3>
+    <p>因不可抗力、第三方服务中断等非我们原因导致的服务中断或数据丢失，我们不承担赔偿责任，但会尽最大努力协助恢复。</p>
+    <h3>六、争议解决</h3>
+    <p>本协议适用中华人民共和国法律。如发生争议，双方应友好协商解决。</p>
+    <h3>七、联系方式</h3>
+    <p>如有疑问，请通过页面上的联系方式与我们取得联系。</p>
+  </div>
+</div>
+
+<!-- ====== LIGHTBOX ====== -->
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Image viewer">
+  <img class="lightbox-img" id="lightbox-img" src="" alt="">
+  <button type="button" class="lightbox-btn lightbox-close" id="lightbox-close" aria-label="Close">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+  </button>
+  <button type="button" class="lightbox-btn lightbox-prev" id="lightbox-prev" aria-label="Previous image">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+  </button>
+  <button type="button" class="lightbox-btn lightbox-next" id="lightbox-next" aria-label="Next image">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+  </button>
+  <div class="lightbox-counter" id="lightbox-counter"></div>
+</div>
+
+<script>
+  // Scroll animation
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => { if (entry.isIntersecting) entry.target.classList.add('visible'); });
+  }, { threshold: 0.12 });
+  document.querySelectorAll('.fade-in').forEach(el => observer.observe(el));
+
+  // Modal
+  function openModal(id) { document.getElementById(id).classList.add('active'); document.body.style.overflow = 'hidden'; }
+  function closeModal(id) { document.getElementById(id).classList.remove('active'); document.body.style.overflow = ''; }
+  document.querySelectorAll('.modal-overlay').forEach(overlay => {
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) { overlay.classList.remove('active'); document.body.style.overflow = ''; } });
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { document.querySelectorAll('.modal-overlay.active').forEach(m => m.classList.remove('active')); document.body.style.overflow = ''; }
+  });
+
+  // i18n
+  const i18n = {
+    zh: {
+      'logo-main': '',
+      'logo-sub': 'PHOTOLIO',
+      'nav-process': '服务流程',
+      'nav-reviews': '用户反馈',
+      'nav-products': '产品家族',
+      'nav-contact': '联系我们',
+      'hero-label': '多人共创回忆 · 一站式定制',
+      'hero-title': '那次聚会的照片，<br>还散在几十个人的手机里',
+      'hero-subtitle': '画匣子帮你和朋友、同学、家人一起，把散落在各自手机里的照片和感受，做成可以碰一碰就回来的精美礼品——纪念册、冰箱贴、钥匙扣，一站式定制。',
+      'trust-a-up': '世界文化节',
+      'trust-a-down': '第二十一届独家合作',
+      'trust-b-up': '奇绩创坛',
+      'trust-b-down': '孵化项目',
+      'trust-c-up': '北京语言大学',
+      'trust-c-down': '校内首批合作',
+      'process-title': '从一次拍照，到一份能反复回去的礼物',
+      'process-desc': '五个步骤，把每个人手机里散落的那天，拼回成一份完整的回忆。',
+      'node1-step': '01 — 那天',
+      'node1-title': '你们拍下了那天',
+      'node1-desc': '不管是毕业散伙、婚礼、文化节还是一次旅行——总有那么几天值得被好好记住。每个人的手机里都有那天的一角，但没有人把它们拼在一起。',
+      'node2-step': '02 — 一起加进来',
+      'node2-title': '发个链接，大家一起加进来',
+      'node2-desc': '在画匣子创建一份回忆，把链接发给所有人。每个人上传自己拍的照片、视频，写下当时的感受。不需要下载 App，手机直接打开。',
+      'node3-step': '03 — 我们来做',
+      'node3-title': '我们来排版、印刷、NFC 写入',
+      'node3-desc': '你们只需要提供内容，剩下的交给我们。杂志级排版设计，每一份都单独打磨，不用模板。选好产品形态，我们完成印刷和 NFC 芯片写入。',
+      'node4-step': '04 — 寄到你手上',
+      'node4-title': '精美礼品寄到你手上',
+      'node4-desc': '纪念册、冰箱贴、钥匙扣——不同场合选不同形态，都内嵌了 NFC 芯片。收到的那一刻，就是礼物。',
+      'node5-step': '05 — 碰一碰',
+      'node5-title': '手机碰一碰，随时回到那天',
+      'node5-desc': '不只是一个实体礼品。手机轻轻碰一下，当时的视频、音频、所有人写下的感受就全部活过来。一年后再碰，五年后再碰，还在。',
+      'scenarios-title': '适合哪些场合',
+      'scenarios-desc': '几乎所有值得被记住的"那一天"。',
+      'scenario1-title': '毕业纪念',
+      'scenario1-desc': '全班每人上传一张照片、写一句话，做成一本只属于你们班的毕业回忆录',
+      'scenario2-title': '团队活动',
+      'scenario2-desc': '拓展、团建、军训结束后，每个人上传自己的视角，拼出一份完整的活动记录',
+      'scenario3-title': '生日纪念',
+      'scenario3-desc': '朋友们各自写一段话、配上合照，做成一份收到就会感动的生日礼物',
+      'scenario4-title': '家庭聚会',
+      'scenario4-desc': '过年、寿宴、家庭旅行，让每一代人都留下自己的照片和故事',
+      'reviews-title': '来自真实用户的反馈',
+      'reviews-desc': '真实的购买场景，真实的评价——好评不全是好评，中评里也有我们要做的事。',
+      'review-a-name': '奇偶E',
+      'review-a-tag': '世界文化节 · 现场购买',
+      'review-a-body': '以为只是普通的冰箱贴，结果手机贴一下就能听到歌、看到视频，9.9 一个真的太划算了。买了两个，一个送对象一个自己留着。',
+      'review-b-name': '大红红金鱼',
+      'review-b-tag': '课程结业纪念册',
+      'review-b-body': '昨天收到快递忘拍拆封图了。今天白天我带它去上了最后一次户外课。',
+      'review-c-name': '言',
+      'review-c-tag': '文化节 · 批量购买',
+      'review-c-body': '在北语世界文化节看到这个小东西，特意买了 6 个给办公室同事。别人的礼物过几天就压箱底了，这个每天贴在冰箱上都能看见。',
+      'review-d-name': '52Hertz',
+      'review-d-tag': '旅游纪念定制',
+      'review-d-body': '好好欣赏了下。背面是与姥姥的合影，会好好收藏，怕磨损。NFC 在鸿蒙系统不是很方便，要是有小程序就好了。',
+      'review-d-reply': '<strong>商家回复：</strong>感谢您的反馈，我们后续新品会附赠保护套预防磨损，以及提供微信小程序的 NFC 支持！',
+      'review-e-name': '山椒鱼',
+      'review-e-tag': '旅行纪念定制',
+      'review-e-body': '带给同学们看了，她们很羡慕都围着这个册子拍照。打开后跟杂志一样的设计，每页都不一样，真的不像我以为的那种模板册。',
+      'products-title': '三种礼品形态',
+      'products-desc': '不同场合选不同形态，但都共享同一个核心动作——手机碰一碰。',
+      'product-1-name': '纪念册',
+      'product-1-tag': '翻开是一本书，碰一下是那天。',
+      'product-1-fit-label': '适合',
+      'product-1-fit': '毕业 / 婚礼 / 深度定制',
+      'product-2-name': 'NFC 冰箱贴',
+      'product-2-tag': '贴在冰箱上，每天都看得到。',
+      'product-2-fit-label': '适合',
+      'product-2-fit': '文化节 / 批量礼品 / 送礼',
+      'product-3-name': 'NFC 钥匙扣',
+      'product-3-tag': '带在身上，随时碰一碰。',
+      'product-3-fit-label': '适合',
+      'product-3-fit': '日常纪念 / 个人化定制',
+      'products-pillar': '三种形态共享同一个 NFC + 数字内容内核——「碰一碰」是跨产品的统一记忆点。',
+      'styles-eyebrow': '定拍风格 · SHOOT WARDROBE',
+      'styles-title': '不止学士服 · 风格定拍',
+      'styles-desc': '如果你需要我们派摄影师定拍，衣橱里还有几套别的——挑一种你想成为的样子，剩下的交给镜头。',
+      'style-bachelor-badge': '默认',
+      'style-bachelor-name': '学士服',
+      'style-bachelor-tag': '稳稳的毕业款，谁穿都不出错。',
+      'style-hongkong-name': '港式怀旧',
+      'style-hongkong-tag': '白衬衫格子裙，借一段港片青春。',
+      'style-british-name': '英伦学院风',
+      'style-british-tag': '深色西装外套配领带，老派书院的腔调。',
+      'style-retro80s-name': '80 年代复古',
+      'style-retro80s-tag': '彩色卫衣运动外套，回到爸妈年轻时。',
+      'style-modern-name': '现代正式',
+      'style-modern-tag': '简洁西装通勤衬衫，干净利落的当下感。',
+      'styles-foot': '想要的风格不在这里？告诉我们，按你的想象去拍。',
+      'cta-title': '看到这里，你想做的是哪一件？',
+      'cta-desc': '三条路径，按你的场景挑一条进来就行。',
+      'cta-path1-q': '我想定制毕业 / 婚礼纪念册',
+      'cta-path1-a': '进入店铺',
+      'cta-path2-q': '我想了解文化活动批量合作',
+      'cta-path2-a': '联系我们',
+      'cta-path3-q': '想先看看体验平台是什么样的',
+      'cta-path3-a': '立即体验',
+      'contact-wechat': '微信',
+      'contact-qq': 'QQ',
+      'contact-feishu': '飞书',
+      'contact-xhs': '小红书',
+      'footer-copy': '© 2026 画匣子 PHOTOLIO. All rights reserved.',
+      'footer-privacy': '隐私协议',
+      'footer-terms': '用户协议',
+      'modal-wechat-title': '添加微信',
+      'modal-wechat-desc': '微信扫码添加，或长按识别二维码',
+      'modal-wechat-hint': '添加时请备注「回忆册咨询」',
+      'modal-qq-title': '添加 QQ',
+      'modal-qq-desc': 'QQ 扫码添加，或长按识别二维码',
+      'modal-feishu-title': '添加飞书',
+      'modal-feishu-desc': '飞书扫码添加，或长按识别二维码',
+      'modal-feishu-hint': '添加时请备注「回忆册咨询」',
+      'modal-xhs-title': '关注小红书',
+      'modal-xhs-desc': '小红书扫码关注，或搜索小红书号',
+      'modal-privacy-title': '隐私保护协议',
+      'modal-terms-title': '用户服务协议',
+      'lang-toggle': 'EN',
+    },
+    en: {
+      'logo-main': 'Photolio',
+      'logo-sub': '',
+      'nav-process': 'How It Works',
+      'nav-reviews': 'Reviews',
+      'nav-products': 'Product Family',
+      'nav-contact': 'Contact',
+      'hero-label': 'Co-created memories · End-to-end custom',
+      'hero-title': 'The photos from that day<br>are still scattered across dozens of phones.',
+      'hero-subtitle': 'Photolio helps you, your friends, classmates, and family pull together the photos and feelings from everyone\'s phones into beautiful keepsakes you can bring back with a tap — memory books, fridge magnets, keychains, all customized end-to-end.',
+      'trust-a-up': 'World Culture Festival',
+      'trust-a-down': '21st edition · Exclusive partner',
+      'trust-b-up': 'MiraclePlus',
+      'trust-b-down': 'Incubated startup',
+      'trust-c-up': 'Beijing Language University',
+      'trust-c-down': 'First on-campus partner',
+      'process-title': 'From a few photos to a gift you can return to, again and again',
+      'process-desc': 'Five steps to gather everyone\'s scattered fragments of that day into one complete memory.',
+      'node1-step': '01 — That Day',
+      'node1-title': 'You took the photos',
+      'node1-desc': 'Graduation, weddings, festivals, a trip — some days deserve to be remembered well. Everyone has a corner of that day in their phone, but nobody puts the pieces together.',
+      'node2-step': '02 — Bring Everyone In',
+      'node2-title': 'Send a link. Everyone joins in.',
+      'node2-desc': 'Create a memory on Photolio and share the link with everyone. Each person uploads their own photos and videos, writes how they felt — no app to download, just open it on the phone.',
+      'node3-step': '03 — Our Part',
+      'node3-title': 'We handle layout, printing, NFC',
+      'node3-desc': 'You provide the content, we do the rest. Magazine-quality design — every album is individually crafted, no templates. Pick a form factor and we take care of printing and NFC writing.',
+      'node4-step': '04 — In Your Hands',
+      'node4-title': 'A beautiful keepsake arrives',
+      'node4-desc': 'Memory books, fridge magnets, keychains — different forms for different moments, all with NFC inside. The moment you open it, it\'s a gift.',
+      'node5-step': '05 — Tap to Return',
+      'node5-title': 'Tap your phone. Back to that day.',
+      'node5-desc': 'It\'s more than an object. A gentle tap and the videos, audio, everyone\'s words come back to life. Tap again a year from now, five years from now — it\'s still there.',
+      'scenarios-title': 'What occasions fit',
+      'scenarios-desc': 'Almost any day that deserves to be remembered.',
+      'scenario1-title': 'Graduation',
+      'scenario1-desc': 'Each classmate uploads a photo and a line — together they make a graduation memory book that belongs only to your class.',
+      'scenario2-title': 'Team Events',
+      'scenario2-desc': 'After offsites, team-building, or training, everyone uploads their angle to assemble one complete record of the event.',
+      'scenario3-title': 'Birthdays',
+      'scenario3-desc': 'Friends each write a note and add a photo together — a birthday gift that moves them the moment it arrives.',
+      'scenario4-title': 'Family Gatherings',
+      'scenario4-desc': 'New Year, milestone birthdays, family trips — every generation leaves their own photos and stories behind.',
+      'reviews-title': 'Real feedback from real users',
+      'reviews-desc': 'Real scenes of purchase, real reviews — not all five stars, and the middling ones tell us what to build next.',
+      'review-a-name': '奇偶E',
+      'review-a-tag': 'World Culture Festival · Booth',
+      'review-a-body': 'Thought it was just a fridge magnet. Turns out you tap your phone and you hear songs, see videos — at 9.9 yuan each it\'s a steal. Got two: one for my partner, one for me.',
+      'review-b-name': '大红红金鱼',
+      'review-b-tag': 'Class graduation album',
+      'review-b-body': 'Got the package yesterday and forgot to film the unboxing. Today I brought it with me to the last outdoor class of the term.',
+      'review-c-name': '言',
+      'review-c-tag': 'Festival · Bulk order',
+      'review-c-body': 'Saw this tiny thing at BLCU\'s World Culture Festival and bought six for my coworkers. Most gifts end up forgotten in a drawer — this one is on the fridge, you see it every day.',
+      'review-d-name': '52Hertz',
+      'review-d-tag': 'Travel keepsake',
+      'review-d-body': 'Spent a long while admiring it. The back has a photo with my grandma — I\'ll keep this carefully, worried about scratches. NFC on HarmonyOS isn\'t the smoothest; a mini-program would be great.',
+      'review-d-reply': '<strong>From us:</strong> Thanks for the feedback — upcoming versions will ship with a protective sleeve, and we\'re bringing WeChat mini-program NFC support.',
+      'review-e-name': '山椒鱼',
+      'review-e-tag': 'Travel memory book',
+      'review-e-body': 'Showed it to my classmates and they all crowded around to photograph it. Inside it looks like a magazine, every page different — nothing like the template books I expected.',
+      'products-title': 'Three forms, one gift family',
+      'products-desc': 'Different forms for different moments — but all share the same core action: tap your phone.',
+      'product-1-name': 'Memory Book',
+      'product-1-tag': 'Open it like a book. Tap it and that day returns.',
+      'product-1-fit-label': 'For',
+      'product-1-fit': 'Graduation / Weddings / Deep custom work',
+      'product-2-name': 'NFC Fridge Magnet',
+      'product-2-tag': 'On the fridge. Seen every single day.',
+      'product-2-fit-label': 'For',
+      'product-2-fit': 'Festivals / Bulk gifts / Giveaways',
+      'product-3-name': 'NFC Keychain',
+      'product-3-tag': 'With you anywhere. Tap any time.',
+      'product-3-fit-label': 'For',
+      'product-3-fit': 'Everyday keepsakes / Personal use',
+      'products-pillar': 'All three forms share the same NFC + digital-content core — tapping is the unified memory cue across the whole family.',
+      'styles-eyebrow': 'SHOOT WARDROBE',
+      'styles-title': 'Beyond the bachelor\'s gown — pick a look',
+      'styles-desc': 'If you book one of our photographers for the shoot, there are a few other outfits in the wardrobe. Pick the version of yourself you want on camera; we\'ll handle the rest.',
+      'style-bachelor-badge': 'Default',
+      'style-bachelor-name': 'Bachelor\'s Gown',
+      'style-bachelor-tag': 'The classic graduation look — hard to go wrong.',
+      'style-hongkong-name': 'Hong Kong Retro',
+      'style-hongkong-tag': 'White shirts and plaid skirts — borrowed from a HK movie.',
+      'style-british-name': 'British Collegiate',
+      'style-british-tag': 'Dark blazer and tie — old-world boarding-school feel.',
+      'style-retro80s-name': '80s Throwback',
+      'style-retro80s-tag': 'Bright sweatshirts, sport jackets — back when our parents were young.',
+      'style-modern-name': 'Modern Formal',
+      'style-modern-tag': 'Clean suit or work shirt — sharp and contemporary.',
+      'styles-foot': 'Don\'t see the look you want? Tell us — we\'ll shoot to your imagination.',
+      'cta-title': 'Which one fits you?',
+      'cta-desc': 'Three paths — pick the one that matches your scenario.',
+      'cta-path1-q': 'I want a custom graduation / wedding memory book',
+      'cta-path1-a': 'Enter shop',
+      'cta-path2-q': 'I\'m interested in bulk partnerships for events',
+      'cta-path2-a': 'Contact us',
+      'cta-path3-q': 'Just want to see what the platform looks like',
+      'cta-path3-a': 'Try it',
+      'contact-wechat': 'WeChat',
+      'contact-qq': 'QQ',
+      'contact-feishu': 'Lark',
+      'contact-xhs': 'Xiaohongshu',
+      'footer-copy': '© 2026 Photolio. All rights reserved.',
+      'footer-privacy': 'Privacy Policy',
+      'footer-terms': 'Terms of Service',
+      'modal-wechat-title': 'Add on WeChat',
+      'modal-wechat-desc': 'Scan the QR code or long-press to recognize it',
+      'modal-wechat-hint': 'Please note "Memory Book" when adding',
+      'modal-qq-title': 'Add on QQ',
+      'modal-qq-desc': 'Scan the QR code with QQ or long-press to recognize it',
+      'modal-feishu-title': 'Add on Lark',
+      'modal-feishu-desc': 'Scan the QR code with Lark or long-press to recognize it',
+      'modal-feishu-hint': 'Please note "Memory Book" when adding',
+      'modal-xhs-title': 'Follow on Xiaohongshu',
+      'modal-xhs-desc': 'Scan the QR code or search by Xiaohongshu ID',
+      'modal-privacy-title': 'Privacy Policy',
+      'modal-terms-title': 'Terms of Service',
+      'lang-toggle': '中文',
+    }
+  };
+
+  // HTML-only keys (contain <br> or other tags)
+  const htmlKeys = new Set(['hero-title', 'review-d-reply']);
+
+  let currentLang = 'zh';
+
+  function applyLang(lang) {
+    const t = i18n[lang];
+    for (const [id, text] of Object.entries(t)) {
+      const el = document.getElementById(id);
+      if (!el) continue;
+      if (htmlKeys.has(id)) {
+        el.innerHTML = text;
+      } else {
+        el.textContent = text;
+      }
+      el.style.display = text === '' ? 'none' : '';
+    }
+    // Toggle SVG logo vs text logo
+    const svgLogo = document.getElementById('logo-svg');
+    if (svgLogo) svgLogo.style.display = lang === 'zh' ? '' : 'none';
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  }
+
+  function toggleLang() {
+    currentLang = currentLang === 'zh' ? 'en' : 'zh';
+    applyLang(currentLang);
+  }
+
+  function highlightContacts() {
+    const row = document.getElementById('contact-row');
+    if (!row) return;
+    row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    row.classList.remove('highlight');
+    void row.offsetWidth;
+    row.classList.add('highlight');
+    setTimeout(() => row.classList.remove('highlight'), 1100);
+  }
+
+  // ===== Hero carousel =====
+  (function () {
+    const carousel = document.querySelector('.hero-carousel');
+    if (!carousel) return;
+    const slides = carousel.querySelectorAll('.slide');
+    const dots = carousel.querySelectorAll('.hero-dot');
+    if (!slides.length) return;
+    let idx = 0;
+    let timer = null;
+
+    function show(i) {
+      idx = (i + slides.length) % slides.length;
+      slides.forEach((s, k) => s.classList.toggle('active', k === idx));
+      dots.forEach((d, k) => d.classList.toggle('active', k === idx));
+    }
+    function next() { show(idx + 1); }
+    function start() { stop(); timer = setInterval(next, 5000); }
+    function stop() { if (timer) { clearInterval(timer); timer = null; } }
+
+    dots.forEach(dot => {
+      dot.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const i = parseInt(dot.dataset.slide, 10);
+        if (!Number.isNaN(i)) { show(i); start(); }
+      });
+    });
+
+    start();
+    // pause on hover
+    carousel.addEventListener('mouseenter', stop);
+    carousel.addEventListener('mouseleave', start);
+  })();
+
+  // ===== Product carousels =====
+  (function () {
+    document.querySelectorAll('.product-media').forEach((media, mediaIdx) => {
+      const slides = media.querySelectorAll('.pm-slide');
+      if (slides.length < 2) return;
+      let i = 0;
+      // stagger so they don't all flip at the same instant
+      setTimeout(() => {
+        setInterval(() => {
+          i = (i + 1) % slides.length;
+          slides.forEach((s, k) => s.classList.toggle('active', k === i));
+        }, 5000);
+      }, mediaIdx * 800);
+    });
+  })();
+
+  // ===== Uniform / style carousels =====
+  (function () {
+    document.querySelectorAll('.uniform-media').forEach((media, mediaIdx) => {
+      const slides = media.querySelectorAll('.uf-slide');
+      const dots = media.querySelectorAll('.uniform-dot');
+      if (slides.length < 2) return;
+      let i = 0;
+      setTimeout(() => {
+        setInterval(() => {
+          i = (i + 1) % slides.length;
+          slides.forEach((s, k) => s.classList.toggle('active', k === i));
+          dots.forEach((d, k) => d.classList.toggle('active', k === i));
+        }, 4500);
+      }, 400 + mediaIdx * 700);
+    });
+  })();
+
+  // ===== Lightbox =====
+  (function () {
+    const lb = document.getElementById('lightbox');
+    if (!lb) return;
+    const imgEl = document.getElementById('lightbox-img');
+    const closeBtn = document.getElementById('lightbox-close');
+    const prevBtn = document.getElementById('lightbox-prev');
+    const nextBtn = document.getElementById('lightbox-next');
+    const counter = document.getElementById('lightbox-counter');
+
+    let group = [];
+    let cur = 0;
+
+    function render() {
+      const src = group[cur];
+      if (!src) return;
+      imgEl.src = src;
+      imgEl.alt = '';
+      counter.textContent = group.length > 1 ? (cur + 1) + ' / ' + group.length : '';
+      lb.dataset.single = group.length <= 1 ? 'true' : 'false';
+    }
+    function open(images, startIndex) {
+      group = images;
+      cur = startIndex || 0;
+      render();
+      lb.classList.add('active');
+      document.body.style.overflow = 'hidden';
+    }
+    function close() {
+      lb.classList.remove('active');
+      document.body.style.overflow = '';
+      imgEl.src = '';
+    }
+    function step(d) {
+      if (group.length <= 1) return;
+      cur = (cur + d + group.length) % group.length;
+      render();
+    }
+
+    closeBtn.addEventListener('click', close);
+    prevBtn.addEventListener('click', (e) => { e.stopPropagation(); step(-1); });
+    nextBtn.addEventListener('click', (e) => { e.stopPropagation(); step(1); });
+    lb.addEventListener('click', (e) => { if (e.target === lb) close(); });
+    document.addEventListener('keydown', (e) => {
+      if (!lb.classList.contains('active')) return;
+      if (e.key === 'Escape') close();
+      else if (e.key === 'ArrowLeft') step(-1);
+      else if (e.key === 'ArrowRight') step(1);
+    });
+
+    // Open handlers — delegate from document
+    document.addEventListener('click', (e) => {
+      const img = e.target.closest('img');
+      if (!img) return;
+      // Don't intercept clicks inside the lightbox itself
+      if (lb.contains(img)) return;
+
+      const groupEl = img.closest('[data-zoom-group]');
+      if (groupEl) {
+        const imgs = Array.from(groupEl.querySelectorAll('img'));
+        const sources = imgs.map(i => i.getAttribute('src')).filter(Boolean);
+        const idx = imgs.indexOf(img);
+        if (sources.length) {
+          e.preventDefault();
+          open(sources, Math.max(0, idx));
+        }
+        return;
+      }
+      if (img.hasAttribute('data-zoom')) {
+        e.preventDefault();
+        open([img.getAttribute('src')], 0);
+      }
+    });
+  })();
+</script>
+
+</body>
+</html>

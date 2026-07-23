@@ -866,7 +866,8 @@
     .hero { padding: 130px 24px 60px; }
     .hero h1 { font-size: 1.8rem; }
     .container { padding: 0 24px; }
-    .nav-links { display: none; }
+    nav .nav-inner { flex-wrap: wrap; row-gap: 8px; padding: 12px 18px; }
+    .nav-tabs { order: 3; flex-basis: 100%; justify-content: center; }
     .footer-inner { flex-direction: column; gap: 16px; text-align: center; }
     .modal { padding: 32px 24px; }
     .contact-row { gap: 20px; }
@@ -916,6 +917,66 @@
     .cta-path .p-a { font-size: 0.85rem; padding-top: 12px; gap: 6px; }
     .scenario-grid { grid-template-columns: repeat(4, 1fr); }
   }
+  /* ===== Tab system (二分 Tab) ===== */
+  .nav-tabs { display:flex; gap:10px; align-items:center; }
+  .tabs-bar { display:none; }
+  .tab-btn { font-family:inherit; font-size:.82rem; font-weight:600; color:var(--soft-brown); background:transparent; border:1.5px solid var(--divider); padding:7px 16px; border-radius:999px; cursor:pointer; transition:all .2s ease; white-space:nowrap; }
+  .tab-btn:hover { border-color:var(--caramel); color:var(--medium-brown); }
+  .tab-btn.active { background:var(--deep-brown); border-color:var(--deep-brown); color:var(--warm-white); }
+  .tab-panel { display:none; }
+  .tab-panel.active { display:block; animation:tabfade .4s ease; }
+  @keyframes tabfade { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+
+  /* ===== Real product shop grid ===== */
+  .shop-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:20px; max-width:1120px; margin:0 auto; padding:0 24px; }
+  .shop-card { background:var(--warm-white); border:1px solid var(--divider); border-radius:16px; overflow:hidden; display:flex; flex-direction:column; transition:transform .25s ease, box-shadow .25s ease; text-decoration:none; color:inherit; }
+  .shop-card:hover { transform:translateY(-4px); box-shadow:0 12px 30px rgba(60,46,31,.12); }
+  .shop-card-media { position:relative; aspect-ratio:1/1; background:var(--sand); overflow:hidden; }
+  .shop-card-media img { width:100%; height:100%; object-fit:cover; display:block; }
+  .shop-badge { position:absolute; top:10px; left:10px; background:var(--coral-accent); color:#fff; font-size:.7rem; padding:3px 9px; border-radius:999px; font-weight:600; letter-spacing:.02em; }
+  .shop-badge.flagship { background:var(--deep-brown); }
+  .shop-cat { position:absolute; top:10px; right:10px; background:rgba(253,251,248,.9); color:var(--medium-brown); font-size:.68rem; padding:3px 8px; border-radius:999px; }
+  .shop-info { padding:14px 14px 16px; display:flex; flex-direction:column; gap:8px; flex:1; }
+  .shop-name { font-size:.9rem; line-height:1.45; color:var(--text-primary); font-weight:500; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; min-height:2.6em; }
+  .shop-meta { margin-top:auto; display:flex; align-items:baseline; justify-content:space-between; }
+  .shop-price { color:var(--coral-accent); font-weight:700; font-size:1.05rem; }
+  .shop-price small { font-size:.72rem; font-weight:500; }
+  .shop-go { font-size:.75rem; color:var(--soft-brown); white-space:nowrap; }
+
+  /* ===== Version selector (小程序 / H5) ===== */
+  .cta-primary { display:inline-flex; align-items:center; gap:10px; background:var(--deep-brown); color:var(--warm-white); border:none; font-family:inherit; font-size:1.05rem; font-weight:600; padding:16px 38px; border-radius:999px; cursor:pointer; transition:all .22s ease; margin:4px auto 26px; }
+  .cta-primary:hover { transform:translateY(-2px); box-shadow:0 12px 30px rgba(60,46,31,.25); }
+  .hero-cta { display:inline-flex; align-items:center; gap:9px; margin-top:20px; background:var(--deep-brown); color:var(--warm-white); border:none; font-family:inherit; font-size:1rem; font-weight:600; padding:14px 30px; border-radius:999px; cursor:pointer; transition:all .22s ease; }
+  .hero-cta:hover { transform:translateY(-2px); box-shadow:0 10px 26px rgba(60,46,31,.22); }
+  .version-cards { display:flex; flex-direction:column; gap:14px; margin-top:10px; }
+  .version-card { display:flex; gap:14px; align-items:center; padding:16px; border:1.5px solid var(--divider); border-radius:14px; text-decoration:none; color:inherit; transition:all .2s ease; cursor:pointer; background:var(--warm-white); width:100%; text-align:left; font-family:inherit; }
+  .version-card:hover { border-color:var(--caramel); transform:translateY(-2px); box-shadow:0 8px 22px rgba(60,46,31,.1); }
+  .version-card .vc-icon { width:46px; height:46px; flex:none; border-radius:12px; display:flex; align-items:center; justify-content:center; background:var(--cream); color:var(--deep-brown); }
+  .version-card.primary .vc-icon { background:var(--deep-brown); color:var(--warm-white); }
+  .vc-text { flex:1; }
+  .vc-title { font-weight:600; color:var(--text-primary); font-size:1rem; display:flex; align-items:center; gap:8px; }
+  .vc-title .vc-tag { font-size:.64rem; background:var(--coral-accent); color:#fff; padding:2px 7px; border-radius:999px; font-weight:600; }
+  .vc-desc { font-size:.8rem; color:var(--text-secondary); margin-top:3px; line-height:1.4; }
+  .vc-qr { margin-top:16px; text-align:center; display:none; }
+  .vc-qr.show { display:block; }
+  .vc-qr img { width:170px; border-radius:10px; }
+  .vc-qr p { font-size:.78rem; color:var(--text-secondary); margin-top:10px; }
+
+  /* ===== Album tab intro ===== */
+  .album-hero { text-align:center; padding:110px 24px 8px; max-width:820px; margin:0 auto; }
+  .album-hero .album-eyebrow { font-size:.8rem; letter-spacing:.12em; color:var(--caramel); font-weight:600; text-transform:uppercase; margin-bottom:14px; }
+  .album-hero h2 { font-size:1.9rem; color:var(--text-primary); line-height:1.3; margin-bottom:16px; }
+  .album-hero p { font-size:1rem; color:var(--text-secondary); line-height:1.7; }
+  .album-cta { display:inline-flex; align-items:center; gap:9px; margin-top:24px; background:var(--deep-brown); color:var(--warm-white); text-decoration:none; font-size:.98rem; font-weight:600; padding:13px 30px; border-radius:999px; transition:all .22s ease; }
+  .album-cta:hover { transform:translateY(-2px); box-shadow:0 10px 26px rgba(60,46,31,.2); }
+
+  @media (max-width:600px) {
+    .shop-grid { grid-template-columns:repeat(2,1fr); gap:12px; padding:0 14px; }
+    .shop-name { font-size:.8rem; }
+    .shop-price { font-size:.95rem; }
+    .tab-btn { padding:6px 12px; font-size:.76rem; }
+    .album-hero h2 { font-size:1.5rem; }
+  }
 </style>
 </head>
 <body>
@@ -932,15 +993,15 @@
       <span id="logo-main" style="display:none">Photolio</span>
       <span class="logo-sub" id="logo-sub">PHOTOLIO</span>
     </div>
-    <ul class="nav-links">
-      <li><a href="#process" id="nav-process">服务流程</a></li>
-      <li><a href="#reviews" id="nav-reviews">用户反馈</a></li>
-      <li><a href="#products" id="nav-products">产品家族</a></li>
-      <li><a href="#contact" id="nav-contact">联系我们</a></li>
-    </ul>
+    <div class="nav-tabs">
+      <button class="tab-btn active" id="tab-btn-main" onclick="switchTab('main')">NFC礼品 · 小程序</button>
+      <button class="tab-btn" id="tab-btn-album" onclick="switchTab('album')">毕业纪念册 · 合作</button>
+    </div>
     <button class="lang-toggle" id="lang-toggle" onclick="toggleLang()">EN</button>
   </div>
 </nav>
+
+<div id="tab-main" class="tab-panel active">
 
 <!-- ====== 1. HERO ====== -->
 <section class="hero">
@@ -949,6 +1010,9 @@
   <p class="hero-subtitle" id="hero-subtitle">
     画匣子帮你和朋友、同学、家人一起，把散落在各自手机里的照片和感受，做成可以碰一碰就回来的精美礼品——纪念册、冰箱贴、钥匙扣，一站式定制。
   </p>
+  <button type="button" class="hero-cta" onclick="openModal('versionModal')"><span id="hero-cta-label">立即体验画匣子</span>
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+  </button>
   <div class="hero-carousel" data-zoom-group="hero">
     <div class="slides">
       <div class="slide active"><img src="about/main product on white table.jpg" alt="画匣子精装纪念册摊开摆在白桌面上"></div>
@@ -1202,46 +1266,125 @@
 
 <!-- ====== 5. PRODUCT FAMILY ====== -->
 <section class="container fade-in" id="products">
-  <h2 class="section-title" id="products-title">三种礼品形态</h2>
-  <p class="section-desc" id="products-desc">不同场合选不同形态，但都共享同一个核心动作——手机碰一碰。</p>
-  <div class="product-family">
-    <div class="product-card">
-      <div class="product-media" data-zoom-group="product-book">
-        <div class="pm-slide active"><img src="about/The open book lies on the wooden tabletop.jpg" alt="纪念册在木桌上展开，展示跨页内容"></div>
-        <div class="pm-slide"><img src="about/Hardcover with a ring binding.jpg" alt="D 形金属扣精装装订特写"></div>
+  <h2 class="section-title" id="products-title">在售 NFC 礼品</h2>
+  <p class="section-desc" id="products-desc">手机碰一碰，回忆瞬间开启。以下均为小红书 / 抖店在售商品，点击直达下单。</p>
+  <div class="shop-grid">
+    <a class="shop-card" href="https://www.xiaohongshu.com/user/profile/6771238e0000000018015cdc" target="_blank" rel="noopener">
+      <div class="shop-card-media">
+        <img loading="lazy" src="https://qimg.xiaohongshu.com/arkgoods/104103ng322v0m52tno0mjmgbikjps0000000001ustp7i?imageView2/2/w/800/format/jpg" alt="来图定制NFC冰箱贴 会说话的照片">
+        <span class="shop-badge">🔥 爆款</span>
+        <span class="shop-cat">冰箱贴</span>
       </div>
-      <div class="product-info">
-        <h3 id="product-1-name">纪念册</h3>
-        <p class="product-tagline" id="product-1-tag">翻开是一本书，碰一下是那天。</p>
-        <div class="product-fit"><span class="product-fit-label" id="product-1-fit-label">适合</span><span id="product-1-fit">毕业 / 婚礼 / 深度定制</span></div>
+      <div class="shop-info">
+        <div class="shop-name">来图定制NFC冰箱贴｜会说话的照片 情侣礼物数字记忆毕业纪念品</div>
+        <div class="shop-meta"><span class="shop-price"><small>¥</small>19.9 <small>起</small></span><span class="shop-go">去下单 ›</span></div>
       </div>
-    </div>
-    <div class="product-card">
-      <div class="product-media" data-zoom-group="product-magnet">
-        <div class="pm-slide active"><img src="about/another formal view of fridge magnet.jpg" alt="NFC 冰箱贴的正式产品视角"></div>
-        <div class="pm-slide"><img src="about/photography of fridge magnet beautiful look with nature waterfall in background.jpg" alt="NFC 冰箱贴在自然光下的产品照"></div>
-        <div class="pm-slide"><img src="about/front formal look of fridge magnet.jpg" alt="NFC 冰箱贴的正面正式视图"></div>
+    </a>
+    <a class="shop-card" href="https://www.xiaohongshu.com/user/profile/6771238e0000000018015cdc" target="_blank" rel="noopener">
+      <div class="shop-card-media">
+        <img loading="lazy" src="https://ci.xiaohongshu.com/e25d01dd-e150-4003-9b8c-81ab3fb69dc1@r_640w_640h.jpg" alt="毕业纪念册定制NFC动态视频高级硬壳照片书">
+        <span class="shop-badge flagship">旗舰</span>
+        <span class="shop-cat">纪念册</span>
       </div>
-      <div class="product-info">
-        <h3 id="product-2-name">NFC 冰箱贴</h3>
-        <p class="product-tagline" id="product-2-tag">贴在冰箱上，每天都看得到。</p>
-        <div class="product-fit"><span class="product-fit-label" id="product-2-fit-label">适合</span><span id="product-2-fit">文化节 / 批量礼品 / 送礼</span></div>
+      <div class="shop-info">
+        <div class="shop-name">毕业纪念册定制NFC动态视频 高级硬壳照片书 企业团建婚礼伴手礼</div>
+        <div class="shop-meta"><span class="shop-price"><small>¥</small>87.3 <small>起</small></span><span class="shop-go">去下单 ›</span></div>
       </div>
-    </div>
-    <div class="product-card">
-      <div class="product-media" data-zoom-group="product-keychain">
-        <div class="pm-slide active"><img src="about/main keychain product photo white background.jpg" alt="NFC 钥匙扣多形态白底产品图"></div>
-        <div class="pm-slide"><img src="about/Keychain picture useage case.jpg" alt="NFC 钥匙扣的实际使用场景"></div>
-        <div class="pm-slide"><img src="about/beautiful keychain under sunlight.jpg" alt="阳光下的 NFC 钥匙扣"></div>
+    </a>
+    <a class="shop-card" href="https://www.xiaohongshu.com/user/profile/6771238e0000000018015cdc" target="_blank" rel="noopener">
+      <div class="shop-card-media">
+        <img loading="lazy" src="https://qimg.xiaohongshu.com/arkgoods/104103ng322v0sosv7u0mjmgbikjps00000000021u9te8?imageView2/2/w/800/format/jpg" alt="定制照片小夜灯DIY透光相框灯">
+        <span class="shop-cat">小夜灯</span>
       </div>
-      <div class="product-info">
-        <h3 id="product-3-name">NFC 钥匙扣</h3>
-        <p class="product-tagline" id="product-3-tag">带在身上，随时碰一碰。</p>
-        <div class="product-fit"><span class="product-fit-label" id="product-3-fit-label">适合</span><span id="product-3-fit">日常纪念 / 个人化定制</span></div>
+      <div class="shop-info">
+        <div class="shop-name">定制照片小夜灯DIY透光相框灯 NFC智能碰一碰礼物纪念日创意摆件</div>
+        <div class="shop-meta"><span class="shop-price"><small>¥</small>23.4</span><span class="shop-go">去下单 ›</span></div>
       </div>
-    </div>
+    </a>
+    <a class="shop-card" href="https://www.xiaohongshu.com/user/profile/6771238e0000000018015cdc" target="_blank" rel="noopener">
+      <div class="shop-card-media">
+        <img loading="lazy" src="https://qimg.xiaohongshu.com/arkgoods/104100ao322v0vjvuna06jmgbikjps000000000387q0f2?imageView2/2/w/800/format/jpg" alt="小夜灯DIY NFC智能纪念礼物定制照片复古胶片">
+        <span class="shop-cat">小夜灯</span>
+      </div>
+      <div class="shop-info">
+        <div class="shop-name">小夜灯DIY NFC智能纪念礼物 定制照片复古胶片相框走心礼物</div>
+        <div class="shop-meta"><span class="shop-price"><small>¥</small>27.4</span><span class="shop-go">去下单 ›</span></div>
+      </div>
+    </a>
+    <a class="shop-card" href="https://www.xiaohongshu.com/user/profile/6771238e0000000018015cdc" target="_blank" rel="noopener">
+      <div class="shop-card-media">
+        <img loading="lazy" src="https://qimg.xiaohongshu.com/arkgoods/1040g0o0322tt3f2emu105prh4e762n6sbupb3dg?imageView2/2/w/800/format/jpg" alt="幻灯片放映机复古小夜灯">
+        <span class="shop-cat">小夜灯</span>
+      </div>
+      <div class="shop-info">
+        <div class="shop-name">幻灯片放映机复古小夜灯 NFC智能碰一碰定制照片可替换片</div>
+        <div class="shop-meta"><span class="shop-price"><small>¥</small>97</span><span class="shop-go">去下单 ›</span></div>
+      </div>
+    </a>
+    <a class="shop-card" href="https://www.xiaohongshu.com/user/profile/6771238e0000000018015cdc" target="_blank" rel="noopener">
+      <div class="shop-card-media">
+        <img loading="lazy" src="https://qimg.xiaohongshu.com/arkgoods/104103ng322v0pbj7g20mjmgbikjps0000000006gv5080?imageView2/2/w/800/format/jpg" alt="NFC相框碰一碰播放视频">
+        <span class="shop-cat">相框</span>
+      </div>
+      <div class="shop-info">
+        <div class="shop-name">NFC相框 碰一碰播放视频 礼品合影团建婚礼伴手礼纪念品</div>
+        <div class="shop-meta"><span class="shop-price"><small>¥</small>25.9</span><span class="shop-go">去下单 ›</span></div>
+      </div>
+    </a>
+    <a class="shop-card" href="https://www.xiaohongshu.com/user/profile/6771238e0000000018015cdc" target="_blank" rel="noopener">
+      <div class="shop-card-media">
+        <img loading="lazy" src="https://qimg.xiaohongshu.com/arkgoods/104103ng322v0uidr7k7mjmgbikjps00000000043umb3a?imageView2/2/w/800/format/jpg" alt="NFC钥匙扣可旋转亚克力DIY">
+        <span class="shop-cat">钥匙扣</span>
+      </div>
+      <div class="shop-info">
+        <div class="shop-name">NFC钥匙扣可旋转亚克力DIY 播放音乐视频录音 情侣生日毕业表白礼物</div>
+        <div class="shop-meta"><span class="shop-price"><small>¥</small>29.9</span><span class="shop-go">去下单 ›</span></div>
+      </div>
+    </a>
+    <a class="shop-card" href="https://www.xiaohongshu.com/user/profile/6771238e0000000018015cdc" target="_blank" rel="noopener">
+      <div class="shop-card-media">
+        <img loading="lazy" src="https://qimg.xiaohongshu.com/arkgoods/104100ao322v0ok3u7u06jmgbikjps0000000003gt8q3a?imageView2/2/w/800/format/jpg" alt="NFC定制钥匙扣支持定制样式">
+        <span class="shop-cat">钥匙扣</span>
+      </div>
+      <div class="shop-info">
+        <div class="shop-name">NFC定制钥匙扣 支持定制样式 ｜ 来图定制</div>
+        <div class="shop-meta"><span class="shop-price"><small>¥</small>19.9</span><span class="shop-go">去下单 ›</span></div>
+      </div>
+    </a>
+    <a class="shop-card" href="https://www.xiaohongshu.com/user/profile/6771238e0000000018015cdc" target="_blank" rel="noopener">
+      <div class="shop-card-media">
+        <img loading="lazy" src="https://qimg.xiaohongshu.com/arkgoods/1040g3no3216goc4s6u0g5prh4e762n6sumpqa58?imageView2/2/w/800/format/jpg" alt="NFC智能感应情侣手链">
+        <span class="shop-cat">手链</span>
+      </div>
+      <div class="shop-info">
+        <div class="shop-name">NFC智能感应情侣手链 伴手礼异地恋表白黑科技 送男友闺蜜礼物</div>
+        <div class="shop-meta"><span class="shop-price"><small>¥</small>37.4</span><span class="shop-go">去下单 ›</span></div>
+      </div>
+    </a>
+    <a class="shop-card" href="https://www.xiaohongshu.com/user/profile/6771238e0000000018015cdc" target="_blank" rel="noopener">
+      <div class="shop-card-media">
+        <img loading="lazy" src="https://qimg.xiaohongshu.com/arkgoods/1040g0o0322tt6c85ms005prh4e762n6s49c0qig?imageView2/2/w/800/format/jpg" alt="定制照片冰箱贴发光小夜灯复古胶片">
+        <span class="shop-cat">冰箱贴</span>
+      </div>
+      <div class="shop-info">
+        <div class="shop-name">定制照片冰箱贴发光小夜灯 复古胶片来图订制 NFC智能碰一碰</div>
+        <div class="shop-meta"><span class="shop-price"><small>¥</small>20.9</span><span class="shop-go">去下单 ›</span></div>
+      </div>
+    </a>
   </div>
-  <p class="nfc-pillar" id="products-pillar">三种形态共享同一个 NFC + 数字内容内核——「碰一碰」是跨产品的统一记忆点。</p>
+  <p class="nfc-pillar" id="products-pillar">所有礼品共享同一个 NFC + 数字内容内核——买回家碰一碰，即进入画匣子小程序里的专属回忆页。</p>
+</section>
+
+</div><!-- /#tab-main -->
+
+<!-- ====== TAB PANEL: 毕业纪念册 · 案例合作 ====== -->
+<div id="tab-album" class="tab-panel">
+
+<section class="album-hero fade-in">
+  <div class="album-eyebrow" id="album-eyebrow">GRADUATION · CULTURE · EVENTS</div>
+  <h2 id="album-title">把一整届人的那一年，做成一本可以碰一碰的纪念册</h2>
+  <p id="album-desc">毕业季、世界文化节、企业团建——我们从这里起步。硬壳照片书内嵌 NFC 动态视频，全班 / 全团队共创，杂志级排版，一本只属于你们的深度定制纪念册。</p>
+  <a class="album-cta" href="https://www.xiaohongshu.com/user/profile/6771238e0000000018015cdc" target="_blank" rel="noopener" id="album-cta">看毕业纪念册 →</a>
 </section>
 
 <div class="section-divider"></div>
@@ -1332,17 +1475,24 @@
   <p class="uniform-foot" id="styles-foot">想要的风格不在这里？<span class="dot">·</span>告诉我们，按你的想象去拍。</p>
 </section>
 
-<!-- ====== 6. CTA ====== -->
+</div><!-- /#tab-album -->
+
+<!-- ====== 6. CTA (两个 Tab 共享) ====== -->
 <section class="cta-section" id="contact">
-  <h2 id="cta-title">看到这里，你想做的是哪一件？</h2>
-  <p id="cta-desc">三条路径，按你的场景挑一条进来就行。</p>
+  <h2 id="cta-title">现在，把回忆碰一碰</h2>
+  <p id="cta-desc">先进画匣子体验，或按你的场景挑一条路径。</p>
+
+  <button type="button" class="cta-primary" onclick="openModal('versionModal')" id="cta-primary-btn">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2.5"/><line x1="11" y1="18" x2="13" y2="18"/></svg>
+    <span id="cta-primary-label">立即体验画匣子</span>
+  </button>
 
   <div class="cta-paths">
     <button type="button" class="cta-path" onclick="openModal('xhsModal')">
       <svg class="p-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
         <path d="M3 9l9-6 9 6v11a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1V9z"/>
       </svg>
-      <span class="p-q" id="cta-path1-q">我想定制毕业 / 婚礼纪念册</span>
+      <span class="p-q" id="cta-path1-q">我想买实体 NFC 礼品</span>
       <span class="p-a">
         <span id="cta-path1-a">进入店铺</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
@@ -1358,16 +1508,16 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
       </span>
     </button>
-    <a href="https://pian-yu.com" class="cta-path">
+    <button type="button" class="cta-path" onclick="switchTab('album')">
       <svg class="p-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-        <polygon points="5 3 19 12 5 21 5 3"/>
+        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
       </svg>
-      <span class="p-q" id="cta-path3-q">想先看看体验平台是什么样的</span>
+      <span class="p-q" id="cta-path3-q">我要做毕业纪念册</span>
       <span class="p-a">
-        <span id="cta-path3-a">立即体验</span>
+        <span id="cta-path3-a">查看纪念册</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
       </span>
-    </a>
+    </button>
   </div>
 
   <div class="contact-row" id="contact-row">
@@ -1412,6 +1562,39 @@
     </ul>
   </div>
 </footer>
+
+<!-- VERSION SELECT MODAL (小程序 / H5) -->
+<div class="modal-overlay" id="versionModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('versionModal')"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    <h2 id="modal-version-title">选择体验版本</h2>
+    <p id="modal-version-desc" style="font-size:.85rem; color:var(--text-secondary); margin-bottom:6px;">两个版本内容一致，按你的设备挑一个即可。</p>
+    <div class="version-cards">
+      <button type="button" class="version-card primary" onclick="toggleMpQr()">
+        <span class="vc-icon">
+          <svg viewBox="0 0 1024 1024" width="24" height="24" fill="currentColor"><path d="M664.25 368.54c10.02 0 19.89.73 29.67 1.8-26.65-122.81-159.36-214.08-310.83-214.08-169.35 0-308.09 114.23-308.09 259.27 0 83.71 46.17 152.46 123.28 205.78l-30.81 91.73 107.69-53.45c38.56 7.54 69.46 15.31 107.92 15.31 9.66 0 19.23-.47 28.75-1.23-6.03-20.37-9.52-41.72-9.52-63.86 0-133.28 115.58-241.37 261.92-241.37zM498.63 285.87c23.2 0 38.56 15.12 38.56 38.06 0 22.85-15.36 38.16-38.56 38.16-23.11 0-46.26-15.31-46.26-38.16 0-22.94 23.15-38.06 46.26-38.06zM283.02 362.09c-23.11 0-46.4-15.31-46.4-38.16 0-22.94 23.29-38.06 46.4-38.06 23.08 0 38.46 15.12 38.46 38.06 0 22.85-15.38 38.16-38.46 38.16zM945.45 606.15c0-121.89-123.26-221.24-261.68-221.24-146.58 0-262.02 99.35-262.02 221.24 0 122.07 115.44 221.2 262.02 221.2 30.67 0 61.62-7.61 92.42-15.26l84.51 45.79-23.18-76.17c61.68-45.93 107.75-106.8 107.75-175.56zM598.8 567.99c-15.33 0-30.81-15.1-30.81-30.5 0-15.19 15.48-30.48 30.81-30.48 23.3 0 38.56 15.29 38.56 30.48 0 15.4-15.26 30.5-38.56 30.5zM768.25 567.99c-15.21 0-30.59-15.1-30.59-30.5 0-15.19 15.38-30.48 30.59-30.48 23.11 0 38.56 15.29 38.56 30.48 0 15.4-15.45 30.5-38.56 30.5z"/></svg>
+        </span>
+        <span class="vc-text">
+          <span class="vc-title" id="vc-mp-title">微信小程序版 <span class="vc-tag" id="vc-mp-tag">推荐</span></span>
+          <span class="vc-desc" id="vc-mp-desc">微信直接打开，碰一碰 NFC 即进入。</span>
+        </span>
+      </button>
+      <div class="vc-qr show" id="mp-qr">
+        <img src="about/miniprogram-qr.png" alt="画匣子微信小程序码" onerror="this.style.display='none';var h=document.getElementById('vc-mp-hint');if(h)h.textContent='请将小程序码图片保存为 about/miniprogram-qr.png；或在微信搜索「画匣子」小程序';">
+        <p id="vc-mp-hint">微信扫码 / 长按识别，进入画匣子小程序</p>
+      </div>
+      <a class="version-card" href="https://pian-yu.com" target="_blank" rel="noopener">
+        <span class="vc-icon">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>
+        </span>
+        <span class="vc-text">
+          <span class="vc-title" id="vc-h5-title">H5 网页版</span>
+          <span class="vc-desc" id="vc-h5-desc">电脑 / 非微信浏览器直接打开 pian-yu.com，无需安装。</span>
+        </span>
+      </a>
+    </div>
+  </div>
+</div>
 
 <!-- WECHAT MODAL -->
 <div class="modal-overlay" id="wechatModal">
@@ -1623,8 +1806,23 @@
       'review-e-name': '山椒鱼',
       'review-e-tag': '旅行纪念定制',
       'review-e-body': '带给同学们看了，她们很羡慕都围着这个册子拍照。打开后跟杂志一样的设计，每页都不一样，真的不像我以为的那种模板册。',
-      'products-title': '三种礼品形态',
-      'products-desc': '不同场合选不同形态，但都共享同一个核心动作——手机碰一碰。',
+      'products-title': '在售 NFC 礼品',
+      'products-desc': '手机碰一碰，回忆瞬间开启。以下均为小红书 / 抖店在售商品，点击直达下单。',
+      'tab-btn-main': 'NFC礼品 · 小程序',
+      'tab-btn-album': '毕业纪念册 · 合作',
+      'album-eyebrow': 'GRADUATION · CULTURE · EVENTS',
+      'album-title': '把一整届人的那一年，做成一本可以碰一碰的纪念册',
+      'album-desc': '毕业季、世界文化节、企业团建——我们从这里起步。硬壳照片书内嵌 NFC 动态视频，全班 / 全团队共创，杂志级排版，一本只属于你们的深度定制纪念册。',
+      'album-cta': '看毕业纪念册 →',
+      'cta-primary-label': '立即体验画匣子',
+      'hero-cta-label': '立即体验画匣子',
+      'modal-version-title': '选择体验版本',
+      'modal-version-desc': '两个版本内容一致，按你的设备挑一个即可。',
+      'vc-mp-title': '微信小程序版 <span class="vc-tag" id="vc-mp-tag">推荐</span>',
+      'vc-mp-desc': '微信直接打开，碰一碰 NFC 即进入。',
+      'vc-mp-hint': '微信扫码 / 长按识别，进入画匣子小程序',
+      'vc-h5-title': 'H5 网页版',
+      'vc-h5-desc': '电脑 / 非微信浏览器直接打开 pian-yu.com，无需安装。',
       'product-1-name': '纪念册',
       'product-1-tag': '翻开是一本书，碰一下是那天。',
       'product-1-fit-label': '适合',
@@ -1637,7 +1835,7 @@
       'product-3-tag': '带在身上，随时碰一碰。',
       'product-3-fit-label': '适合',
       'product-3-fit': '日常纪念 / 个人化定制',
-      'products-pillar': '三种形态共享同一个 NFC + 数字内容内核——「碰一碰」是跨产品的统一记忆点。',
+      'products-pillar': '所有礼品共享同一个 NFC + 数字内容内核——买回家碰一碰，即进入画匣子小程序里的专属回忆页。',
       'styles-eyebrow': '定拍风格 · SHOOT WARDROBE',
       'styles-title': '不止学士服 · 风格定拍',
       'styles-desc': '如果你需要我们派摄影师定拍，衣橱里还有几套别的——挑一种你想成为的样子，剩下的交给镜头。',
@@ -1653,14 +1851,14 @@
       'style-modern-name': '现代正式',
       'style-modern-tag': '简洁西装通勤衬衫，干净利落的当下感。',
       'styles-foot': '想要的风格不在这里？告诉我们，按你的想象去拍。',
-      'cta-title': '看到这里，你想做的是哪一件？',
-      'cta-desc': '三条路径，按你的场景挑一条进来就行。',
-      'cta-path1-q': '我想定制毕业 / 婚礼纪念册',
+      'cta-title': '现在，把回忆碰一碰',
+      'cta-desc': '先进画匣子体验，或按你的场景挑一条路径。',
+      'cta-path1-q': '我想买实体 NFC 礼品',
       'cta-path1-a': '进入店铺',
       'cta-path2-q': '我想了解文化活动批量合作',
       'cta-path2-a': '联系我们',
-      'cta-path3-q': '想先看看体验平台是什么样的',
-      'cta-path3-a': '立即体验',
+      'cta-path3-q': '我要做毕业纪念册',
+      'cta-path3-a': '查看纪念册',
       'contact-wechat': '微信',
       'contact-qq': 'QQ',
       'contact-feishu': '飞书',
@@ -1743,8 +1941,23 @@
       'review-e-name': '山椒鱼',
       'review-e-tag': 'Travel memory book',
       'review-e-body': 'Showed it to my classmates and they all crowded around to photograph it. Inside it looks like a magazine, every page different — nothing like the template books I expected.',
-      'products-title': 'Three forms, one gift family',
-      'products-desc': 'Different forms for different moments — but all share the same core action: tap your phone.',
+      'products-title': 'NFC gifts on sale',
+      'products-desc': 'Tap your phone and the memory opens. All items below are on sale on Xiaohongshu / Douyin — tap a card to order.',
+      'tab-btn-main': 'NFC Gifts · App',
+      'tab-btn-album': 'Graduation Album',
+      'album-eyebrow': 'GRADUATION · CULTURE · EVENTS',
+      'album-title': 'Turn a whole class\'s whole year into a book you can tap',
+      'album-desc': 'Graduation, the World Culture Festival, corporate offsites — this is where we started. A hardcover photo book with NFC video inside, co-created by the whole class or team, magazine-grade layout — a deeply customized album that belongs only to you.',
+      'album-cta': 'See the graduation album →',
+      'cta-primary-label': 'Try Photolio now',
+      'hero-cta-label': 'Try Photolio now',
+      'modal-version-title': 'Choose a version',
+      'modal-version-desc': 'Both versions have the same content — pick the one for your device.',
+      'vc-mp-title': 'WeChat Mini-Program <span class="vc-tag" id="vc-mp-tag">Recommended</span>',
+      'vc-mp-desc': 'Opens right in WeChat — tap the NFC to enter.',
+      'vc-mp-hint': 'Scan / long-press in WeChat to open the Photolio mini-program',
+      'vc-h5-title': 'H5 Web Version',
+      'vc-h5-desc': 'Open pian-yu.com on a computer or any browser — no install needed.',
       'product-1-name': 'Memory Book',
       'product-1-tag': 'Open it like a book. Tap it and that day returns.',
       'product-1-fit-label': 'For',
@@ -1757,7 +1970,7 @@
       'product-3-tag': 'With you anywhere. Tap any time.',
       'product-3-fit-label': 'For',
       'product-3-fit': 'Everyday keepsakes / Personal use',
-      'products-pillar': 'All three forms share the same NFC + digital-content core — tapping is the unified memory cue across the whole family.',
+      'products-pillar': 'Every gift shares the same NFC + digital-content core — tap it at home and you land on your own memory page inside the Photolio mini-program.',
       'styles-eyebrow': 'SHOOT WARDROBE',
       'styles-title': 'Beyond the bachelor\'s gown — pick a look',
       'styles-desc': 'If you book one of our photographers for the shoot, there are a few other outfits in the wardrobe. Pick the version of yourself you want on camera; we\'ll handle the rest.',
@@ -1773,14 +1986,14 @@
       'style-modern-name': 'Modern Formal',
       'style-modern-tag': 'Clean suit or work shirt — sharp and contemporary.',
       'styles-foot': 'Don\'t see the look you want? Tell us — we\'ll shoot to your imagination.',
-      'cta-title': 'Which one fits you?',
-      'cta-desc': 'Three paths — pick the one that matches your scenario.',
-      'cta-path1-q': 'I want a custom graduation / wedding memory book',
+      'cta-title': 'Now — tap the memory back',
+      'cta-desc': 'Try Photolio first, or pick the path that matches your scenario.',
+      'cta-path1-q': 'I want to buy a physical NFC gift',
       'cta-path1-a': 'Enter shop',
       'cta-path2-q': 'I\'m interested in bulk partnerships for events',
       'cta-path2-a': 'Contact us',
-      'cta-path3-q': 'Just want to see what the platform looks like',
-      'cta-path3-a': 'Try it',
+      'cta-path3-q': 'I want a graduation memory book',
+      'cta-path3-a': 'See albums',
       'contact-wechat': 'WeChat',
       'contact-qq': 'QQ',
       'contact-feishu': 'Lark',
@@ -1805,7 +2018,7 @@
   };
 
   // HTML-only keys (contain <br> or other tags)
-  const htmlKeys = new Set(['hero-title', 'review-d-reply']);
+  const htmlKeys = new Set(['hero-title', 'review-d-reply', 'vc-mp-title']);
 
   let currentLang = 'zh';
 
@@ -1841,6 +2054,28 @@
     row.classList.add('highlight');
     setTimeout(() => row.classList.remove('highlight'), 1100);
   }
+
+  // ===== Tab switching (二分 Tab) =====
+  function switchTab(name) {
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    const panel = document.getElementById('tab-' + name);
+    const btn = document.getElementById('tab-btn-' + name);
+    if (panel) {
+      panel.classList.add('active');
+      panel.querySelectorAll('.fade-in').forEach(el => el.classList.add('visible'));
+    }
+    if (btn) btn.classList.add('active');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    try { history.replaceState(null, '', name === 'album' ? '#album' : location.pathname); } catch (e) {}
+  }
+
+  function toggleMpQr() {
+    const q = document.getElementById('mp-qr');
+    if (q) q.classList.toggle('show');
+  }
+
+  if (location.hash === '#album') switchTab('album');
 
   // ===== Hero carousel =====
   (function () {

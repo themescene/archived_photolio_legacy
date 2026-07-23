@@ -1,0 +1,137 @@
+{
+  "_meta": {
+    "source": "小红书千帆商家后台 · 售卖中(10)",
+    "capturedAt": "2026-07-23",
+    "store": {
+      "name": "画匣子 纪念礼物",
+      "xhsId": "11532310412",
+      "profileUrl": "https://www.xiaohongshu.com/user/profile/6771238e0000000018015cdc",
+      "tagline": "画匣子 - 让记忆更有温度。用NFC技术，把视频、音频、图片等数字回忆存进真实物品里。不需要扫码注册登录，手机轻轻一触，回忆瞬间开启！"
+    },
+    "note": "商品公开页可用 https://www.xiaohongshu.com/goods-detail/{id} 拼接（预览为JS触发，无静态href，建站时需核验）。主图URL为去token版，可能需重新签名或本地下载后引用。抖店SKU大概率相同，暂以小红书为准。"
+  },
+  "categories": {
+    "night_light": "小夜灯 / 相框灯",
+    "fridge_magnet": "冰箱贴",
+    "wearable": "钥匙扣 / 手链",
+    "frame": "NFC相框",
+    "album": "纪念册（旗舰深度定制）"
+  },
+  "products": [
+    {
+      "id": "6a607b86e371ff0001475b4d",
+      "name": "定制照片冰箱贴发光小夜灯复古胶片来图订制NFC智能碰一碰",
+      "price": "20.9",
+      "priceRange": null,
+      "stock": 0,
+      "notes": 0,
+      "category": "fridge_magnet",
+      "img": "https://qimg.xiaohongshu.com/arkgoods/1040g0o0322tt6c85ms005prh4e762n6s49c0qig",
+      "createdAt": "2026-07-22"
+    },
+    {
+      "id": "6a607a674382e200015b4e18",
+      "name": "幻灯片放映机复古小夜灯NFC智能碰一碰定制照片可替换片来图订制",
+      "price": "97",
+      "priceRange": null,
+      "stock": 0,
+      "notes": 0,
+      "category": "night_light",
+      "img": "https://qimg.xiaohongshu.com/arkgoods/1040g0o0322tt3f2emu105prh4e762n6sbupb3dg",
+      "createdAt": "2026-07-22"
+    },
+    {
+      "id": "6a50adb931d9b80001edb711",
+      "name": "定制照片小夜灯DIY透光相框灯NFC智能碰一碰礼物纪念日创意摆件",
+      "price": "23.4",
+      "priceRange": null,
+      "stock": 60,
+      "notes": 2,
+      "category": "night_light",
+      "img": "https://qimg.xiaohongshu.com/arkgoods/104103ng322v0sosv7u0mjmgbikjps00000000021u9te8",
+      "createdAt": "2026-07-10"
+    },
+    {
+      "id": "6a50ac1574c2860001bfdd9b",
+      "name": "小夜灯DIYNFC智能纪念礼物定制照片复古胶片相框走心礼物",
+      "price": "27.4",
+      "priceRange": null,
+      "stock": 30,
+      "notes": 1,
+      "category": "night_light",
+      "img": "https://qimg.xiaohongshu.com/arkgoods/104100ao322v0vjvuna06jmgbikjps000000000387q0f2",
+      "createdAt": "2026-07-10"
+    },
+    {
+      "id": "6a27c2f0461097000161e160",
+      "name": "手链 NFC智能感应情侣手链伴手礼异地恋表白黑科技礼物送男友闺蜜",
+      "price": "37.4",
+      "priceRange": null,
+      "stock": 0,
+      "notes": 0,
+      "category": "wearable",
+      "img": "https://qimg.xiaohongshu.com/arkgoods/1040g3no3216goc4s6u0g5prh4e762n6sumpqa58",
+      "createdAt": "2026-06-09"
+    },
+    {
+      "id": "6a27bbb7e42cc400011f4a2e",
+      "name": "NFC相框碰一碰播放视频 礼品合影团建婚礼伴手礼 纪念品",
+      "price": "25.9",
+      "priceRange": null,
+      "stock": 10,
+      "notes": 1,
+      "category": "frame",
+      "img": "https://qimg.xiaohongshu.com/arkgoods/104103ng322v0pbj7g20mjmgbikjps0000000006gv5080",
+      "createdAt": "2026-06-09"
+    },
+    {
+      "id": "6a27b9cb2055620001a2d973",
+      "name": "NFC钥匙扣可旋转亚克力DIY播放音乐视频录音情侣生日毕业表白礼物",
+      "price": "29.9",
+      "priceRange": null,
+      "stock": 20,
+      "notes": 0,
+      "category": "wearable",
+      "img": "https://qimg.xiaohongshu.com/arkgoods/104103ng322v0uidr7k7mjmgbikjps00000000043umb3a",
+      "createdAt": "2026-06-09"
+    },
+    {
+      "id": "69db4e0b70157500017194c5",
+      "name": "来图定制NFC冰箱贴｜会说话的照片情侣礼物数字记忆毕业纪念品",
+      "price": "19.9",
+      "priceRange": "19.9 ~ 500",
+      "stock": 618,
+      "notes": 3,
+      "sales30d": 1,
+      "salesTotal": 2,
+      "category": "fridge_magnet",
+      "bestseller": true,
+      "img": "https://qimg.xiaohongshu.com/arkgoods/104103ng322v0m52tno0mjmgbikjps0000000001ustp7i",
+      "createdAt": "2026-04-12"
+    },
+    {
+      "id": "69eb8b449dea2d000192b2a5",
+      "name": "NFC定制钥匙扣支持定制样式 | 来图定制",
+      "price": "19.9",
+      "priceRange": null,
+      "stock": 10,
+      "notes": 0,
+      "category": "wearable",
+      "img": "https://qimg.xiaohongshu.com/arkgoods/104100ao322v0ok3u7u06jmgbikjps0000000003gt8q3a",
+      "createdAt": "2026-04-24"
+    },
+    {
+      "id": "69db63f398fb930001ed4c2b",
+      "name": "毕业纪念册定制NFC动态视频高级硬壳照片书企业团建婚礼伴手礼",
+      "sku": "2",
+      "price": "87.3",
+      "priceRange": "87.3 ~ 147.3",
+      "stock": 800,
+      "notes": 5,
+      "category": "album",
+      "flagship": true,
+      "img": "https://ci.xiaohongshu.com/e25d01dd-e150-4003-9b8c-81ab3fb69dc1@r_640w_640h.jpg",
+      "createdAt": "2026-04-12"
+    }
+  ]
+}
