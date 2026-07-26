@@ -997,6 +997,15 @@
   .chart-legend { display:flex; gap:20px; justify-content:center; margin-top:4px; font-size:.74rem; color:var(--text-light); flex-wrap:wrap; }
   .chart-legend span { display:inline-flex; align-items:center; gap:6px; }
   .chart-legend .k { width:9px; height:9px; border-radius:2px; }
+  .license-card { background:#fff; border:1px solid var(--divider); border-radius:12px; box-shadow:0 10px 32px rgba(61,46,31,.08); padding:12px; }
+  .license-card img { width:100%; height:auto; display:block; border-radius:6px; cursor:zoom-in; }
+  .reg-list { margin-top:18px; display:flex; flex-direction:column; gap:13px; }
+  .reg-list dt { font-size:.74rem; color:var(--text-light); letter-spacing:.04em; margin-bottom:3px; }
+  .reg-list dd { font-size:.92rem; color:var(--text-primary); font-weight:500; line-height:1.5; }
+  .about-company { width:calc(100% - 48px); max-width:720px; margin:56px auto 0; padding:26px 30px; background:var(--warm-white); border:1px solid var(--divider); border-radius:14px; }
+  .about-company .ac-eyebrow { font-size:.72rem; letter-spacing:.2em; color:var(--text-light); text-transform:uppercase; font-weight:700; margin-bottom:10px; }
+  .about-company .ac-body { font-size:.92rem; color:var(--text-secondary); line-height:1.9; }
+  .about-company .ac-body b { color:var(--text-primary); font-weight:600; }
   @media (max-width:600px){
     .about-intro { padding-top:122px; }
     .about-stat-num { font-size:2.1rem; }
@@ -1510,9 +1519,9 @@
 <div id="tab-about" class="tab-panel">
 
   <section class="about-intro fade-in">
-    <div class="about-eyebrow">我们的承诺</div>
+    <div class="about-eyebrow">关于画匣子</div>
     <h2 class="section-title">存得住，更拿得走</h2>
-    <p class="section-desc">画匣子做的是“把回忆长期保管好”这件事，可靠比什么都重要。底层怎么存、怎么备份、怎么保证你随时能带走，我们都摆在明面上。</p>
+    <p class="section-desc">画匣子专注做一件事——把每个人的回忆，长久而完整地保存下来。下面是我们的存储架构、备份机制，以及公司本身。</p>
   </section>
 
   <section class="about-stat-band fade-in">
@@ -1529,12 +1538,12 @@
       <div class="t-text">
         <div class="t-step">01 — 数据主权</div>
         <h3>照片永远属于你，随时可以带走</h3>
-        <p>你存在画匣子的每一份照片和视频，都能在小程序里<b>一键下载原图</b>，存回自己的手机或电脑。云端有一份、你手里也能有一份——从不会被“锁死”在我们这里。</p>
+        <p>每一份照片和视频，都能在小程序里<b>一键下载原图</b>，存回自己的手机或电脑。云端一份、你手里也能有一份，导入导出完全由你掌控。</p>
         <ul class="about-tick">
           <li><b>原图原画质</b>导出，不压缩、不加水印。</li>
           <li>回忆里的<b>文字与结构</b>也能一起打包带走。</li>
         </ul>
-        <div class="about-key">不管画匣子在不在，照片都在你自己手上。</div>
+        <div class="about-key">你的回忆，随时可以完整带走。</div>
       </div>
       <div class="t-image">
         <div class="diagram-card">
@@ -1634,7 +1643,7 @@
       <div class="t-text">
         <div class="t-step">03 — 持续备份</div>
         <h3>系统一直在为你的回忆做备份</h3>
-        <p>备份不是“存一次就不管了”。<b>账号与画匣子结构每小时增量备份一次</b>，<b>照片视频每天全量同步一次</b>——哪怕你昨天刚上传，今天就已经有备份。</p>
+        <p>系统自动、持续地为你的回忆做备份：<b>账号与画匣子结构每小时增量备份一次</b>，<b>照片视频每天全量同步一次</b>——哪怕你昨天刚上传，今天就已经有备份。</p>
         <ul class="about-tick">
           <li><b>文字永久在线</b>：哪怕多年以后，回忆的文字与结构也一直都在。</li>
           <li>任何数据转移，都<b>先确认备份完好</b>才执行——宁可不动，也绝不误删。</li>
@@ -1668,10 +1677,10 @@
     <!-- 04 退出承诺 -->
     <div class="timeline-node reverse">
       <div class="t-text">
-        <div class="t-step">04 — 退出承诺</div>
-        <h3>万一我们停止服务，也给你充足时间带走</h3>
-        <p>我们承诺：如果有一天画匣子停止运营，会<b>提前 30 天通知</b>，并提供<b>不少于 90 天的免费导出期</b>，让你从容导出全部原始照片、视频，一张不少。</p>
-        <p>这段时间里，你可以把所有回忆完整下载、妥善保存到自己手上，真正做到有备无患。</p>
+        <div class="t-step">04 — 数据可携带</div>
+        <h3>你的数据，永远可以迁出</h3>
+        <p>数据可携带是我们写进承诺的底线：服务如有任何重大变更，我们会<b>提前 30 天通知</b>，并提供<b>不少于 90 天的免费导出期</b>，确保你能完整取回全部原始照片与视频，一张不少。</p>
+        <p>你的回忆，进得来，也随时出得去。</p>
       </div>
       <div class="t-image">
         <div class="diagram-card">
@@ -1680,11 +1689,11 @@
             <line x1="70" y1="88" x2="196" y2="88" stroke="#C4A882" stroke-width="5" stroke-linecap="round"/>
             <line x1="204" y1="88" x2="332" y2="88" stroke="#8B9A7E" stroke-width="5" stroke-linecap="round"/>
             <circle cx="70" cy="88" r="6" fill="#3D2E1F"/>
-            <text x="70" y="66" text-anchor="middle" font-size="10" fill="#3D2E1F">宣布停运</text>
+            <text x="70" y="66" text-anchor="middle" font-size="10" fill="#3D2E1F">提前通知</text>
             <circle cx="200" cy="88" r="6" fill="#3D2E1F"/>
-            <text x="200" y="66" text-anchor="middle" font-size="10" fill="#3D2E1F">正式关停</text>
+            <text x="200" y="66" text-anchor="middle" font-size="10" fill="#3D2E1F">导出期开始</text>
             <circle cx="332" cy="88" r="6" fill="#3D2E1F"/>
-            <text x="332" y="66" text-anchor="middle" font-size="10" fill="#3D2E1F">你已带走</text>
+            <text x="332" y="66" text-anchor="middle" font-size="10" fill="#3D2E1F">迁出完成</text>
             <text x="133" y="112" text-anchor="middle" font-size="10" fill="#8C6014">提前 30 天通知</text>
             <text x="268" y="112" text-anchor="middle" font-size="10" fill="#4E7350">≥ 90 天免费导出</text>
           </svg>
@@ -1693,6 +1702,33 @@
       </div>
     </div>
 
+    <!-- 05 正规主体 -->
+    <div class="timeline-node">
+      <div class="t-text">
+        <div class="t-step">05 — 正规主体</div>
+        <h3>一家依法登记的实体公司</h3>
+        <p>画匣子的运营主体是一家依法登记的公司，以下信息均可在国家企业信用信息公示系统查询核实。</p>
+        <dl class="reg-list">
+          <div><dt>公司全称</dt><dd>上海奏星人工智能科技有限责任公司</dd></div>
+          <div><dt>统一社会信用代码</dt><dd>91310104MAG2695N58</dd></div>
+          <div><dt>法定代表人</dt><dd>魏万韬</dd></div>
+          <div><dt>成立日期</dt><dd>2025 年 10 月 31 日</dd></div>
+          <div><dt>注册地址</dt><dd>上海市徐汇区古美路 1528 号 6 幢 9 层 904 室</dd></div>
+        </dl>
+      </div>
+      <div class="t-image">
+        <div class="license-card">
+          <img data-zoom src="about/business-license.jpg" alt="上海奏星人工智能科技有限责任公司 营业执照">
+        </div>
+        <p class="diagram-cap">点击查看营业执照大图</p>
+      </div>
+    </div>
+
+  </section>
+
+  <section class="about-company fade-in">
+    <div class="ac-eyebrow">关于我们</div>
+    <p class="ac-body">画匣子由 <b>奇绩创坛</b>（国内知名科技孵化器）投资孵化，创始团队来自 <b>斯坦福大学</b>、<b>波士顿大学</b> 与 <b>中山大学</b>，并先后与 <b>北京语言大学</b>、<b>中国地质大学（北京）</b> 等院校达成合作。我们长期专注于一件事：把每个人的回忆，长久而完整地保存下来。</p>
   </section>
 </div>
 
