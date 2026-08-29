@@ -18,4 +18,4 @@ Allow: /about.html
 User-agent: Googlebot
 Allow: /
 
-Sitemap: https://pian-yu.com/sitemap.xml
+Sitemap: https://hxiazi.com/sitemap.xml

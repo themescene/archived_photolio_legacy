@@ -545,7 +545,7 @@ onMounted(async () => {
           </button>
           <div v-if="showRebindPanel" class="nfc-rebind-panel">
             <p class="nfc-rebind-hint">粘贴碰一碰打开的链接，将为该 NFC 卡片更换绑定内容</p>
-            <input v-model="rebindInputUrl" class="nfc-rebind-input" type="text" placeholder="https://pian-yu.com/share/?uid=04..." @keydown.enter="doRebind" />
+            <input v-model="rebindInputUrl" class="nfc-rebind-input" type="text" placeholder="https://hxiazi.com/share/?uid=04..." @keydown.enter="doRebind" />
             <div v-if="rebindError" class="nfc-rebind-error">{{ rebindError }}</div>
             <button class="nfc-rebind-btn" :disabled="rebindLoading || !rebindInputUrl.trim()" @click="doRebind">
               {{ rebindLoading ? '处理中...' : '确认更换' }}

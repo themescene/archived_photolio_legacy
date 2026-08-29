@@ -18,15 +18,15 @@
     <meta name="keywords" content="画匣子,Photolio,回忆录,NFC,碰一碰,AI,记忆相册,冰箱贴,钥匙扣,多人共创,年度报告">
     <meta name="application-name" content="Photolio">
     <meta name="author" content="Photolio">
-    <link rel="canonical" href="https://pian-yu.com/">
+    <link rel="canonical" href="https://hxiazi.com/">
 
     <!-- Open Graph -->
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Photolio 画匣子">
     <meta property="og:title" content="画匣子 Photolio — 多人共创回忆录">
     <meta property="og:description" content="朋友、同学、家人各自上传照片和心声，AI 整理成一段有温度的回忆。配合 NFC 碰一碰相册，把记忆从手机带回手上。">
-    <meta property="og:url" content="https://pian-yu.com/">
-    <meta property="og:image" content="https://pian-yu.com/favicon.ico">
+    <meta property="og:url" content="https://hxiazi.com/">
+    <meta property="og:image" content="https://hxiazi.com/favicon.ico">
     <meta property="og:locale" content="zh_CN">
     <meta property="og:locale:alternate" content="en_US">
 
@@ -34,7 +34,7 @@
     <meta name="twitter:card" content="summary">
     <meta name="twitter:title" content="画匣子 Photolio — 多人共创回忆录">
     <meta name="twitter:description" content="朋友、同学、家人各自上传照片和心声，AI 整理成一段有温度的回忆。">
-    <meta name="twitter:image" content="https://pian-yu.com/favicon.ico">
+    <meta name="twitter:image" content="https://hxiazi.com/favicon.ico">
 
     <!-- Schema.org WebSite（帮助 Bing/Google 识别站点品牌名和入口） -->
     <script type="application/ld+json">
@@ -43,7 +43,7 @@
       "@type": "WebSite",
       "name": "Photolio",
       "alternateName": ["画匣子", "Photolio 画匣子"],
-      "url": "https://pian-yu.com/",
+      "url": "https://hxiazi.com/",
       "description": "画匣子 Photolio：多人共创回忆录，NFC 碰一碰把照片和心声带回手上。",
       "inLanguage": ["zh-CN", "en-US"]
     }
@@ -68,10 +68,43 @@
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400&family=ZCOOL+QingKe+HuangYou&display=swap">
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap">
     </noscript>
-    <script type="module" crossorigin src="/assets/index-ujQEROqG.js"></script>
+    <script type="module" crossorigin src="/assets/index-B8xBlhlM.js"></script>
     <link rel="stylesheet" crossorigin href="/assets/index-Bs2TH2ea.css">
   </head>
   <body>
     <div id="app"></div>
+
+    <!--
+      ICP 备案信息 · 《互联网信息服务管理办法》第十二条
+      要求在网站首页底部标明备案号，并链接到工信部备案系统。
+
+      为什么放在 #app 外面而不是某个 Vue 组件里：
+        1. 首页路由是 UploadView，管局核查看的是首页 HTML 源码 —— 放这里 SPA 不渲染也在；
+        2. 全屏播放页（SharePlayView / NfcVideoView 等）多是 100vh 布局，
+           静态流式 footer 会被自然推到视口之外，不会挡住播放界面。
+      改域名/主体时记得同步 public/about.html 里的同一份信息。
+    -->
+    <footer class="icp-beian">
+      <span>上海奏星人工智能科技有限责任公司</span>
+      <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">沪ICP备2025153256号-2</a>
+    </footer>
+    <style>
+      .icp-beian {
+        padding: 20px 16px 28px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 6px 16px;
+        font-family: 'Inter', 'Noto Serif SC', -apple-system, sans-serif;
+        font-size: 12px;
+        line-height: 1.6;
+        color: #8B7A68;
+        background: transparent;
+      }
+      .icp-beian a { color: #8B7A68; text-decoration: none; }
+      .icp-beian a:hover { color: #3D2E1F; text-decoration: underline; }
+    </style>
+
   </body>
 </html>
