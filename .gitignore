@@ -44,3 +44,8 @@ tmpclaude-*
 _do_edit.py
 _ins*.txt
 _t.js
+# Local configuration and credentials
+.codex/
+.env
+.env.*
+!.env.example
